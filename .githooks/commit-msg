@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Enforces the commit message format of this repository.
+# Also applies the banned-word policy (no AI attribution in commit messages).
+# Enable it once per clone:  git config core.hooksPath .githooks
+#
+# Format rules (same as subprojects):
+#   Human: <type>(<scope>): <subject>
+#   AI:    🤖 <type>(<scope>): <subject>
+# Allowed types: feat|fix|chore|docs|refactor|ci
+# Merge/revert commits bypass format checks (not banned-word check).
+# Whole message: max 150 chars, subject and body together, # comments not counted.
+
+COMMIT_MSG_FILE="$1"
+MSG=$(head -1 "$COMMIT_MSG_FILE")
+
+TYPES="feat|fix|chore|docs|refactor|ci"
+MAX_LEN=150
+
+# Banned words — no AI attribution anywhere in commit messages
+if grep -qiE 'Co-Authored-By|Claude|anthropic' "$COMMIT_MSG_FILE"; then
+  MATCHED=$(grep -iE 'Co-Authored-By|Claude|anthropic' "$COMMIT_MSG_FILE" | head -3)
+  echo ""
+  echo "  BANNED WORD IN COMMIT MESSAGE"
+  echo ""
+  echo "  Commit messages must not contain:"
+  echo "    Co-Authored-By · Claude · anthropic"
+  echo "  Matched:"
+  # shellcheck disable=SC2001
+  echo "$MATCHED" | sed 's/^/    /'
+  echo ""
+  exit 1
+fi
+
+# Allow git-generated merge and revert commits
+if echo "$MSG" | grep -qE "^(Merge |Revert )"; then
+  exit 0
+fi
+
+# Enforce the whole-message length limit: subject and body together.
+# Git's own '#' comment lines are not part of the message and never count.
+FULL_MSG=$(grep -vE '^#' "$COMMIT_MSG_FILE")
+
+if [ "${#FULL_MSG}" -gt "$MAX_LEN" ]; then
+  echo ""
+  echo "  COMMIT MESSAGE TOO LONG"
+  echo ""
+  echo "  Message is ${#FULL_MSG} characters (max $MAX_LEN), subject and body together."
+  echo "  Keep it terse: what changed and why. Detail belongs in"
+  echo "  PR descriptions or docs, not the commit message."
+  echo ""
+  exit 1
+fi
+
+# Allow human format:  <type>(<scope>): <subject>
+# Allow AI format:     🤖 <type>(<scope>): <subject>
+if echo "$MSG" | grep -qE "^(🤖 )?($TYPES)(\(.+\))?: .+"; then
+  exit 0
+fi
+
+echo ""
+echo "  INVALID COMMIT MESSAGE"
+echo ""
+echo "  Got:      $MSG"
+echo ""
+echo "  Expected:"
+echo "    Human:  <type>(<scope>): <subject>"
+echo "    AI:     🤖 <type>(<scope>): <subject>"
+echo ""
+echo "  Types: feat | fix | chore | docs | refactor | ci"
+echo "  Scope: optional, e.g. feat(auth): ..."
+echo ""
+echo "  Examples:"
+echo "    docs: describe the audit log"
+echo "    🤖 chore: merge docs/audit-2026-06-12"
+echo ""
+exit 1

@@ -1,0 +1,11 @@
+{
+  "_comment": "Example connection for the real-database tests (DISPATCHER_PG_TEST=1). Copy it, point it at a throwaway PostgreSQL of your own (see the README, Audit log, Tests) and name the copy in DISPATCHER_PG_AUDIT_JSON. Plain paths, no systemd placeholders: run the tests as a user that can read them.",
+  "host": "127.0.0.1",
+  "port": 5432,
+  "dbname": "llm_dispatcher",
+  "user": "llm_dispatcher",
+  "password_file": "/path/to/dispatcher-pg.pass",
+  "sslmode": "verify-ca",
+  "sslrootcert": "/path/to/db-ca.crt",
+  "application_name": "llm-dispatcher-test"
+}

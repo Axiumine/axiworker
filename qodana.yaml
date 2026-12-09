@@ -1,0 +1,27 @@
+# Qodana static analysis. Run it with: python3 scripts/quality.py gate qodana
+# (the gate reads QODANA_TOKEN through scripts/secrets.py). See docs/quality.md.
+version: "1.0"
+
+# Free Community linter built on PyCharm Community: it analyses Python (dispatcher/,
+# exporter/, scripts/). It does not analyse JavaScript (mcp/): that needs the paid
+# qodana-python (Python + JavaScript + TypeScript) or qodana-js linter. The token is
+# only needed to upload results to Qodana Cloud, not to run the scan.
+# To change the linter for one run: python3 scripts/quality.py gate qodana --linter qodana-python
+linter: qodana-python-community
+
+profile:
+  name: qodana.recommended
+
+# Keep scan output and dependencies out of the analysis.
+exclude:
+  - name: All
+    paths:
+      - .qodana
+      - node_modules
+
+# The gate fails on any critical or high problem. Lower severities are reported
+# but do not fail the run. Do not raise these numbers to make a run pass.
+failureConditions:
+  severityThresholds:
+    critical: 0
+    high: 0

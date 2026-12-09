@@ -1,0 +1,331 @@
+name: CI
+
+# One workflow, seven independent jobs. The job names below are the required status checks of the
+# branch rulesets, so rename a job only together with the ruleset.
+#
+#   Dispatcher tests, Exporter tests, MCP client tests, Prometheus rules,
+#   Dashboards regenerate clean, Shellcheck, Private references scan
+
+on:
+  pull_request:
+    branches: [dev, staging, main]
+  push:
+    branches: [dev, staging, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # promtool, installed from the pinned release tarball with its checksum verified, by the jobs
+  # "Exporter tests", "Prometheus rules" and "Dashboards regenerate clean". To update: change the version and the
+  # checksum from the sha256sums.txt of the Prometheus release.
+  PROMETHEUS_VERSION: "3.16.0"
+  PROMETHEUS_SHA256: "68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34"
+
+jobs:
+  dispatcher:
+    name: Dispatcher tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The dispatcher uses the system Python with psycopg 3 from the distribution
+      # (see dispatcher/README.md). PostgreSQL 16 is used as a throwaway server on 127.0.0.1:
+      # the dispatcher refuses an unencrypted database connection, and a service container
+      # cannot be started with TLS enabled, so the server is started here with its own
+      # self-signed certificate.
+      - name: Install Python packages and PostgreSQL 16
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends python3-psycopg postgresql-16 openssl
+
+      - name: Start a throwaway PostgreSQL 16 with the dispatcher schema
+        run: |
+          set -euo pipefail
+          umask 077
+          pgbin=/usr/lib/postgresql/16/bin
+          base="$RUNNER_TEMP/pg"
+          mkdir -p "$base"
+          # Random passwords of this run only; they never leave the runner.
+          for who in writer reader admin; do
+            openssl rand -hex 16 > "$base/$who.pass"
+            echo "::add-mask::$(cat "$base/$who.pass")"
+          done
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+            -keyout "$base/server.key" -out "$base/server.crt" 2>/dev/null
+          "$pgbin/initdb" --pgdata "$base/data" --username postgres --auth-local trust --auth-host scram-sha-256 --encoding UTF8 >/dev/null
+          "$pgbin/pg_ctl" --pgdata "$base/data" --wait --log "$base/server.log" start -o "\
+            -c listen_addresses=127.0.0.1 -c port=55432 -c unix_socket_directories=$base \
+            -c ssl=on -c ssl_cert_file=$base/server.crt -c ssl_key_file=$base/server.key \
+            -c fsync=off -c synchronous_commit=off -c full_page_writes=off"
+          psql() { "$pgbin/psql" --host "$base" --port 55432 --username postgres --no-psqlrc --quiet --set ON_ERROR_STOP=1 "$@"; }
+          # Roles and database as dispatcher/schema.sql describes them (parts 1 and 2), then the schema itself (parts 3 and 4).
+          psql --dbname postgres <<SQL
+          \set writer_pw \`cat $base/writer.pass\`
+          \set reader_pw \`cat $base/reader.pass\`
+          \set admin_pw  \`cat $base/admin.pass\`
+          CREATE ROLE llm_dispatcher_owner NOLOGIN;
+          CREATE ROLE llm_dispatcher LOGIN PASSWORD :'writer_pw';
+          CREATE ROLE llm_dispatcher_read NOLOGIN;
+          CREATE ROLE ci_reader LOGIN PASSWORD :'reader_pw' IN ROLE llm_dispatcher_read;
+          CREATE ROLE backup_dump NOLOGIN;
+          ALTER ROLE postgres PASSWORD :'admin_pw';
+          CREATE DATABASE llm_dispatcher OWNER llm_dispatcher_owner;
+          SQL
+          psql --dbname llm_dispatcher --file dispatcher/schema.sql
+          # Connection files for the real-database tests: the writer, a read-only login and an admin login.
+          BASE="$base" /usr/bin/python3 -I - <<'PY'
+          import json, os
+          base = os.environ["BASE"]
+          common = {"host": "127.0.0.1", "port": 55432, "dbname": "llm_dispatcher", "sslmode": "require"}
+          for name, user in (("writer", "llm_dispatcher"), ("reader", "ci_reader"), ("admin", "postgres")):
+              with open(os.path.join(base, name + ".json"), "w", encoding="utf-8") as f:
+                  json.dump({**common, "user": user, "password_file": os.path.join(base, name + ".pass")}, f)
+          PY
+          {
+            echo "DISPATCHER_PG_TEST=1"
+            echo "DISPATCHER_PG_AUDIT_JSON=$base/writer.json"
+            echo "DISPATCHER_PG_READER_JSON=$base/reader.json"
+            echo "DISPATCHER_PG_ADMIN_JSON=$base/admin.json"
+          } >> "$GITHUB_ENV"
+
+      - name: Run the dispatcher tests
+        run: /usr/bin/python3 -I -m unittest discover -s dispatcher/tests
+
+      # A skipped real-database test would hide a broken database setup: run those tests again on
+      # their own and require "OK" without "(skipped=N)".
+      - name: Check that the PostgreSQL tests ran and none was skipped
+        run: |
+          set -euo pipefail
+          out="$(/usr/bin/python3 -I -m unittest discover -s dispatcher/tests -k RealDatabase -k RealRequestLog 2>&1)" || { echo "$out"; exit 1; }
+          echo "$out" | tail -n 4
+          echo "$out" | grep -Eq '^Ran [1-9][0-9]* tests? '
+          echo "$out" | grep -qx 'OK'
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: |
+          /usr/lib/postgresql/16/bin/pg_ctl --pgdata "$RUNNER_TEMP/pg/data" --mode immediate stop || true
+
+  exporter:
+    name: Exporter tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Four of the tests check the exporter output with promtool and are skipped without it; they
+      # look for it at /usr/local/bin/promtool.
+      - name: Install promtool (pinned release, checksum verified)
+        run: |
+          set -euo pipefail
+          name="prometheus-${PROMETHEUS_VERSION}.linux-amd64"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
+            --output "$RUNNER_TEMP/$name.tar.gz" \
+            "https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}/$name.tar.gz"
+          echo "${PROMETHEUS_SHA256}  $RUNNER_TEMP/$name.tar.gz" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/promtool"
+          tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP/promtool" --strip-components=1 "$name/promtool"
+          sudo install -m 0755 "$RUNNER_TEMP/promtool/promtool" /usr/local/bin/promtool
+      - name: Run the exporter tests
+        run: /usr/bin/python3 -I exporter/test_localworker_exporter.py
+
+  mcp:
+    name: MCP client tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      # Part A runs against a mock server. Part B talks to a real worker and is skipped when
+      # LOCALWORKER_LIVE=0 (no worker exists on a CI runner); see the header of mcp/test.cjs.
+      - name: Run the MCP client tests
+        env:
+          LOCALWORKER_LIVE: "0"
+        run: node mcp/test.cjs
+
+  prometheus:
+    name: Prometheus rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install promtool (pinned release, checksum verified)
+        run: |
+          set -euo pipefail
+          name="prometheus-${PROMETHEUS_VERSION}.linux-amd64"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
+            --output "$RUNNER_TEMP/$name.tar.gz" \
+            "https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}/$name.tar.gz"
+          echo "${PROMETHEUS_SHA256}  $RUNNER_TEMP/$name.tar.gz" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/promtool"
+          tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP/promtool" --strip-components=1 "$name/promtool"
+          echo "$RUNNER_TEMP/promtool" >> "$GITHUB_PATH"
+      - name: Check the alert rules
+        run: |
+          promtool --version
+          promtool check rules prometheus/rules/*.yml
+      - name: Test the alert rules
+        run: promtool test rules prometheus/test/*.test.yml
+
+  dashboards:
+    name: Dashboards regenerate clean
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Regenerate the dashboards
+        run: |
+          set -euo pipefail
+          for generator in grafana/make-*.py; do
+            echo "== $generator"
+            /usr/bin/python3 -I -B "$generator"
+          done
+      - name: The committed dashboards are what the generators write
+        run: |
+          set -euo pipefail
+          if [ -n "$(git status --porcelain -- grafana)" ]; then
+            git status --short -- grafana
+            git --no-pager diff --stat -- grafana
+            echo "::error::The generators in grafana/ write different dashboards than the committed ones. Run them and commit the result."
+            exit 1
+          fi
+      # The library export mode (--library) writes grafana/dashboards/library/; those files must be the committed ones too.
+      - name: Regenerate in library mode (generators that support --library)
+        run: |
+          set -euo pipefail
+          for generator in grafana/make-*.py; do
+            if grep -q -e '--library' "$generator"; then
+              echo "== $generator --library"
+              /usr/bin/python3 -I -B "$generator" --library
+            else
+              echo "== $generator has no --library mode yet: skipped"
+            fi
+          done
+          if [ -n "$(git status --porcelain -- grafana)" ]; then
+            git status --short -- grafana
+            git --no-pager diff --stat -- grafana
+            echo "::error::The library mode of the generators in grafana/ writes different dashboards than the committed ones."
+            exit 1
+          fi
+      - name: Test the Grafana deploy script
+        run: bash grafana/deploy/test-deploy.sh
+      - name: Every dashboard is valid JSON
+        run: |
+          set -euo pipefail
+          git ls-files -z -- 'grafana/*.json' | xargs -0 -r -n1 /usr/bin/python3 -I -m json.tool > /dev/null
+      # The validator needs promtool (every PromQL expression) and PostgreSQL 16 binaries (every SQL
+      # statement runs on a throwaway server that it starts and removes itself).
+      - name: Install PostgreSQL 16 binaries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends postgresql-16
+      - name: Install promtool (pinned release, checksum verified)
+        run: |
+          set -euo pipefail
+          name="prometheus-${PROMETHEUS_VERSION}.linux-amd64"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
+            --output "$RUNNER_TEMP/$name.tar.gz" \
+            "https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}/$name.tar.gz"
+          echo "${PROMETHEUS_SHA256}  $RUNNER_TEMP/$name.tar.gz" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/promtool"
+          tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP/promtool" --strip-components=1 "$name/promtool"
+          echo "$RUNNER_TEMP/promtool" >> "$GITHUB_PATH"
+      - name: Validate the PromQL and SQL of the dashboards
+        run: /usr/bin/python3 -I grafana/tools/validate_dashboards.py --sql --pg-bin /usr/lib/postgresql/16/bin
+
+  shellcheck:
+    name: Shellcheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # To update: change the version and the checksum of the release asset (linux.x86_64.tar.xz).
+      SHELLCHECK_VERSION: "0.11.0"
+      SHELLCHECK_SHA256: "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198"
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install shellcheck (pinned release, checksum verified)
+        run: |
+          set -euo pipefail
+          name="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
+            --output "$RUNNER_TEMP/$name" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/$name"
+          echo "${SHELLCHECK_SHA256}  $RUNNER_TEMP/$name" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/shellcheck"
+          tar -xJf "$RUNNER_TEMP/$name" -C "$RUNNER_TEMP/shellcheck" --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          echo "$RUNNER_TEMP/shellcheck" >> "$GITHUB_PATH"
+      # deploy/*.sh is the documented command; every other tracked shell script is checked as well.
+      - name: Run shellcheck
+        run: |
+          set -euo pipefail
+          shellcheck --version
+          git ls-files -z -- '*.sh' | xargs -0 shellcheck
+          shellcheck .githooks/commit-msg
+      - name: Test the commit-msg hook
+        run: bash .githooks/test-commit-msg.sh
+
+  private-refs:
+    name: Private references scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out (full history, to read the commit messages)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the scanner
+        run: /usr/bin/python3 -I -m unittest discover -s scripts/tests -p test_check_private_refs.py
+      # No names are listed here: the per-machine denylist (.git/info/denylist) is not part of
+      # the repository, so on a runner only the generic patterns apply.
+      - name: Scan the tracked files
+        run: /usr/bin/python3 -I scripts/check_private_refs.py
+      - name: Scan the commit messages
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+            range="$PUSH_BEFORE..$PUSH_AFTER"
+          else
+            # A new branch, or a force push that dropped the old tip: look at the newest commit only.
+            range="${PUSH_AFTER}^!"
+          fi
+          echo "commit range: $range"
+          /usr/bin/python3 -I scripts/check_private_refs.py --commits "$range"

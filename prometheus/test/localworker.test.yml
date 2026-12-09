@@ -1,0 +1,241 @@
+# promtool test rules prometheus/test/localworker.test.yml  (rule_files path relative to this file)
+# Series carry job="node_exporter",instance="worker1.example.com:9100": that is how the textfile of the exporter reaches Prometheus.
+rule_files:
+  - ../rules/localworker.yml
+evaluation_interval: 1m
+tests:
+  - name: model down and exporter cannot read the dispatcher fire after 2 minutes; healthy and vanished series give nothing
+    interval: 1m
+    input_series:
+      - series: 'dispatcher_upstream_up{queue="LIGHT",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '1x5 0x15'
+      - series: 'localworker_scrape_success{target="dispatcher",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '1x6 0x14'
+      - series: 'localworker_scrape_success{target="llama",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '1x20'
+      - series: 'dispatcher_upstream_up{queue="OTHER",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0x3 stale'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: LocalWorkerDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: LocalWorkerDown
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: LocalWorkerDown
+        exp_alerts:
+          - exp_labels: {severity: critical, queue: LIGHT, job: node_exporter, instance: "worker1.example.com:9100"}
+            exp_annotations:
+              summary: "Local worker is down: the dispatcher cannot reach the model of queue LIGHT (journalctl -u dispatcher on worker1.example.com:9100); sessions get 503 or fall back"
+      - eval_time: 10m
+        alertname: LocalWorkerDown
+        exp_alerts:
+          - exp_labels: {severity: critical, queue: LIGHT, job: node_exporter, instance: "worker1.example.com:9100"}
+            exp_annotations:
+              summary: "Local worker is down: the dispatcher cannot reach the model of queue LIGHT (journalctl -u dispatcher on worker1.example.com:9100); sessions get 503 or fall back"
+          - exp_labels: {severity: critical, target: dispatcher, job: node_exporter, instance: "worker1.example.com:9100"}
+            exp_annotations:
+              summary: "Local worker is down: the exporter cannot read dispatcher (journalctl -u dispatcher on worker1.example.com:9100); sessions get 503 or fall back"
+  - name: the rules do not depend on job or instance names; each host is reported on its own
+    interval: 1m
+    input_series:
+      - series: 'dispatcher_upstream_up{queue="LIGHT",job="textfile",instance="worker2.example.com:9100"}'
+        values: '1x5 0x15'
+      - series: 'dispatcher_upstream_up{queue="LIGHT",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '1x20'
+      - series: 'node_textfile_mtime_seconds{file="/var/lib/node_exporter/textfile/localworker.prom",job="textfile",instance="worker2.example.com:9100"}'
+        values: '0+60x5 300x15'
+      - series: 'node_textfile_mtime_seconds{file="/var/lib/node_exporter/textfile/localworker.prom",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+60x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: LocalWorkerDown
+        exp_alerts:
+          - exp_labels: {severity: critical, queue: LIGHT, job: textfile, instance: "worker2.example.com:9100"}
+            exp_annotations:
+              summary: "Local worker is down: the dispatcher cannot reach the model of queue LIGHT (journalctl -u dispatcher on worker2.example.com:9100); sessions get 503 or fall back"
+      - eval_time: 12m
+        alertname: LocalWorkerMetricsStale
+        exp_alerts:
+          - exp_labels: {severity: warning, file: /var/lib/node_exporter/textfile/localworker.prom, job: textfile, instance: "worker2.example.com:9100"}
+            exp_annotations:
+              summary: "localworker.prom was last written 7m 0s ago: the exporter stopped (journalctl -u localworker-metrics on worker2.example.com:9100), the dashboard and the other local worker alerts are blind"
+  - name: p95 queue wait above 60 seconds for 10 minutes
+    interval: 1m
+    input_series:
+      # 10 requests a minute, every one waits between 60 s and 300 s
+      - series: 'dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="60",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0x40'
+      - series: 'dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="300",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+10x40'
+      - series: 'dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="+Inf",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: LocalWorkerQueueWaitHigh
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: LocalWorkerQueueWaitHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "p95 wait in the local worker queue is 4m 48s (class 1 requests are dropped after 300 s): the model is saturated or stuck, see dashboard Local worker"
+  - name: waits under 30 seconds give no alert
+    interval: 1m
+    input_series:
+      - series: 'dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="30",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+10x40'
+      - series: 'dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="60",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+10x40'
+      - series: 'dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="+Inf",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: LocalWorkerQueueWaitHigh
+        exp_alerts: []
+  - name: more than 20 waiting (all classes together) for 5 minutes
+    interval: 1m
+    input_series:
+      - series: 'dispatcher_queue_length{queue="LIGHT",priority="1",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0x5 15x20'
+      - series: 'dispatcher_queue_length{queue="LIGHT",priority="2",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0x5 10x20'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: LocalWorkerQueueLong
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: LocalWorkerQueueLong
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "25 requests wait in the local worker queue (more than 20 for 5 minutes): too many sessions or a slow model"
+  - name: exactly 20 waiting gives no alert
+    interval: 1m
+    input_series:
+      - series: 'dispatcher_queue_length{queue="LIGHT",priority="1",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '10x30'
+      - series: 'dispatcher_queue_length{queue="LIGHT",priority="2",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '10x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LocalWorkerQueueLong
+        exp_alerts: []
+  - name: a request that hits its deadline fires at once; other drops do not
+    interval: 1m
+    input_series:
+      - series: 'dispatcher_requests_dropped_total{queue="LIGHT",reason="deadline",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0x4 1x25'
+      - series: 'dispatcher_requests_dropped_total{queue="LIGHT",reason="disconnected",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+5x29'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: LocalWorkerDeadlineDrops
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: LocalWorkerDeadlineDrops
+        exp_alerts:
+          - exp_labels: {severity: warning, queue: LIGHT, reason: deadline}
+            exp_annotations:
+              summary: "1 request(s) of queue LIGHT hit their deadline (deadline) in the last 10 minutes: the callers got HTTP 504"
+      - eval_time: 25m
+        alertname: LocalWorkerDeadlineDrops
+        exp_alerts: []
+  - name: model busy above 90 percent for 15 minutes
+    interval: 1m
+    input_series:
+      # 58 s of service per minute = 97% busy
+      - series: 'dispatcher_service_seconds_sum{queue="LIGHT",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+58x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: LocalWorkerModelSaturated
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: LocalWorkerModelSaturated
+        exp_alerts:
+          - exp_labels: {severity: warning, queue: LIGHT}
+            exp_annotations:
+              summary: "The model of queue LIGHT is busy 96.67% of the time for 15 minutes: the queue keeps growing (above 80% it already does)"
+  - name: model busy 67 percent gives no alert
+    interval: 1m
+    input_series:
+      - series: 'dispatcher_service_seconds_sum{queue="LIGHT",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+40x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: LocalWorkerModelSaturated
+        exp_alerts: []
+  - name: textfile not rewritten for more than 2 minutes
+    interval: 1m
+    input_series:
+      # the exporter rewrites the file every minute until minute 10, then stops
+      - series: 'node_textfile_mtime_seconds{file="/var/lib/node_exporter/textfile/localworker.prom",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+60x10 600x30'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: LocalWorkerMetricsStale
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: LocalWorkerMetricsStale
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: LocalWorkerMetricsStale
+        exp_alerts:
+          - exp_labels: {severity: warning, file: /var/lib/node_exporter/textfile/localworker.prom, job: node_exporter, instance: "worker1.example.com:9100"}
+            exp_annotations:
+              summary: "localworker.prom was last written 6m 0s ago: the exporter stopped (journalctl -u localworker-metrics on worker1.example.com:9100), the dashboard and the other local worker alerts are blind"
+  - name: textfile rewritten every minute gives no alert
+    interval: 1m
+    input_series:
+      - series: 'node_textfile_mtime_seconds{file="/var/lib/node_exporter/textfile/localworker.prom",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+60x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: LocalWorkerMetricsStale
+        exp_alerts: []
+  - name: decode at 40 tokens/s (CPU) fires after 15 minutes
+    interval: 1m
+    input_series:
+      # 600 tokens in 15 s of generation every minute = 40 tok/s
+      - series: 'localworker_llamacpp_tokens_predicted_total{job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+600x60'
+      - series: 'localworker_llamacpp_tokens_predicted_seconds_total{job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+15x60'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: LocalWorkerSlowDecode
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: LocalWorkerSlowDecode
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "The local worker decodes only 40 tokens/s (the GPU does 150+, the CPU about 41): the model may have fallen back to the CPU, check nvidia-smi and journalctl -u localworker-llm"
+  - name: decode at 150 tokens/s (GPU) gives no alert
+    interval: 1m
+    input_series:
+      # 600 tokens in 4 s of generation every minute = 150 tok/s
+      - series: 'localworker_llamacpp_tokens_predicted_total{job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+600x60'
+      - series: 'localworker_llamacpp_tokens_predicted_seconds_total{job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+4x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: LocalWorkerSlowDecode
+        exp_alerts: []
+  - name: an idle model (nothing decoded) gives no slow decode alert
+    interval: 1m
+    input_series:
+      - series: 'localworker_llamacpp_tokens_predicted_total{job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '120x60'
+      - series: 'localworker_llamacpp_tokens_predicted_seconds_total{job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '3x60'
+      # the llama.cpp gauge is 0 whenever nothing was decoded since the last scrape: it must not matter
+      - series: 'localworker_llamacpp_predicted_tokens_seconds{job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: LocalWorkerSlowDecode
+        exp_alerts: []

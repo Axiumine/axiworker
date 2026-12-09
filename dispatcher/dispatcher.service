@@ -1,0 +1,83 @@
+# Example systemd unit for the full dispatcher (LIGHT queue, optional PostgreSQL audit log). Not installed by anything:
+# copy it, adjust the paths and the database address, install it as root. The LIGHT-only unit that the installer in deploy/ renders is a
+# separate, smaller file. Layout, all root-owned, nothing of the model servers' user is touched:
+#   code           /opt/axiworker/dispatcher/*.py                root:root 0644 (read-only for the service, also under ProtectSystem=strict)
+#   config         /etc/axiworker/dispatcher/config.json         root:llmdisp 0640   (from config.example.json, then edit)
+#   client keys    /etc/axiworker/dispatcher/keys/               root:llmdisp 0640   (read again on SIGHUP: revoke a key by emptying its file)
+#   secrets        /etc/axiworker/dispatcher/ up-light.key, dispatcher-pg.pass, db-ca.crt   root:root 0600
+#                  (up-*.key = copies of the llama-servers' own api keys; handed to the service by LoadCredential= below, the service user has
+#                  no access to the originals)
+#   state          /var/lib/axiworker/dispatcher  (StateDirectory=; the audit spool is /var/lib/axiworker/dispatcher/spool)
+# Steps:
+#   useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin llmdisp
+#   install -d -m 0755 /opt/axiworker/dispatcher
+#   install -m 0644 audit.py config.py dispatcher.py httpio.py metrics.py scheduler.py timings.py upstream.py /opt/axiworker/dispatcher/
+#   install -d -m 0750 -g llmdisp /etc/axiworker/dispatcher /etc/axiworker/dispatcher/keys   (then the files above)
+#   cp dispatcher.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now dispatcher
+# python3-psycopg must be installed for /usr/bin/python3 (the audit log). schema.sql is applied by a database admin first.
+# The database password: make the root-owned /etc/axiworker/dispatcher/dispatcher-pg.pass with tools/pg_secret.py <path> and run its ALTER ROLE
+# (a password that existed before under another user is rotated this way, then the old file is deleted).
+# First start: check "journalctl -u dispatcher" for SIGSYS (status 31/SYS). SystemCallFilter=@system-service is not tested on every system.
+# Client key files: one random key (at least 16 characters) per line; make them with: head -c 32 /dev/urandom | base64 | tr -d '=+/\n'
+[Unit]
+Description=LLM request dispatcher (queue in front of the llama-server models, 127.0.0.1:8090)
+After=network-online.target
+
+[Service]
+Type=simple
+User=llmdisp
+Group=llmdisp
+Environment=HOME=/var/lib/axiworker/dispatcher
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+StateDirectory=axiworker/dispatcher
+StateDirectoryMode=0700
+LoadCredential=up-light.key:/etc/axiworker/dispatcher/up-light.key
+LoadCredential=dispatcher-pg.pass:/etc/axiworker/dispatcher/dispatcher-pg.pass
+LoadCredential=db-ca.crt:/etc/axiworker/dispatcher/db-ca.crt
+# System python: it has psycopg (python3-psycopg); a conda or virtualenv python on PATH usually has not.
+ExecStartPre=/usr/bin/python3 /opt/axiworker/dispatcher/dispatcher.py /etc/axiworker/dispatcher/config.json --check-config
+ExecStart=/usr/bin/python3 /opt/axiworker/dispatcher/dispatcher.py /etc/axiworker/dispatcher/config.json
+# SIGHUP re-reads the client key files (the code, the config and the credentials are read at start: restart for those).
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+# The sandbox: no home, no devices, no capabilities, no other writable path than the state directory.
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=-/media -/srv -/mnt -/var/www -/etc/localworker
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+# Network: loopback (the models, the listener) and the database (db.example.com = 192.0.2.10 in this example); nothing else.
+IPAddressDeny=any
+IPAddressAllow=localhost
+IPAddressAllow=192.0.2.10
+# DNS is NOT allowed: before starting, either add "192.0.2.10 db.example.com" to /etc/hosts or put the IP in audit.host (verify-ca does not
+# check the host name anyway). Adjust the address when the database moves.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+LimitCORE=0
+MemoryMax=1G
+TasksMax=64
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

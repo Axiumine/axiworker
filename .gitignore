@@ -1,0 +1,25 @@
+# secrets and local settings
+.env
+.env.*
+!.env.example
+*.key
+*.pass
+*.pem
+
+# python / node / tools
+__pycache__/
+**/__pycache__/
+*.pyc
+*.bak*
+*.orig
+*.log
+.venv/
+node_modules/
+.qodana/
+results.sarif
+
+# editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

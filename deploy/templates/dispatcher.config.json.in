@@ -1,0 +1,116 @@
+{
+  "_comment": "LIGHT-only dispatcher config, rendered from deploy/templates/dispatcher.config.json.in by install-localworker.sh. One queue (the local model on 127.0.0.1:@MODEL_PORT@), audit log only when AUDIT=yes in axiworker.conf. One queue per model; a second model would be a second block. Installed to @DISPATCHER_CONF_DIR@/config.json. Key files hold one key per line and are never read from this file.",
+  "listen": {
+    "host": "127.0.0.1",
+    "port": @QUEUE_PORT@
+  },
+  "auth": {
+    "_comment": "The Claude sessions use the key of @CLIENT_KEY_FILE@ (same value, copied by the installer). best_priority 1 = interactive.",
+    "key_files": [
+      {
+        "path": "@DISPATCHER_CONF_DIR@/keys/claude.key",
+        "name": "claude",
+        "best_priority": 1
+      }
+    ]
+  },
+  "queues": {
+    "LIGHT": {
+      "upstream": "http://127.0.0.1:@MODEL_PORT@",
+      "upstream_key_file": "${CREDENTIALS_DIRECTORY}/up-light.key",
+      "upstream_model": null,
+      "models": [
+        "@MODEL_ALIAS@",
+        "light",
+        "light-model"
+      ],
+      "max_queue": 200,
+      "class_max_queue": {
+        "3": 100
+      },
+      "client_max_queue": 32,
+      "key_max_queue": 150,
+      "max_tokens": 4096,
+      "initial_service_s": 1,
+      "upstream_timeout_s": 600,
+      "connect_timeout_s": 3
+    }
+  },
+  "default_queue": "LIGHT",
+  "priority": {
+    "_comment": "Class without X-Priority: the longest matching client-id prefix, else default_class. Deadlines are seconds (X-Deadline-S overrides, capped by max_deadline_s). Class 2 gets at least 1 turn in class2_every while class 1 waits.",
+    "default_class": 1,
+    "client_prefix": {
+      "job:": 2,
+      "batch:": 3
+    },
+    "deadline_s": {
+      "1": 300,
+      "2": 900,
+      "3": 21600
+    },
+    "max_deadline_s": 86400,
+    "class2_every": 4
+  },
+  "burst": {
+    "_comment": "A client keeps the slot for up to max_requests consecutive requests or max_seconds. grace_s: how long the slot waits for the next request of a client that usually follows up at once (0 = off). overdue_factor: another client that waited longer than factor x waiting clients x average service time cuts the burst.",
+    "max_requests": 4,
+    "max_seconds": 10,
+    "overdue_factor": 2.0,
+    "grace_s": 0.25,
+    "follow_window_s": 2.0
+  },
+  "limits": {
+    "_comment": "header_timeout_s: a request head must be complete this long after its first byte (absolute), and a new connection must send one this fast. keepalive_timeout_s: idle time between requests (absolute; blank lines do not extend it). Beyond max_idle_connections (and when max_connections is reached) the oldest idle connection is closed. max_connections_per_key: POST requests of one key file in flight at once (body being read, queued, running); more get 429. Keep (number of key files) x this below max_connections.",
+    "max_body_bytes": 1048576,
+    "max_header_bytes": 16384,
+    "max_headers": 100,
+    "header_timeout_s": 10,
+    "body_timeout_s": 30,
+    "write_timeout_s": 30,
+    "keepalive_timeout_s": 60,
+    "max_connections": 1024,
+    "max_idle_connections": 128,
+    "max_connections_per_key": 96
+  },
+  "poll_interval_s": 5,
+  "trusted_proxies": [
+    "127.0.0.1",
+    "::1"
+  ],
+  "shutdown_grace_s": 10,
+  "log_level": "INFO",
+@@IF AUDIT@@
+  "audit": {
+    "enabled": true,
+    "host": "@AUDIT_HOST@",
+    "port": @AUDIT_PORT@,
+    "dbname": "@AUDIT_DBNAME@",
+    "user": "@AUDIT_USER@",
+    "password_file": "${CREDENTIALS_DIRECTORY}/@AUDIT_PASS_NAME@",
+    "sslmode": "verify-ca",
+    "sslrootcert": "${CREDENTIALS_DIRECTORY}/@AUDIT_CA_NAME@",
+    "spool": "${STATE_DIRECTORY}/spool",
+    "application_name": "llm-dispatcher",
+    "buffer_max": 10000,
+    "batch_rows": 200,
+    "flush_interval_s": 1.0,
+    "spool_max_bytes": 104857600,
+    "connect_timeout_s": 5,
+    "write_timeout_s": 10,
+    "probe_interval_s": 30,
+    "max_backoff_s": 30,
+    "key_rate_per_min": 300,
+@@IF AUDIT_REQUEST_LOG@@
+    "request_log": true,
+@@ELSE@@
+    "request_log": false,
+@@END@@
+    "request_log_rate_per_min": 600
+  }
+@@ELSE@@
+  "audit": {
+    "enabled": false
+  }
+@@END@@
+}

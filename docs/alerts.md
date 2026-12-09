@@ -1,0 +1,46 @@
+# Alerts
+
+Seven Prometheus alert rules watch the local worker (the small model behind the dispatcher queue). They live in
+`prometheus/rules/localworker.yml` and are tested with `promtool` in `prometheus/test/localworker.test.yml`.
+
+## How they work
+
+```mermaid
+flowchart LR
+    D["dispatcher /metrics"] --> X["exporter<br/>every 15 s"]
+    M["llama.cpp /metrics"] --> X
+    X --> F["localworker.prom<br/>(node_exporter textfile)"] --> P["Prometheus<br/>rules"] --> A["Alertmanager<br/>or your notifier"]
+```
+
+- Every series reaches Prometheus through ONE node_exporter textfile, so there is no extra scrape job.
+- The expressions select by metric name only (no `job` or `instance` filter), so they work whatever your host names are.
+- A host that is switched off loses its series, so no rule fires for it. A dead exporter on a live host is caught by
+  `LocalWorkerMetricsStale`.
+- The queue is LIGHT only. Class 1 (interactive agent sessions) has a 300 s deadline: a request still queued then is dropped and
+  answered with HTTP 504.
+
+## The rules
+
+| Alert | Severity | Fires when | For | What it means and what to do |
+|---|---|---|---|---|
+| `LocalWorkerDown` | critical | `dispatcher_upstream_up == 0` or `localworker_scrape_success == 0` | 2 m | The dispatcher cannot reach the model, or the exporter cannot read a target. Sessions get 503 or fall back to doing the work themselves. Run `journalctl -u dispatcher` and `journalctl -u localworker-llm`. |
+| `LocalWorkerQueueWaitHigh` | warning | p95 of `dispatcher_queue_wait_seconds` over 5 m is above 60 s | 10 m | The model is saturated or stuck. Requests are close to the 300 s deadline. Check the "Local worker" dashboard and how many sessions send work. |
+| `LocalWorkerQueueLong` | warning | `sum(dispatcher_queue_length)` is above 20 | 5 m | Too many sessions, or a slow model. Same checks as above. |
+| `LocalWorkerDeadlineDrops` | warning | any increase of `dispatcher_requests_dropped_total{reason=~"deadline.*"}` in 10 m | none | At least one caller waited past its deadline and got HTTP 504. Find the cause in the queue wait panels. |
+| `LocalWorkerModelSaturated` | warning | model busy more than 90% of the time (`rate(dispatcher_service_seconds_sum[5m])`) | 15 m | The queue keeps growing (above 80% it already does). Reduce the load or batch work with the `batch:` client prefix. |
+| `LocalWorkerMetricsStale` | warning | `localworker.prom` last written more than 120 s ago | 2 m | The exporter stopped, so the dashboard and the other alerts are blind. Run `journalctl -u localworker-metrics`. |
+| `LocalWorkerSlowDecode` | warning | tokens per second over 15 m below 80, with traffic present | 15 m | The model may have fallen back to the CPU (about 41 tok/s against 150+ on the GPU). Check `nvidia-smi` and `journalctl -u localworker-llm`. |
+
+`LocalWorkerSlowDecode` uses generated tokens divided by seconds spent generating. It does not use the llama.cpp gauge
+`predicted_tokens_seconds`: llama.cpp resets that gauge at every `/metrics` read, so sparse traffic would keep it near zero.
+Set the threshold from your first real GPU measurement.
+
+## Install
+
+1. Make sure node_exporter serves the exporter's textfile folder (see `docs/install.md`).
+2. Copy `prometheus/rules/localworker.yml` to your rules folder, or run `prometheus/install-localworker-monitoring.sh`.
+3. Check the config: `promtool check config /etc/prometheus/prometheus.yml`.
+4. Reload Prometheus.
+5. Run the rule tests any time you change a threshold: `promtool test rules prometheus/test/localworker.test.yml`.
+
+Routing (who gets the page) is yours: the rules only set the `severity` label (`critical` or `warning`).

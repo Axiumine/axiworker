@@ -1,0 +1,253 @@
+#!/usr/bin/python3 -I
+"""Read, check and apply /etc/axiworker/axiworker.conf (used by install-localworker.sh).
+
+    axiworker-config.py CONFIG --env                      print every key as KEY=VALUE (defaults filled in, values checked)
+    axiworker-config.py CONFIG --render TEMPLATE [OUT]    fill the @KEY@ placeholders of TEMPLATE, write to OUT or stdout
+    axiworker-config.py --keys                            print the names of all keys
+
+The config file is KEY=VALUE, one per line; '#' starts a comment line; an optional pair of single or double quotes around the value is
+removed. Nothing is expanded or executed: no $VAR, no `command`, no export. An unknown key, a value of the wrong shape and a
+missing required key are errors (a typo must not silently fall back to a default). Values are limited to characters that are safe
+in a systemd unit, in JSON and on a shell command line, so the installer can pass them around without quoting problems.
+Standard library only.
+"""
+import grp
+import ipaddress
+import json
+import os
+import re
+import sys
+
+PATH_RE = re.compile(r"^/[A-Za-z0-9._+=,/-]*$")
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+USER_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+DEVICE_RE = re.compile(r"^[A-Za-z0-9,_-]{1,200}$")
+STATE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?$")
+PLACEHOLDER_RE = re.compile(r"@([A-Z][A-Z0-9_]*)@")
+COND_RE = re.compile(r"^@@(?:IF ([A-Z][A-Z0-9_]*)|(ELSE)|(END))@@\s*$")
+
+# name: (default, kind, description). default None = required; a callable default is derived from the other values.
+# Order is the order of axiworker.conf.example.
+KEYS = [
+    ("MODEL_FILE", None, "path", "GGUF model file"),
+    ("ENGINE_BIN", None, "path", "llama.cpp llama-server binary (built with CUDA)"),
+    ("ENGINE_KEY_FILE", None, "path", "file with the model's own API key, one line (root-only; the unit reads it through LoadCredential=)"),
+    ("MODEL_ALIAS", "bonsai-8b-q1", "name", "model name clients send"),
+    ("MODEL_PORT", "8091", "port", "model port on 127.0.0.1"),
+    ("MODEL_CONTEXT", "16384", "int:512:2097152", "context of the single slot (llama-server -c)"),
+    ("MODEL_THREADS", "4", "int:1:256", "CPU threads (llama-server -t); the GPU does the work"),
+    ("MODEL_USER", "axiworker-llm", "user", "system user that runs the model (created when missing)"),
+    ("GPU_DEVICE", "0", "device", "CUDA_VISIBLE_DEVICES of the model unit"),
+    ("GPU_GROUPS", lambda v: " ".join(g for g in ("video", "render") if _group_exists(g)), "groups", "groups the model user needs for the GPU (default: video and render, those that exist)"),
+    ("ENGINE_LIB_PATH", lambda v: os.path.dirname(v["ENGINE_BIN"]) + ":/usr/local/cuda/lib64", "pathlist", "LD_LIBRARY_PATH of the model unit (default: the engine's folder and the CUDA libraries)"),
+    ("MIN_DECODE_TPS", "60", "int:1:100000", "the installer's probe fails below this many tokens/s (the CPU stays well under it)"),
+    ("QUEUE_PORT", "8090", "port", "dispatcher (queue) port on 127.0.0.1"),
+    ("SERVICE_USER", "llmdisp", "user", "system user that runs the dispatcher (created when missing)"),
+    ("DISPATCHER_DIR", "/opt/axiworker/dispatcher", "path", "where the dispatcher code is installed"),
+    ("DISPATCHER_CONF_DIR", "/etc/axiworker/dispatcher", "path", "dispatcher config and key copies (root:SERVICE_USER, 0750)"),
+    ("STATE_NAME", "axiworker/dispatcher", "statename", "StateDirectory= of the dispatcher unit (below /var/lib; one level of sub-folder allowed)"),
+    ("AUDIT", "no", "bool", "yes = the dispatcher writes its audit log and request log to PostgreSQL (see docs/install.md)"),
+    ("AUDIT_HOST", "", "iporempty", "PostgreSQL server as an IP address (the unit allows no DNS); required when AUDIT=yes"),
+    ("AUDIT_PORT", "5432", "port", "PostgreSQL port"),
+    ("AUDIT_DBNAME", "llm_dispatcher", "name", "PostgreSQL database"),
+    ("AUDIT_USER", "llm_dispatcher", "name", "PostgreSQL writer login"),
+    ("AUDIT_REQUEST_LOG", "no", "bool", "yes = also one row per finished request in dispatcher.request_log (needs part 4 of dispatcher/schema.sql)"),
+    ("AUDIT_PASS_FILE", lambda v: v["DISPATCHER_CONF_DIR"] + "/dispatcher-pg.pass", "path", "file with the database writer's password, root-only (the unit hands it to the service under the file's own name)"),
+    ("AUDIT_CA_FILE", lambda v: v["DISPATCHER_CONF_DIR"] + "/db-ca.crt", "path", "the database server's CA or certificate, root-only (the unit hands it to the service under the file's own name)"),
+    ("CLIENT_KEY_FILE", "/etc/localworker/key", "path", "key the Claude sessions send (the MCP client reads this path by default); created when missing"),
+    ("CLIENT_USER", "", "userorempty", "user whose ~/.config/localworker/config.json is pointed at the queue (default: the user who ran sudo)"),
+    ("EXPORTER_DIR", "/opt/axiworker/exporter", "path", "where the metrics exporter is installed"),
+    ("TEXTFILE_DIR", "/var/lib/node_exporter/textfile", "path", "node_exporter textfile collector directory"),
+    ("BACKUP_DIR", "/var/backups/axiworker", "path", "where the installer keeps what it replaced (for --rollback)"),
+]
+NAMES = [k[0] for k in KEYS]
+
+
+def _group_exists(name):
+    try:
+        grp.getgrnam(name)
+        return True
+    except KeyError:
+        return False
+
+
+class ConfigError(Exception):
+    pass
+
+
+def check_value(key, kind, value):
+    """Return the checked value or raise ConfigError."""
+    if kind == "path":
+        if not PATH_RE.match(value) or "//" in value or "/../" in value + "/" or value.endswith("/.."):
+            raise ConfigError("%s: %r is not an absolute path made of letters, digits and . _ + = , - /" % (key, value))
+    elif kind == "pathlist":
+        parts = value.split(":")
+        if not all(p and PATH_RE.match(p) and "/../" not in p + "/" for p in parts):
+            raise ConfigError("%s: %r is not a colon-separated list of absolute paths" % (key, value))
+    elif kind == "name":
+        if not NAME_RE.match(value):
+            raise ConfigError("%s: %r is not a plain name (letters, digits, . _ -)" % (key, value))
+    elif kind == "statename":
+        if not STATE_RE.match(value) or ".." in value:
+            raise ConfigError("%s: %r is not a name below /var/lib (letters, digits, . _ - and at most one /)" % (key, value))
+    elif kind == "bool":
+        if value not in ("yes", "no"):
+            raise ConfigError("%s: %r must be yes or no" % (key, value))
+    elif kind == "iporempty":
+        if value:
+            try:
+                value = str(ipaddress.ip_address(value))
+            except ValueError:
+                raise ConfigError("%s: %r is not an IP address (the dispatcher unit allows no DNS lookups)" % (key, value))
+    elif kind == "user":
+        if not USER_RE.match(value):
+            raise ConfigError("%s: %r is not a valid user name" % (key, value))
+    elif kind == "userorempty":
+        if value and not USER_RE.match(value):
+            raise ConfigError("%s: %r is not a valid user name" % (key, value))
+    elif kind == "port":
+        if not value.isdigit() or not 1 <= int(value) <= 65535:
+            raise ConfigError("%s: %r is not a port (1-65535)" % (key, value))
+        value = str(int(value))
+    elif kind.startswith("int:"):
+        _, lo, hi = kind.split(":")
+        if not value.isdigit() or not int(lo) <= int(value) <= int(hi):
+            raise ConfigError("%s: %r is not a whole number from %s to %s" % (key, value, lo, hi))
+        value = str(int(value))
+    elif kind == "device":
+        if not DEVICE_RE.match(value):
+            raise ConfigError("%s: %r is not a GPU index list or id" % (key, value))
+    elif kind == "groups":
+        if not all(USER_RE.match(g) for g in value.split()):
+            raise ConfigError("%s: %r is not a list of group names separated by spaces" % (key, value))
+    else:  # pragma: no cover - a mistake in KEYS above
+        raise ConfigError("internal: unknown kind %s" % kind)
+    return value
+
+
+def parse_file(path):
+    """The raw KEY=VALUE pairs of the file, without defaults."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError as e:
+        raise ConfigError("cannot read %s: %s" % (path, e.strerror or e))
+    raw = {}
+    for n, line in enumerate(lines, 1):
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        if "=" not in s:
+            raise ConfigError("%s line %d: expected KEY=VALUE" % (path, n))
+        key, value = s.split("=", 1)
+        key, value = key.strip(), value.strip()
+        if key not in NAMES:
+            raise ConfigError("%s line %d: unknown key %s (known keys: --keys)" % (path, n, key))
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        if key in raw:
+            raise ConfigError("%s line %d: %s is set twice" % (path, n, key))
+        raw[key] = value
+    return raw
+
+
+def load(path):
+    """All keys with defaults filled in and every value checked, as an ordered dict."""
+    raw = parse_file(path)
+    out = {}
+    for key, default, kind, _desc in KEYS:
+        if key in raw and raw[key] != "":
+            value = raw[key]
+        elif key in raw and raw[key] == "" and kind == "userorempty":
+            value = ""
+        elif default is None:
+            raise ConfigError("%s is required (see axiworker.conf.example)" % key)
+        else:
+            value = default(out) if callable(default) else default
+        out[key] = check_value(key, kind, value)
+    if out["AUDIT"] == "yes" and not out["AUDIT_HOST"]:
+        raise ConfigError("AUDIT_HOST is required when AUDIT=yes")
+    if out["AUDIT_REQUEST_LOG"] == "yes" and out["AUDIT"] != "yes":
+        raise ConfigError("AUDIT_REQUEST_LOG=yes needs AUDIT=yes")
+    for key in ("AUDIT_PASS_FILE", "AUDIT_CA_FILE"):   # the file name is the credential name in the unit and in config.json
+        if not NAME_RE.match(os.path.basename(out[key])):
+            raise ConfigError("%s: %r must end in a plain file name (letters, digits, . _ -)" % (key, out[key]))
+    if out["AUDIT"] == "yes" and os.path.basename(out["AUDIT_PASS_FILE"]) == os.path.basename(out["AUDIT_CA_FILE"]):
+        raise ConfigError("AUDIT_PASS_FILE and AUDIT_CA_FILE must have different file names (each is one credential of the unit)")
+    return out
+
+
+def derived(values):
+    """The checked values plus the names under which the unit hands the two audit files to the service ($CREDENTIALS_DIRECTORY/NAME)."""
+    out = dict(values)
+    out["AUDIT_PASS_NAME"] = os.path.basename(values["AUDIT_PASS_FILE"])
+    out["AUDIT_CA_NAME"] = os.path.basename(values["AUDIT_CA_FILE"])
+    return out
+
+
+def render(template_text, values):
+    """Fill @KEY@ placeholders and keep or drop the lines between @@IF KEY@@ [@@ELSE@@] @@END@@ (KEY is a yes/no key; the marker
+    lines themselves never reach the output; blocks may be nested)."""
+    def sub(m):
+        if m.group(1) not in values:
+            raise ConfigError("template uses the unknown placeholder @%s@" % m.group(1))
+        return values[m.group(1)]
+
+    out, stack = [], []   # stack of [condition, in_else]
+    for line in template_text.splitlines(keepends=True):
+        m = COND_RE.match(line.rstrip("\r\n"))
+        if m:
+            if m.group(1):
+                if m.group(1) not in values or values[m.group(1)] not in ("yes", "no"):
+                    raise ConfigError("@@IF %s@@: not a yes/no key" % m.group(1))
+                stack.append([values[m.group(1)] == "yes", False])
+            elif m.group(2):
+                if not stack or stack[-1][1]:
+                    raise ConfigError("@@ELSE@@ without a matching @@IF@@")
+                stack[-1][1] = True
+            else:
+                if not stack:
+                    raise ConfigError("@@END@@ without a matching @@IF@@")
+                stack.pop()
+            continue
+        if all(cond != in_else for cond, in_else in stack):
+            out.append(PLACEHOLDER_RE.sub(sub, line))
+    if stack:
+        raise ConfigError("@@IF@@ without @@END@@")
+    return "".join(out)
+
+
+def main(argv):
+    if argv == ["--keys"]:
+        print("\n".join(NAMES))
+        return 0
+    if len(argv) < 2 or argv[1] not in ("--env", "--render"):
+        sys.stderr.write(__doc__)
+        return 2
+    try:
+        values = load(argv[0])
+        if argv[1] == "--env":
+            for k in NAMES:
+                print("%s=%s" % (k, values[k]))
+            return 0
+        if len(argv) not in (3, 4):
+            sys.stderr.write(__doc__)
+            return 2
+        with open(argv[2], encoding="utf-8") as f:
+            text = render(f.read(), derived(values))
+        if argv[2].endswith(".json.in"):
+            json.loads(text)  # a rendered JSON config that does not parse is a template or value bug: stop here
+        if len(argv) == 4:
+            fd = os.open(argv[3], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(text)
+        else:
+            sys.stdout.write(text)
+        return 0
+    except (ConfigError, ValueError, OSError) as e:
+        sys.stderr.write("axiworker config: %s\n" % e)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

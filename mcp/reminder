@@ -1,0 +1,12 @@
+#!/bin/bash
+# UserPromptSubmit hook (register with "timeout": 2). Cheap negative cache first: after a failed probe stay silent for 30 s without
+# even starting node. The real work, including the endpoint guard and the bearer key, is in reminder.cjs (no key ever in argv).
+STAMP="${XDG_RUNTIME_DIR:-/tmp}/localworker-down-$(id -u)"
+if [ -f "$STAMP" ] && [ ! -L "$STAMP" ]; then
+  read -r owner mtime < <(stat -c '%u %Y' "$STAMP" 2>/dev/null)
+  if [ "$owner" = "$(id -u)" ] && [ -n "$mtime" ] && [ $(( $(date +%s) - mtime )) -lt 30 ]; then exit 0; fi
+fi
+# Node: LOCALWORKER_NODE if set and executable (for a version manager that is not on the hook's PATH), else whatever `command -v node` finds.
+NODE="${LOCALWORKER_NODE:-}"
+[ -n "$NODE" ] && [ -x "$NODE" ] || NODE="$(command -v node)" || exit 0
+exec "$NODE" "$(dirname "$(readlink -f "$0")")/reminder.cjs" 2>/dev/null

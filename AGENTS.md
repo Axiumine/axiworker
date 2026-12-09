@@ -1,0 +1,48 @@
+# Axiworker development guide
+
+## What this repository is
+A local small-LLM worker for coding agents: MCP client (`mcp/`), queue (`dispatcher/`), GPU unit and installer (`deploy/`), metrics exporter (`exporter/`), Grafana dashboards (`grafana/`), Prometheus rules (`prometheus/`), docs (`docs/`). Read `README.md` and `docs/runbook.md` first.
+
+## Branches
+
+```mermaid
+flowchart LR
+    F["feature branch<br/>from dev"] -->|"pull request,<br/>10 required checks, signed commits"| DEV["dev"]
+    DEV -->|"promotion PR<br/>(owner says when)"| ST["staging<br/>tested on its own instance"]
+    ST -->|"promotion PR"| MAIN["main<br/>the live setup runs it"]
+    MAIN -->|"tag vX.Y.Z"| REL["release"]
+```
+
+- Start every branch from `dev`, and open every PR into `dev`.
+- `staging` and `main` change only through the promotion PRs `dev -> staging` and `staging -> main`, opened when the owner says so. No agent promotes on its own.
+- Never open a feature PR into `staging` or `main`.
+- The live setup runs `main`; `staging` is tested on its own instance before it is promoted.
+- Releases are tagged on `main` only.
+
+## Working rules
+- Commit messages follow `.githooks/commit-msg` (enable with `git config core.hooksPath .githooks`): `<type>(<scope>): <subject>`, types feat|fix|chore|docs|refactor|ci, `🤖 ` prefix for assistant-written commits, 150 characters for the whole message, no co-author trailers and no `Claude` or `anthropic` in the text.
+- Work in a git worktree beside the clone (for example `../axiworker-worktrees/<branch-slug>`); the main working tree is read-only.
+- Merge through GitHub (merge commit) so the merge is signed; commits are signed with the configured SSH key.
+- Manage GitHub with `gh`, over HTTPS; never SSH.
+- Changes that a user, an operator or Grafana can see (metrics, config keys, tables, units, dashboards, tool output) update `CHANGELOG.md` in the same commit.
+
+## Invariants that must not break
+- **One request in the model at a time**, per model (`-np 1`); concurrency is handled by the dispatcher queue, never by more slots.
+- **The model stays on the GPU.** No silent CPU fallback; the unit refuses to start without a GPU.
+- **Metadata only.** Logs, metrics, spool and database rows hold ids, times and counts, never prompts, answers, keys or tokens.
+- **Secrets never in the repository or in output.** Keys are read from files at run time (systemd `LoadCredential=`), never printed.
+- **Site-specific values** (host names, IPs, paths, user names, datasource uids) belong in configuration or environment, not in code.
+- The MCP client's answers are unverified hints from a small model: it reports `no` as "not flagged", never as proof.
+
+## Tests
+- Dispatcher: `python3 -I -m unittest discover -s dispatcher/tests` (PostgreSQL tests use a throwaway local server).
+- Exporter: `python3 -I exporter/test_localworker_exporter.py`.
+- MCP client: `node mcp/test.cjs`.
+- Prometheus: `promtool check rules prometheus/rules/localworker.yml` and `promtool test rules prometheus/test/localworker.test.yml`.
+- Dashboards: regenerate with the scripts in `grafana/` and check the JSON is unchanged; every PromQL expression must pass promtool.
+- Installer: `bash deploy/test-installer.sh` and `python3 -I deploy/test_axiworker_config.py` (no root, no GPU).
+- Shell: `shellcheck deploy/*.sh prometheus/*.sh`; commit-msg hook: `bash .githooks/test-commit-msg.sh`.
+- Dashboards: `python3 -I grafana/tools/validate_dashboards.py [--sql]` (`--sql` needs `initdb` and `psql`).
+- Grafana deploy script: `bash grafana/deploy/test-deploy.sh` (no root). Clean-room import test of the library dashboards: `python3 -I grafana/library/cleanroom/cleanroom.py` (needs Docker; not in CI).
+- Secrets and quality gate: `python3 -I -m unittest discover -s scripts/tests`.
+- Public repository: before every push run the private-reference check (`scripts/check_private_refs.py`, once CI adds it) on the tree and on the commit messages; nothing site-specific is ever committed.

@@ -1,0 +1,92 @@
+# /etc/axiworker/axiworker.conf: every site-specific value of the installer, in one file (KEY=VALUE, one per line).
+# Copy this file to /etc/axiworker/axiworker.conf (mode 0644 is fine: it holds paths, never keys) and edit it:
+#     sudo install -d -m 0755 /etc/axiworker
+#     sudo install -m 0644 deploy/axiworker.conf.example /etc/axiworker/axiworker.conf
+# The installer (deploy/install-localworker.sh) reads it, checks every value and renders the systemd units and the dispatcher
+# config from deploy/templates/. Nothing here is expanded or executed: no $VAR, no `command`, no spaces in paths.
+# An unknown key or a wrong value stops the installer before it changes anything. A line that starts with '#' is a comment;
+# a key left commented out uses the default shown after "default".
+
+# ---- required: no default ---------------------------------------------------------------------------------------------
+# GGUF model file.
+MODEL_FILE=/opt/axiworker/models/model.gguf
+# llama.cpp llama-server binary, built with CUDA (see docs/install.md).
+ENGINE_BIN=/opt/axiworker/engine/llama-server
+# File with the model's own API key, one line. Root-only (mode 0600): the unit reads it through LoadCredential=. The installer
+# creates it with a random key when it does not exist.
+ENGINE_KEY_FILE=/etc/axiworker/engine.key
+
+# ---- model ------------------------------------------------------------------------------------------------------------------
+# Model name clients send. default bonsai-8b-q1
+#MODEL_ALIAS=bonsai-8b-q1
+# Model port, listens on 127.0.0.1 only. default 8091
+#MODEL_PORT=8091
+# Context of the single slot (llama-server -c). default 16384
+#MODEL_CONTEXT=16384
+# CPU threads (llama-server -t); the GPU does the work. default 4
+#MODEL_THREADS=4
+# System user that runs the model; created when missing. default axiworker-llm
+#MODEL_USER=axiworker-llm
+# CUDA_VISIBLE_DEVICES of the model unit: a GPU index, a list such as 0,1, or a GPU-... id from nvidia-smi -L. default 0
+#GPU_DEVICE=0
+# Groups the model user needs to open the GPU, separated by spaces. default: video and render, those that exist on the machine
+#GPU_GROUPS=video render
+# LD_LIBRARY_PATH of the model unit, colon-separated. default: the folder of ENGINE_BIN and /usr/local/cuda/lib64
+#ENGINE_LIB_PATH=/opt/axiworker/engine:/usr/local/cuda/lib64
+# The installer's probe fails below this many generated tokens per second, so a model that fell back to the CPU is caught
+# (on a modern card an 8B 1-bit model decodes far faster; the CPU stays well under 60). default 60
+#MIN_DECODE_TPS=60
+
+# ---- queue (dispatcher) -------------------------------------------------------------------------------------------------
+# Queue port, listens on 127.0.0.1 only; this is the URL clients use. default 8090
+#QUEUE_PORT=8090
+# System user that runs the dispatcher; created when missing. default llmdisp
+#SERVICE_USER=llmdisp
+# Where the dispatcher code is installed. default /opt/axiworker/dispatcher
+#DISPATCHER_DIR=/opt/axiworker/dispatcher
+# Dispatcher config, key copies and the key it uses toward the model (root:SERVICE_USER, mode 0750). default /etc/axiworker/dispatcher
+#DISPATCHER_CONF_DIR=/etc/axiworker/dispatcher
+# StateDirectory= of the dispatcher unit: a folder below /var/lib, one sub-folder level allowed. default axiworker/dispatcher
+#STATE_NAME=axiworker/dispatcher
+# The key the coding-agent sessions send to the queue. The MCP client reads /etc/localworker/key by default, so keep this path
+# unless you also set key_file in ~/.config/localworker/config.json. Created with a random key when missing. default /etc/localworker/key
+#CLIENT_KEY_FILE=/etc/localworker/key
+# User whose ~/.config/localworker/config.json is pointed at the queue. default: the user who ran sudo (empty = that user)
+#CLIENT_USER=
+
+# ---- audit log in PostgreSQL (optional, off by default) -------------------------------------------------------------------
+# AUDIT=yes makes the dispatcher write every deadline expiry and cancellation to PostgreSQL (metadata only), and with
+# AUDIT_REQUEST_LOG=yes one row per finished request. It needs a database prepared by an admin first: see "With the audit log"
+# in docs/install.md (schema.sql, the writer's password file dispatcher-pg.pass and the server's CA db-ca.crt in DISPATCHER_CONF_DIR,
+# python3-psycopg; AUDIT_PASS_FILE and AUDIT_CA_FILE name the two files). An existing dispatcher config.json is never overwritten: if it has audit on, set AUDIT=yes here too, so the
+# unit hands the password and the CA to the service (the installer stops otherwise).
+# default no
+#AUDIT=no
+# PostgreSQL server as an IP address (the unit allows no DNS lookups; it allows exactly this address). Required when AUDIT=yes.
+#AUDIT_HOST=192.0.2.10
+# default 5432
+#AUDIT_PORT=5432
+# default llm_dispatcher
+#AUDIT_DBNAME=llm_dispatcher
+# default llm_dispatcher
+#AUDIT_USER=llm_dispatcher
+# also one row per finished request (apply part 4 of dispatcher/schema.sql first). default no
+#AUDIT_REQUEST_LOG=no
+# The writer's password file and the database server's CA, both root-only (mode 0600). The unit hands each to the service under the
+# file's own name ($CREDENTIALS_DIRECTORY/<file name>), so an existing config.json that names other files (an older layout) works when
+# these two keys point at those files. The two file names must differ.
+# default <DISPATCHER_CONF_DIR>/dispatcher-pg.pass
+#AUDIT_PASS_FILE=/etc/axiworker/dispatcher/dispatcher-pg.pass
+# default <DISPATCHER_CONF_DIR>/db-ca.crt
+#AUDIT_CA_FILE=/etc/axiworker/dispatcher/db-ca.crt
+
+# ---- metrics ----------------------------------------------------------------------------------------------------------------
+# Where the metrics exporter is installed. default /opt/axiworker/exporter
+#EXPORTER_DIR=/opt/axiworker/exporter
+# node_exporter textfile collector directory (node_exporter must run with --collector.textfile.directory=<this>).
+# default /var/lib/node_exporter/textfile
+#TEXTFILE_DIR=/var/lib/node_exporter/textfile
+
+# ---- installer ----------------------------------------------------------------------------------------------------------------
+# Where the installer keeps what it replaced, one folder per run, for --rollback. default /var/backups/axiworker
+#BACKUP_DIR=/var/backups/axiworker

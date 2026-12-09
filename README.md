@@ -1,0 +1,106 @@
+# Axiworker
+
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Axiumine/axiworker/badge)](https://scorecard.dev/viewer/?uri=github.com/Axiumine/axiworker)
+[![CodeQL](https://github.com/Axiumine/axiworker/actions/workflows/codeql.yml/badge.svg)](https://github.com/Axiumine/axiworker/actions/workflows/codeql.yml)
+[![CI](https://github.com/Axiumine/axiworker/actions/workflows/ci.yml/badge.svg)](https://github.com/Axiumine/axiworker/actions/workflows/ci.yml)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+
+![The Local worker dashboard: queue wait, load and problems over five minutes](screenshots/local-worker/1.png)
+
+**A small local LLM that does the cheap, high-volume work of your coding agents, behind a fair queue, with every request visible in Grafana.**
+
+[Install](docs/install.md) · [Runbook](docs/runbook.md) · [Alerts](docs/alerts.md) · [Dashboards](#dashboards) · [Audit log](docs/audit.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+
+> **Status: pre-release** (no tagged version yet). Everything site-specific is configuration: the installer reads `/etc/axiworker/axiworker.conf`, the dashboards take generator options.
+
+## The idea
+
+The expensive agent plans and judges; the local model (free, private, on your GPU) does the repetitive reading. The agent writes precise yes/no checks, the worker runs them over many files, and only the flagged or uncertain results come back to be verified by the agent. The dispatcher speaks plain OpenAI-style HTTP, so any agent or tool can send requests to it, and the MCP client works with any MCP client (Claude Code is the tested one). The engine behind the queue is meant to be replaceable; llama.cpp is the tested reference setup (see the "Engines" note in [dispatcher/README.md](dispatcher/README.md)).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Agent (any MCP client)
+    participant M as MCP client
+    participant D as Dispatcher (fair queue)
+    participant E as Inference engine (GPU)
+    A->>M: local_checklist: files + yes/no questions
+    M->>D: requests, X-Client-Id = session
+    D->>E: one request at a time, fair per session
+    E-->>D: YES / NO per check
+    D-->>M: answers
+    M-->>A: only the flagged and unsure items
+    Note over A: verifies every hit itself
+```
+
+## How it fits together
+
+```mermaid
+flowchart TD
+    A["Agent sessions<br/>up to about 40"] -->|"MCP tools, X-Client-Id = session"| M["MCP client (mcp/)"]
+    M -->|"HTTP"| D["Dispatcher :8090<br/>one request at a time, fair per session,<br/>priorities, deadlines"]
+    D -->|"1 slot"| E["Inference engine :8091<br/>the model stays on the GPU"]
+    D -. "/metrics" .-> X["Exporter, every 15 s<br/>node_exporter textfile"]
+    E -. "/metrics, /slots" .-> X
+    X --> P[("Prometheus")]
+    P --> G["Grafana dashboard<br/>Local worker"]
+    D -. "one row per request (optional)" .-> PG[("PostgreSQL")]
+    PG --> G2["Grafana dashboard<br/>every request"]
+```
+
+## What is in it
+
+| Part | Folder | What it does |
+|---|---|---|
+| MCP client | [`mcp/`](mcp/) | MCP server (`local_checklist`, `local_classify`, `local_summarize`, `local_status`). Plain Node, no dependencies. One `X-Client-Id` per session. |
+| Dispatcher | [`dispatcher/`](dispatcher/) | The queue in front of the model: one request at a time, fair per session, priorities, deadlines, Prometheus metrics, optional PostgreSQL log. Python. |
+| Model unit and installer | [`deploy/`](deploy/) | systemd units kept on the GPU (no silent CPU fallback), a config file, and an installer with probe and rollback. |
+| Exporter | [`exporter/`](exporter/) | Writes engine and dispatcher metrics to a node_exporter textfile every 15 s: no extra port, no extra scrape job. |
+| Dashboards | [`grafana/`](grafana/) | Two dashboards and their generators, a clean-room test, deploy script. |
+| Alerts | [`prometheus/`](prometheus/), [`docs/alerts.md`](docs/alerts.md) | Seven alert rules with promtool tests, and a page that explains each one. |
+| Docs | [`docs/`](docs/) | Install, runbook, alerts, audit log, quality gates, grafana.com publishing. |
+
+## Numbers
+
+Measured on an RTX PRO 4000 Blackwell with Bonsai-8B Q1_0 and prompts of about 3k tokens.
+
+| | GPU | 8 CPU threads |
+|---|---|---|
+| Decode | 325 tok/s | 41 tok/s |
+| Prefill | about 5,000 tok/s | 157 tok/s |
+| VRAM | 3.7 GB | none |
+
+One check takes about 0.75 s in the model. With 20 sessions asking at once the last one waits 15.6 s; with 40 sessions sending two requests each, p95 is 33 s and every request is answered.
+
+## Quick start
+
+```bash
+cp deploy/axiworker.conf.example /etc/axiworker/axiworker.conf   # set MODEL_FILE, ENGINE_BIN, ENGINE_KEY_FILE
+sudo deploy/install-localworker.sh --dry-run                      # read every step first
+sudo deploy/install-localworker.sh                                # GPU probe, dispatcher, exporter; rolls back if the probe fails
+```
+
+Step by step on a clean machine (NVIDIA driver, llama.cpp built with CUDA, a GGUF model, node, python3, a node_exporter textfile directory): [docs/install.md](docs/install.md). Operation: [docs/runbook.md](docs/runbook.md).
+
+## Dashboards
+
+Import the JSON in Grafana (Dashboards, New, Import: [`grafana/dashboards/library/`](grafana/dashboards/library/)), or deploy from this repository with [`grafana/deploy/deploy-grafana.sh`](grafana/deploy/).
+
+| Dashboard | Source | JSON | Screenshots |
+|---|---|---|---|
+| **Local worker**: queue wait, load, problems, model, GPU, health | Prometheus | [localworker.json](grafana/dashboards/library/localworker.json) | [screenshots/local-worker](screenshots/local-worker/) |
+| **Local worker: every request**: wait, delivery and speed of each request | PostgreSQL | [localworker-requests.json](grafana/dashboards/library/localworker-requests.json) | [screenshots/every-request](screenshots/every-request/) |
+
+The audit log behind the second dashboard is described end to end in [docs/audit.md](docs/audit.md). Publishing notes: [docs/grafana-com.md](docs/grafana-com.md).
+
+## Development
+
+All work lands on `dev` by pull request; `staging` and `main` change only by promotion. Tests, branch flow and the invariants that must not break (one request in the model at a time, the model stays on the GPU, metadata only in logs and rows, secrets never printed) are in [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Security
+
+Report vulnerabilities privately: [SECURITY.md](SECURITY.md). Secrets are read from files or Infisical at run time and never printed ([docs/quality.md](docs/quality.md)).
+
+## License
+
+[AGPL-3.0](LICENSE).

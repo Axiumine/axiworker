@@ -1,0 +1,68 @@
+# Queue unit, rendered from deploy/templates/dispatcher.service.in by install-localworker.sh (values come from axiworker.conf).
+# Installed as /etc/systemd/system/dispatcher.service. LIGHT queue only (audit log in PostgreSQL only when AUDIT=yes): a plain queue in front of the model on
+# 127.0.0.1:@QUEUE_PORT@. Layout: code in @DISPATCHER_DIR@, config and key copies in @DISPATCHER_CONF_DIR@ (root:@SERVICE_USER@),
+# state in /var/lib/@STATE_NAME@. The full example (audit database, more than one queue) is dispatcher/dispatcher.service with dispatcher/config.example.json.
+[Unit]
+Description=LLM request dispatcher, LIGHT queue only (queue in front of the local worker model, 127.0.0.1:@QUEUE_PORT@)
+After=network-online.target localworker-llm.service
+
+[Service]
+Type=simple
+User=@SERVICE_USER@
+Group=@SERVICE_USER@
+Environment=HOME=/var/lib/@STATE_NAME@
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+StateDirectory=@STATE_NAME@
+StateDirectoryMode=0700
+LoadCredential=up-light.key:@DISPATCHER_CONF_DIR@/up-light.key
+@@IF AUDIT@@
+LoadCredential=@AUDIT_PASS_NAME@:@AUDIT_PASS_FILE@
+LoadCredential=@AUDIT_CA_NAME@:@AUDIT_CA_FILE@
+@@END@@
+# System python: it has psycopg (python3-psycopg); a python on PATH from a version manager usually has not.
+ExecStartPre=/usr/bin/python3 @DISPATCHER_DIR@/dispatcher.py @DISPATCHER_CONF_DIR@/config.json --check-config
+ExecStart=/usr/bin/python3 @DISPATCHER_DIR@/dispatcher.py @DISPATCHER_CONF_DIR@/config.json
+# SIGHUP re-reads the client key files (the code, the config and the credentials are read at start: restart for those).
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+# The sandbox: no home, no devices, no capabilities, no other writable path than the state directory.
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=-/media -/srv -/mnt -/var/www
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+# Network: loopback only (the model and the listener), plus the database address when AUDIT=yes; no DNS.
+IPAddressDeny=any
+IPAddressAllow=localhost
+@@IF AUDIT@@
+IPAddressAllow=@AUDIT_HOST@
+@@END@@
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+LimitCORE=0
+MemoryMax=1G
+TasksMax=64
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

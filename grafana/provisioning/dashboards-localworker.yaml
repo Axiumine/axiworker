@@ -1,0 +1,15 @@
+# Grafana dashboard provisioning: loads every dashboard JSON in `path` into the folder "Local worker".
+# Install: grafana/deploy/deploy-grafana.sh does all of this (grafana/README.md, "Deploy"). By hand: copy this file to Grafana's provisioning/dashboards directory (/etc/grafana/provisioning/dashboards/ on a package install),
+# copy dashboards/localworker.json and dashboards/localworker-requests.json (not the library/ ones) into `path`, and restart
+# grafana-server once. Grafana re-reads the folder every `updateIntervalSeconds`, so later dashboard updates only need new files.
+apiVersion: 1
+providers:
+  - name: Local worker
+    orgId: 1
+    folder: Local worker
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /var/lib/grafana/dashboards/axiworker
