@@ -40,6 +40,7 @@ python3 grafana/make-localworker-requests-dashboard.py [--pg-uid UID] [--library
   the DCGM exporter is another target than node_exporter.
 - `--library` writes the form for grafana.com and the Grafana import page to `dashboards/library/`: the datasource is an input
   (`__inputs`, `${DS_PROMETHEUS}` or `${DS_POSTGRESQL}`), `__requires` lists Grafana, the datasource and the panel types, and there are no links.
+- The accent color of the project is `#2563eb` (Axiumine blue): the series that carry no meaning of their own (per-session bars, p95 prefill and decode, prefill dots) use it. Green, yellow, orange and red stay reserved for state and thresholds. Grafana does not let a dashboard set the color of its tags.
 - Commit the regenerated files with the generator: `git diff --exit-code grafana/dashboards` must be clean after running all four forms
   (default and `--library` of each dashboard).
 

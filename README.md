@@ -3,7 +3,8 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Axiumine/axiworker/badge)](https://scorecard.dev/viewer/?uri=github.com/Axiumine/axiworker)
 [![CodeQL](https://github.com/Axiumine/axiworker/actions/workflows/codeql.yml/badge.svg)](https://github.com/Axiumine/axiworker/actions/workflows/codeql.yml)
 [![CI](https://github.com/Axiumine/axiworker/actions/workflows/ci.yml/badge.svg)](https://github.com/Axiumine/axiworker/actions/workflows/ci.yml)
-[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-2563eb.svg)](LICENSE)
+[![Axiumine](https://img.shields.io/badge/Axiumine-axiworker-2563eb)](https://github.com/Axiumine/axiworker)
 
 ![The Axiworker dashboard: queue wait, load and problems over five minutes](screenshots/local-worker/1.png)
 
