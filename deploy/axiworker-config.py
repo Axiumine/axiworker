@@ -4,7 +4,8 @@
     axiworker-config.py CONFIG --env                      print every key as KEY=VALUE (defaults filled in, values checked)
     axiworker-config.py CONFIG --render TEMPLATE [OUT]    fill the @KEY@ placeholders of TEMPLATE, write to OUT or stdout
     axiworker-config.py CONFIG --apply-limits JSON OUT    copy an existing dispatcher config.json to OUT with only the limit keys
-                                                          (MAX_QUEUE ... MAX_CONNECTIONS_PER_KEY) set from CONFIG; every other setting stays
+                                                          (MAX_QUEUE ... MAX_CONNECTIONS_PER_KEY, and MODEL_PARALLEL as queues.LIGHT.parallel)
+                                                          set from CONFIG; every other setting stays
     axiworker-config.py --keys                            print the names of all keys
 
 The config file is KEY=VALUE, one per line; '#' starts a comment line; an optional pair of single or double quotes around the value is
@@ -36,7 +37,8 @@ KEYS = [
     ("ENGINE_KEY_FILE", None, "path", "file with the model's own API key, one line (root-only; the unit reads it through LoadCredential=)"),
     ("MODEL_ALIAS", "bonsai-8b-q1", "name", "model name clients send"),
     ("MODEL_PORT", "8091", "port", "model port on 127.0.0.1"),
-    ("MODEL_CONTEXT", "16384", "int:512:2097152", "context of the single slot (llama-server -c)"),
+    ("MODEL_CONTEXT", "16384", "int:512:2097152", "context of each slot (the unit starts llama-server with -c MODEL_CONTEXT x MODEL_PARALLEL)"),
+    ("MODEL_PARALLEL", "1", "int:1:16", "requests the model serves at once (llama-server -np) = the dispatcher's queues.LIGHT.parallel; 1 = one at a time"),
     ("MODEL_THREADS", "4", "int:1:256", "CPU threads (llama-server -t); the GPU does the work"),
     ("MODEL_USER", "axiworker-llm", "user", "system user that runs the model (created when missing)"),
     ("GPU_DEVICE", "0", "device", "CUDA_VISIBLE_DEVICES of the model unit"),
@@ -191,6 +193,7 @@ def derived(values):
     out = dict(values)
     out["AUDIT_PASS_NAME"] = os.path.basename(values["AUDIT_PASS_FILE"])
     out["AUDIT_CA_NAME"] = os.path.basename(values["AUDIT_CA_FILE"])
+    out["MODEL_CONTEXT_TOTAL"] = str(int(values["MODEL_CONTEXT"]) * int(values["MODEL_PARALLEL"]))   # llama-server -c is shared by all slots
     return out
 
 
@@ -232,9 +235,13 @@ LIMIT_MAP = [  # conf key -> (path in config.json)
     ("KEY_MAX_QUEUE", ("queues", "LIGHT", "key_max_queue")),
     ("CLASS3_MAX_QUEUE", ("queues", "LIGHT", "class_max_queue", "3")),
     ("MAX_TOKENS", ("queues", "LIGHT", "max_tokens")),
+    ("MODEL_PARALLEL", ("queues", "LIGHT", "parallel")),
     ("MAX_CONNECTIONS", ("limits", "max_connections")),
     ("MAX_CONNECTIONS_PER_KEY", ("limits", "max_connections_per_key")),
 ]
+
+
+KEY_DEFAULT_WHEN_MISSING = {"MODEL_PARALLEL": 1}   # a missing key of config.json means this: it is not written when the conf asks for it
 
 
 def apply_limits(config, values):
@@ -247,6 +254,8 @@ def apply_limits(config, values):
             if not isinstance(node, dict):
                 raise ConfigError("config.json: %s is not an object" % part)
         new = int(values[key])
+        if path[-1] not in node and KEY_DEFAULT_WHEN_MISSING.get(key) == new:
+            continue
         if node.get(path[-1]) != new:
             changed.append("%s: %s -> %d" % (".".join(path), node.get(path[-1], "default"), new))
             node[path[-1]] = new

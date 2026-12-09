@@ -159,6 +159,42 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(c["limits"]["max_connections_per_key"], 40)
         self.assertEqual(c["queues"]["LIGHT"]["max_queue"], 200)
 
+    def test_model_parallel_key_and_context_per_slot(self):
+        v = self.load(REQUIRED)
+        self.assertEqual((v["MODEL_PARALLEL"], v["MODEL_CONTEXT"]), ("1", "16384"))
+        self.assertEqual(cfg.derived(v)["MODEL_CONTEXT_TOTAL"], "16384")
+        v = self.load(REQUIRED + "MODEL_PARALLEL=4\nMODEL_CONTEXT=8192\n")
+        self.assertEqual(cfg.derived(v)["MODEL_CONTEXT_TOTAL"], "32768")
+        for bad in ("0", "17", "-1", "two", "1.5"):
+            with self.assertRaises(cfg.ConfigError, msg=bad):
+                self.load(REQUIRED + "MODEL_PARALLEL=%s\n" % bad)
+        self.assertEqual(self.load(REQUIRED + "MODEL_PARALLEL=16\n")["MODEL_PARALLEL"], "16")
+        self.assertEqual(self.load(REQUIRED + "MODEL_PARALLEL=\n")["MODEL_PARALLEL"], "1")      # empty = default, like the other keys
+
+    def test_unit_and_dispatcher_config_follow_model_parallel(self):
+        tdir = os.path.join(HERE, "templates")
+        unit, conf = read(os.path.join(tdir, "localworker-llm.service.in")), read(os.path.join(tdir, "dispatcher.config.json.in"))
+        default = cfg.derived(self.load(REQUIRED))
+        self.assertIn("-c 16384 -np 1 -ngl 99", cfg.render(unit, default))                       # the default is the old single slot
+        self.assertEqual(json.loads(cfg.render(conf, default))["queues"]["LIGHT"]["parallel"], 1)
+        four = cfg.derived(self.load(REQUIRED + "MODEL_PARALLEL=4\nMODEL_CONTEXT=8192\n"))
+        self.assertIn("-c 32768 -np 4 -ngl 99", cfg.render(unit, four))
+        self.assertEqual(json.loads(cfg.render(conf, four))["queues"]["LIGHT"]["parallel"], 4)
+
+    def test_apply_limits_sets_parallel_and_leaves_a_missing_one_at_one(self):
+        config = {"queues": {"LIGHT": {"parallel": 1}}}
+        changed = cfg.apply_limits(config, self.load(REQUIRED + "MODEL_PARALLEL=3\n"))
+        self.assertEqual(config["queues"]["LIGHT"]["parallel"], 3)
+        self.assertIn("queues.LIGHT.parallel: 1 -> 3", changed)
+        self.assertEqual(cfg.apply_limits(config, self.load(REQUIRED + "MODEL_PARALLEL=3\n")), [])
+        cfg.apply_limits(config, self.load(REQUIRED))                                           # back to the default: written, not dropped
+        self.assertEqual(config["queues"]["LIGHT"]["parallel"], 1)
+        fresh = {"queues": {"LIGHT": {"max_queue": 200}}}
+        cfg.apply_limits(fresh, self.load(REQUIRED))
+        self.assertNotIn("parallel", fresh["queues"]["LIGHT"])                                  # missing key = 1: nothing to write
+        cfg.apply_limits(fresh, self.load(REQUIRED + "MODEL_PARALLEL=2\n"))
+        self.assertEqual(fresh["queues"]["LIGHT"]["parallel"], 2)
+
     def test_limit_values_are_checked(self):
         for bad in ("0", "-1", "abc", "100001", ""):
             if bad == "":

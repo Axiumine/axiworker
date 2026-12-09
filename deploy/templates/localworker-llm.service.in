@@ -1,10 +1,11 @@
 # Model unit, rendered from deploy/templates/localworker-llm.service.in by install-localworker.sh (values come from axiworker.conf).
-# Installed as /etc/systemd/system/localworker-llm.service. One request at a time (-np 1): the queue in front of it (the dispatcher)
-# does the sharing. The model stays on the GPU for good: every layer on the card (-ngl 99), and no silent CPU fallback, because
+# Installed as /etc/systemd/system/localworker-llm.service. MODEL_PARALLEL slots (-np, default 1 = one request at a time): the queue in
+# front of it (the dispatcher, queues.LIGHT.parallel = the same number) does the sharing and never sends more requests than slots.
+# -c is the context of ALL slots together: MODEL_CONTEXT x MODEL_PARALLEL. The model stays on the GPU for good: every layer on the card (-ngl 99), and no silent CPU fallback, because
 # the unit refuses to start while the GPU is not usable (ExecStartPre) and keeps retrying (no start limit) instead of running on the
 # CPU without anyone noticing. The model API key reaches the process through LoadCredential= and is never printed.
 [Unit]
-Description=Local worker LLM for coding-agent sessions (llama.cpp, single slot, GPU, 127.0.0.1:@MODEL_PORT@)
+Description=Local worker LLM for coding-agent sessions (llama.cpp, @MODEL_PARALLEL@ slot(s), GPU, 127.0.0.1:@MODEL_PORT@)
 After=network-online.target
 StartLimitIntervalSec=0
 RequiresMountsFor=@ENGINE_BIN@ @MODEL_FILE@ @ENGINE_KEY_FILE@
@@ -23,7 +24,7 @@ LoadCredential=engine.key:@ENGINE_KEY_FILE@
 ExecStartPre=/usr/bin/nvidia-smi -L
 ExecStart=@ENGINE_BIN@ \
   -m @MODEL_FILE@ \
-  --host 127.0.0.1 --port @MODEL_PORT@ -c @MODEL_CONTEXT@ -np 1 -ngl 99 -t @MODEL_THREADS@ --jinja --no-webui --metrics \
+  --host 127.0.0.1 --port @MODEL_PORT@ -c @MODEL_CONTEXT_TOTAL@ -np @MODEL_PARALLEL@ -ngl 99 -t @MODEL_THREADS@ --jinja --no-webui --metrics \
   --alias @MODEL_ALIAS@ --api-key-file ${CREDENTIALS_DIRECTORY}/engine.key
 Restart=on-failure
 RestartSec=10

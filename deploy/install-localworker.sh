@@ -8,8 +8,8 @@
 # templates in deploy/templates/, rendered from that file; nothing in the repository is tied to one machine.
 #
 # Steps (each can be skipped; the order matters: gpu -> dispatcher -> metrics -> clients):
-#   gpu         unit localworker-llm: llama.cpp with every layer on the card (-ngl 99), one slot. The worker stays on the GPU for
-#               good: the unit refuses to start without a GPU (no silent CPU fallback). If the probe fails, or the GPU decodes slower
+#   gpu         unit localworker-llm: llama.cpp with every layer on the card (-ngl 99), MODEL_PARALLEL slots (default 1). The
+#               worker stays on the GPU for good: the unit refuses to start without a GPU (no silent CPU fallback). If the probe fails, or the GPU decodes slower
 #               than MIN_DECODE_TPS, the script puts everything back (as --rollback does), says loudly that the GPU rule is NOT
 #               met, and exits non-zero: fix the cause (journalctl -u localworker-llm) and run it again.
 #   dispatcher  unit dispatcher: LIGHT-only queue on 127.0.0.1:QUEUE_PORT, code in DISPATCHER_DIR. An existing config.json in
@@ -24,7 +24,9 @@
 #   --render-to DIR      like --dry-run, and also leave the rendered units and config in DIR for you to read
 #   --replace-config     overwrite an existing dispatcher config.json with the rendered one (it is backed up first)
 #   --update-limits      keep an existing dispatcher config.json but set its limits (MAX_QUEUE ... MAX_CONNECTIONS_PER_KEY of the config
-#                        file) in it; every other setting stays. A limit missing from the config file takes its default. Backed up first
+#                        file, and MODEL_PARALLEL as queues.LIGHT.parallel) in it; every other setting stays. A limit missing from the
+#                        config file takes its default. Backed up first. Changing MODEL_PARALLEL also changes the model unit (-np and
+#                        -c): run the installer without --skip-gpu too, or the dispatcher and the model disagree on the slots
 #   --skip-gpu --skip-dispatcher --skip-metrics --skip-clients
 #   --rollback DIR       undo one install run from its backup directory (printed at the end of an install)
 #
@@ -268,6 +270,9 @@ if [ "$SKIP_DISP" = 0 ]; then
       $PY -I "$HERE/axiworker-config.py" "$CONF" --apply-limits "$CONFIG_JSON" "$W/dispatcher.config.limits.json" || exit 1
       put 0640 "root:$SERVICE_USER" "$W/dispatcher.config.limits.json" "$CONFIG_JSON"
       echo "   kept $CONFIG_JSON with the limits of $CONF"
+      if [ "$SKIP_GPU" = 1 ]; then
+        echo "   note: --skip-gpu leaves the model unit as it is: MODEL_PARALLEL must equal its -np (run the gpu step to change it)"
+      fi
     else
       echo "   kept $CONFIG_JSON (the rendered default is not installed; --update-limits sets only its limits)"
     fi

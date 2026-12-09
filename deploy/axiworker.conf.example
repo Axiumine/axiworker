@@ -21,8 +21,13 @@ ENGINE_KEY_FILE=/etc/axiworker/engine.key
 #MODEL_ALIAS=bonsai-8b-q1
 # Model port, listens on 127.0.0.1 only. default 8091
 #MODEL_PORT=8091
-# Context of the single slot (llama-server -c). default 16384
+# Context of each slot, in tokens. The unit starts llama-server with -c MODEL_CONTEXT x MODEL_PARALLEL. default 16384
 #MODEL_CONTEXT=16384
+# Requests the model serves at the same time (llama-server -np), 1 to 16. The dispatcher gets the same number (queues.LIGHT.parallel).
+# 1 = one at a time (default). 3 or 4 serve long answers (summaries) 20 to 40 % faster; short yes/no checks gain nothing (see
+# docs/benchmarks). More slots need more GPU memory (the context grows with them). Changing it needs the installer WITHOUT --skip-gpu
+# (the unit's -np), and --update-limits (or --replace-config) for an existing dispatcher config.json. default 1
+#MODEL_PARALLEL=1
 # CPU threads (llama-server -t); the GPU does the work. default 4
 #MODEL_THREADS=4
 # System user that runs the model; created when missing. default axiworker-llm
@@ -89,7 +94,8 @@ ENGINE_KEY_FILE=/etc/axiworker/engine.key
 
 # ---- limits -------------------------------------------------------------------------------------------------------------------
 # What the dispatcher accepts. They are written into config.json when the installer creates it. An existing config.json is kept as it
-# is: to apply changed values to it, run the installer with --update-limits (it sets only these keys, after a backup). Beyond a queue
+# is: to apply changed values to it, run the installer with --update-limits (it sets only these keys, after a backup; MODEL_PARALLEL
+# is set as queues.LIGHT.parallel). Beyond a queue
 # limit a request gets HTTP 429. There is no limit on the number of sessions: each session (X-Client-Id) may have CLIENT_MAX_QUEUE
 # requests queued, and all callers that use one key file KEY_MAX_QUEUE.
 # most requests waiting in the queue, all callers together. default 200

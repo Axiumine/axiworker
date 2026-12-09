@@ -54,6 +54,13 @@ else
   echo "  skip systemd-analyze not installed"
 fi
 check_not "the rendered files hold no private reference" grep -rnEI '(192\.168\.|\b10\.[0-9]+\.[0-9]+\.[0-9]+|\.l[a]n\b|/media/(ai|nvme|hdd)|/home/[a-z]+)' "$T/out" "$HERE/templates" "$HERE/axiworker.conf.example"
+check "the default renders one slot: -c 16384 -np 1, and the dispatcher gets parallel 1" bash -c "grep -q -- '-c 16384 -np 1 -ngl 99' '$T/out/localworker-llm.service' && python3 -c \"import json,sys; sys.exit(json.load(open(sys.argv[1]))['queues']['LIGHT']['parallel'] != 1)\" '$T/out/dispatcher.config.json'"
+{ cat "$T/axiworker.conf"; printf 'MODEL_CONTEXT=8192\nMODEL_PARALLEL=4\n'; } > "$T/par.conf"
+check "MODEL_PARALLEL=4 renders -c 32768 -np 4 (the context is per slot) and parallel 4 in the dispatcher config" bash -c "bash '$INSTALL' --render-to '$T/out-par' --config '$T/par.conf' >/dev/null 2>&1 && grep -q -- '-c 32768 -np 4 -ngl 99' '$T/out-par/localworker-llm.service' && python3 -c \"import json,sys; sys.exit(json.load(open(sys.argv[1]))['queues']['LIGHT']['parallel'] != 4)\" '$T/out-par/dispatcher.config.json'"
+check "the dispatcher accepts the config rendered with parallel 4" env CREDENTIALS_DIRECTORY="$T/conf" /usr/bin/python3 "$REPO/dispatcher/dispatcher.py" "$T/out-par/dispatcher.config.json" --check-config
+{ cat "$T/axiworker.conf"; printf 'MODEL_PARALLEL=17\n'; } > "$T/par-bad.conf"
+check_not "MODEL_PARALLEL=17 is refused" bash "$INSTALL" --dry-run --config "$T/par-bad.conf"
+check "the installer help says MODEL_PARALLEL also needs the gpu step" bash -c "sed -n 1,45p '$INSTALL' | grep -q 'without --skip-gpu'"
 
 echo "dry run"
 if bash "$INSTALL" --dry-run --config "$T/axiworker.conf" > "$T/dry.txt" 2>&1; then ok "--dry-run exits 0 as a normal user"; else bad "--dry-run exits 0 as a normal user"; fi
@@ -75,6 +82,9 @@ echo '{"audit": {"enabled": false}, "queues": {"LIGHT": {"client_max_queue": 32}
 bash "$INSTALL" --dry-run --update-limits --config "$T/lim.conf" > "$T/lim.txt" 2>&1 || true
 check "--update-limits keeps the config and writes only its limits" grep -q 'kept .*/conf/config.json with the limits of' "$T/lim.txt"
 check "--update-limits backs the old config up" grep -qE '^  \+ cp -a .*/conf/config.json ' "$T/lim.txt"
+{ cat "$T/axiworker.conf"; printf 'MODEL_PARALLEL=3\n'; } > "$T/limpar.conf"
+check "--update-limits sets queues.LIGHT.parallel from MODEL_PARALLEL" bash -c "bash '$INSTALL' --dry-run --update-limits --config '$T/limpar.conf' 2>&1 | grep -q 'queues.LIGHT.parallel: default -> 3'"
+check "--update-limits with --skip-gpu says the model unit is not touched" bash -c "bash '$INSTALL' --dry-run --update-limits --skip-gpu --config '$T/limpar.conf' 2>&1 | grep -q 'MODEL_PARALLEL must equal its -np'"
 check "without --update-limits the limits stay as they are" bash -c "bash '$INSTALL' --dry-run --config '$T/lim.conf' 2>&1 | grep -q 'sets only its limits'"
 bash "$INSTALL" --dry-run --replace-config --config "$T/kept.conf" > "$T/repl.txt" 2>&1 || true
 check "--replace-config backs the old config up" grep -qE '^  \+ cp -a .*/conf/config.json ' "$T/repl.txt"
