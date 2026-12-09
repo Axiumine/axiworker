@@ -1,0 +1,96 @@
+{
+  "format": 1,
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+    "gpu_memory": "24467 MiB",
+    "driver": "620.70.10",
+    "engine_version": "llama.cpp b12303 (PrismML build)"
+  },
+  "model": "Bonsai-8B-Q1_0",
+  "mode": "yesno",
+  "shared_prefix": false,
+  "note": "2026-12-09, first version of the script (same prompts and load as dispatcher/tools/slot_bench.py); 8 clients x 6 requests, 1 client x 12",
+  "runs": [
+    {
+      "slots": 1,
+      "clients_8": {
+        "requests": 48,
+        "wall_s": 26.3,
+        "req_per_s": 1.83,
+        "p50_s": 4.35,
+        "p95_s": 4.58,
+        "avg_prompt_tokens": 2443
+      },
+      "clients_8_shared_prefix": {
+        "requests": 48,
+        "wall_s": 9.8,
+        "req_per_s": 4.89,
+        "p50_s": 1.0,
+        "p95_s": 3.89,
+        "avg_prompt_tokens": 2614
+      },
+      "clients_1": {
+        "requests": 12,
+        "wall_s": 6.3,
+        "req_per_s": 1.91,
+        "p50_s": 0.57,
+        "p95_s": 0.64,
+        "avg_prompt_tokens": 2506
+      }
+    },
+    {
+      "slots": 2,
+      "clients_8": {
+        "requests": 48,
+        "wall_s": 26.7,
+        "req_per_s": 1.8,
+        "p50_s": 4.4,
+        "p95_s": 5.03,
+        "avg_prompt_tokens": 2443
+      },
+      "clients_8_shared_prefix": {
+        "requests": 48,
+        "wall_s": 9.8,
+        "req_per_s": 4.88,
+        "p50_s": 1.02,
+        "p95_s": 3.78,
+        "avg_prompt_tokens": 2614
+      },
+      "clients_1": {
+        "requests": 12,
+        "wall_s": 6.5,
+        "req_per_s": 1.85,
+        "p50_s": 0.57,
+        "p95_s": 0.63,
+        "avg_prompt_tokens": 2506
+      }
+    },
+    {
+      "slots": 4,
+      "clients_8": {
+        "requests": 48,
+        "wall_s": 26.9,
+        "req_per_s": 1.78,
+        "p50_s": 4.0,
+        "p95_s": 7.76,
+        "avg_prompt_tokens": 2443
+      },
+      "clients_8_shared_prefix": {
+        "requests": 48,
+        "wall_s": 9.9,
+        "req_per_s": 4.87,
+        "p50_s": 1.08,
+        "p95_s": 4.65,
+        "avg_prompt_tokens": 2614
+      },
+      "clients_1": {
+        "requests": 12,
+        "wall_s": 4.9,
+        "req_per_s": 2.43,
+        "p50_s": 0.5,
+        "p95_s": 0.63,
+        "avg_prompt_tokens": 2506
+      }
+    }
+  ]
+}

@@ -60,7 +60,22 @@ flowchart TD
 | Exporter | [`exporter/`](exporter/) | Writes engine and dispatcher metrics to a node_exporter textfile every 15 s: no extra port, no extra scrape job. |
 | Dashboards | [`grafana/`](grafana/) | Two dashboards and their generators, a clean-room test, deploy script. |
 | Alerts | [`prometheus/`](prometheus/), [`docs/alerts.md`](docs/alerts.md) | Seven alert rules with promtool tests, and a page that explains each one. |
-| Docs | [`docs/`](docs/) | Install, runbook, alerts, [the prompt for your CLAUDE.md](docs/claude-md.md), audit log, quality gates, grafana.com publishing. |
+| Docs | [`docs/`](docs/) | Install, runbook, alerts, [the prompt for your CLAUDE.md](docs/claude-md.md), [benchmarks](docs/benchmarks/), audit log, quality gates, grafana.com publishing. |
+
+## Benchmarks
+
+| GPU | Test | 1 slot | 2 slots | 4 slots |
+|---|---|---|---|---|
+| RTX PRO 4000 Blackwell (24 GB), Bonsai-8B Q1_0 | yes/no checks, 8 clients, requests/s | 1.83 | 1.80 | 1.78 |
+| RTX PRO 4000 Blackwell (24 GB), Bonsai-8B Q1_0 | summaries, 4 clients, requests/s | 0.99 | 1.17 | 1.35 |
+
+One page per benchmark, with setup, method and how to repeat it: [docs/benchmarks](docs/benchmarks/). Run the test on your GPU and send the result: you are named in the credits below if you agree.
+
+### Benchmark credits
+
+Thanks to everyone who ran the benchmark on their hardware. Your name goes here with your accepted result.
+
+- The maintainers: RTX PRO 4000 Blackwell (24 GB), the reference machine.
 
 ## Numbers
 

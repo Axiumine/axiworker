@@ -1,0 +1,54 @@
+name: Benchmark result
+description: Send the result of dispatcher/tools/slot_bench.py from your GPU (see docs/benchmarks/README.md)
+title: "Benchmark: <GPU> <model>"
+labels: ["benchmark"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Run `dispatcher/tools/slot_bench.py` on your machine (steps in `docs/benchmarks/README.md`, "Send your result") and paste the JSON file it wrote.
+        The file holds the GPU name, memory, driver, engine version, model name and the numbers. It holds no host name, user name or path; read it before you paste it.
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Test
+      options: ["yesno (checklist-like, prefill-bound)", "summary (long answers, decode-bound)", "both (two files)"]
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: The JSON file(s) written by --out
+      description: Paste the whole content. If you ran both tests, paste both files.
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: engine
+    attributes:
+      label: Engine and build
+      description: For example llama.cpp b6000 CUDA, or the fork and its version, if the file says "unknown"
+  - type: input
+    id: model
+    attributes:
+      label: Model and quantisation
+      description: For example Bonsai-8B Q1_0
+    validations:
+      required: true
+  - type: dropdown
+    id: credit
+    attributes:
+      label: Thanks line in the README
+      description: We list contributors of accepted results in the README and in docs/benchmarks/README.md.
+      options: ["Yes, name me with my GitHub user name", "Yes, but only as 'a contributor'", "No, do not list me"]
+    validations:
+      required: true
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Checks
+      options:
+        - label: I read the JSON and it holds nothing I do not want to publish.
+          required: true
+        - label: I agree that the numbers are published under the license of this repository (AGPL-3.0).
+          required: true

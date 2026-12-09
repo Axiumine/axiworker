@@ -4,6 +4,7 @@ Everything a user, an operator or Grafana can see: tools, metrics, config keys, 
 
 ## Unreleased
 ### Added
+- `docs/benchmarks/`: one page per benchmark (slots for yes/no checks, slots for long answers), `dispatcher/tools/slot_bench.py` to repeat them on any GPU (tested without a GPU in `dispatcher/tests/test_slot_bench.py`), an issue form to send results, and a credits list in the README.
 - `.githooks/commit-msg`: commit message format (`<type>(<scope>): <subject>`, 150 characters, no AI attribution), enabled with `git config core.hooksPath .githooks`; test `.githooks/test-commit-msg.sh` runs in CI.
 - The two dashboards are published on grafana.com: "Axiworker" (ID 26189) and "Axiworker: every request" (ID 26190), revision 1.
 - `dispatcher/tools/repo_audit_load.py`: gentle, useful load for the queue (simulated `batch:` sessions, one request in flight each, a pause between requests) that audits the tracked files of a repository with yes/no questions and writes a report of file, line range and answer. For demos, screenshots and soak tests.
