@@ -62,6 +62,22 @@ check "the dispatcher accepts the config rendered with parallel 4" env CREDENTIA
 check_not "MODEL_PARALLEL=17 is refused" bash "$INSTALL" --dry-run --config "$T/par-bad.conf"
 check "the installer help says MODEL_PARALLEL also needs the gpu step" bash -c "sed -n 1,45p '$INSTALL' | grep -q 'without --skip-gpu'"
 
+check "the metrics unit reads the llama.cpp engine by default" grep -q -- '--engine llamacpp' "$T/out/localworker-metrics.service"
+echo "another engine: only the queue and the metrics apply"
+printf 'ENGINE_KEY_FILE=%s/engine.key\nMODEL_PORT=18000\nENGINE_KIND=vllm\nQUEUE_PORT=18090\nDISPATCHER_CONF_DIR=%s/conf\nDISPATCHER_DIR=%s/code/dispatcher\nEXPORTER_DIR=%s/code/exporter\nTEXTFILE_DIR=%s/textfile\nCLIENT_KEY_FILE=%s/client.key\nBACKUP_DIR=%s/backups\nCLIENT_USER=nobody\n' "$T" "$T" "$T" "$T" "$T" "$T" "$T" > "$T/vllm.conf"
+check "ENGINE_KIND=vllm needs neither MODEL_FILE nor ENGINE_BIN (render works)" bash "$INSTALL" --render-to "$T/out-vllm" --config "$T/vllm.conf"
+check "the metrics unit gets --engine vllm and the URL of MODEL_PORT" bash -c "grep -q -- '--engine vllm' '$T/out-vllm/localworker-metrics.service' && grep -q -- '--engine-url http://127.0.0.1:18000' '$T/out-vllm/localworker-metrics.service'"
+check_not "no @PLACEHOLDER@ is left in the vllm files" grep -rE '@[A-Z][A-Z0-9_]*@' "$T/out-vllm"
+echo test-key-0123456789abcdef > "$T/engine.key"
+bash "$INSTALL" --dry-run --config "$T/vllm.conf" > "$T/vllm-dry.txt" 2>&1 || true
+check "the dry run skips the gpu step by itself and says why" grep -q 'gpu step skipped: ENGINE_KIND=vllm' "$T/vllm-dry.txt"
+check_not "and plans no model unit" grep -q 'localworker-llm' "$T/vllm-dry.txt"
+check "the dispatcher and metrics steps are still planned" bash -c "grep -q '^== dispatcher' '$T/vllm-dry.txt' && grep -q '^== metrics' '$T/vllm-dry.txt'"
+rm -f "$T/engine.key"
+bash "$INSTALL" --dry-run --config "$T/vllm.conf" > "$T/vllm-nokey.txt" 2>&1 || true
+check "without ENGINE_KEY_FILE a non-llama.cpp install says to create it" grep -q 'ENGINE_KIND=vllm: ENGINE_KEY_FILE' "$T/vllm-nokey.txt"
+check_not "an unknown ENGINE_KIND is refused" bash -c "{ cat '$T/axiworker.conf'; echo ENGINE_KIND=trtllm; } > '$T/badkind.conf'; bash '$INSTALL' --dry-run --config '$T/badkind.conf'"
+
 echo "dry run"
 if bash "$INSTALL" --dry-run --config "$T/axiworker.conf" > "$T/dry.txt" 2>&1; then ok "--dry-run exits 0 as a normal user"; else bad "--dry-run exits 0 as a normal user"; fi
 check "the dry run lists the steps" grep -q '^== dispatcher' "$T/dry.txt"

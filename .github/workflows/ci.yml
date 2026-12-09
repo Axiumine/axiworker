@@ -207,6 +207,8 @@ jobs:
             echo "== $generator"
             /usr/bin/python3 -I -B "$generator"
           done
+          echo "== grafana/make-localworker-dashboard.py --engine normalized"
+          /usr/bin/python3 -I -B grafana/make-localworker-dashboard.py --engine normalized
       - name: The committed dashboards are what the generators write
         run: |
           set -euo pipefail
@@ -228,6 +230,8 @@ jobs:
               echo "== $generator has no --library mode yet: skipped"
             fi
           done
+          echo "== grafana/make-localworker-dashboard.py --engine normalized --library"
+          /usr/bin/python3 -I -B grafana/make-localworker-dashboard.py --engine normalized --library
           if [ -n "$(git status --porcelain -- grafana)" ]; then
             git status --short -- grafana
             git --no-pager diff --stat -- grafana

@@ -7,7 +7,9 @@
 What it checks, for each dashboards/*.json and dashboards/library/*.json:
 - structure: unique panel ids, one datasource per type, library files declare their inputs and require every panel type used;
 - PromQL: each expression (Grafana variables replaced by plain values) goes through `promtool check rules` as a recording rule, and
-  every metric name it uses exists in the dispatcher or exporter code (a rename there breaks the dashboard here, so it must fail here);
+  every metric name it uses exists in the dispatcher or exporter code (a rename there breaks the dashboard here, so it must fail here;
+  the engine-independent names localworker_engine_* come from the NORMALIZED table of the exporter's adapters, found the same way);
+  the dashboard for other engines (localworker-engine.json) must not use a llama.cpp-only series (localworker_llamacpp_*, localworker_llama_slot_*);
 - SQL (--sql): `initdb` makes a cluster in a temporary directory that listens on 127.0.0.1 only, with the table of
   dispatcher/schema.sql part 4 and synthetic rows (ids, times and counts only); every panel and variable statement is run with its
   Grafana macros expanded, with all sessions and with an empty list, on a full and on an empty table, and its result is checked
@@ -133,6 +135,9 @@ def check_promql(files, promtool):
             if m not in known and base not in known and (name, m) not in seen:
                 seen.add((name, m))
                 fail(f"{name}: {where}: metric {m} is not defined in dispatcher/ or exporter/")
+    for name, where, e in exprs:
+        if os.path.basename(name).startswith("localworker-engine") and re.search(r"localworker_(llamacpp|llama_slot)_", e):
+            fail(f"{name}: {where}: the dashboard for other engines uses a llama.cpp-only series")
     uniq = sorted({promql(e) for _, _, e in exprs})
     rules = {"groups": [{"name": "dash", "rules": [{"record": f"dash:r{i}", "expr": e} for i, e in enumerate(uniq)]}]}
     tmp = tempfile.mkdtemp(prefix="axiworker-promql-")

@@ -8,7 +8,7 @@ Seven Prometheus alert rules watch the local worker (the small model behind the 
 ```mermaid
 flowchart LR
     D["dispatcher /metrics"] --> X["exporter<br/>every 15 s"]
-    M["llama.cpp /metrics"] --> X
+    M["engine /metrics<br/>(llama.cpp, vLLM, SGLang)"] --> X
     X --> F["localworker.prom<br/>(node_exporter textfile)"] --> P["Prometheus<br/>rules"] --> A["Alertmanager<br/>or your notifier"]
 ```
 
@@ -34,6 +34,14 @@ flowchart LR
 `LocalWorkerSlowDecode` uses generated tokens divided by seconds spent generating. It does not use the llama.cpp gauge
 `predicted_tokens_seconds`: llama.cpp resets that gauge at every `/metrics` read, so sparse traffic would keep it near zero.
 Set the threshold from your first real GPU measurement.
+
+**Other engines.** `LocalWorkerDown` covers every engine: the exporter reports `localworker_scrape_success{target="engine"}` (and
+`localworker_engine_up`) for vLLM, SGLang and `generic`, and `target="llama"` for llama.cpp. `LocalWorkerSlowDecode` stays llama.cpp only
+(`localworker_llamacpp_tokens_predicted_*`): it needs the time the engine spent generating, which only llama.cpp reports, and the generation
+counters of the other engines cannot be divided by a busy time that is not theirs. The dispatcher's service time includes reading the
+prompt, so tokens per service second is no decode speed and a threshold on it would fire on prompt-heavy work or stay silent on the CPU. So
+there is no engine-independent speed alert; the dashboard "Axiworker (other engines)" shows tokens per service second without a threshold.
+The queue alerts (`dispatcher_*`) do not depend on the engine.
 
 ## Install
 

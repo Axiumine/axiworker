@@ -26,17 +26,22 @@ NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 USER_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 DEVICE_RE = re.compile(r"^[A-Za-z0-9,_-]{1,200}$")
 STATE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?$")
+LOCALURL_RE = re.compile(r"^https?://(?:127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}$")
 PLACEHOLDER_RE = re.compile(r"@([A-Z][A-Z0-9_]*)@")
 COND_RE = re.compile(r"^@@(?:IF ([A-Z][A-Z0-9_]*)|(ELSE)|(END))@@\s*$")
 
 # name: (default, kind, description). default None = required; a callable default is derived from the other values.
 # Order is the order of axiworker.conf.example.
+ENGINE_KINDS = ("llamacpp", "vllm", "sglang", "generic")   # the adapters of exporter/localworker_exporter.py
+NOT_USED = "/not-used"   # MODEL_FILE and ENGINE_BIN of an ENGINE_KIND other than llamacpp: only the gpu step reads them, and that step is llama.cpp only
 KEYS = [
-    ("MODEL_FILE", None, "path", "GGUF model file"),
-    ("ENGINE_BIN", None, "path", "llama.cpp llama-server binary (built with CUDA)"),
+    ("MODEL_FILE", None, "path", "GGUF model file (llama.cpp only)"),
+    ("ENGINE_BIN", None, "path", "llama.cpp llama-server binary (built with CUDA) (llama.cpp only)"),
     ("ENGINE_KEY_FILE", None, "path", "file with the model's own API key, one line (root-only; the unit reads it through LoadCredential=)"),
     ("MODEL_ALIAS", "bonsai-8b-q1", "name", "model name clients send"),
     ("MODEL_PORT", "8091", "port", "model port on 127.0.0.1"),
+    ("ENGINE_KIND", "llamacpp", "enum:" + "|".join(ENGINE_KINDS), "inference engine the metrics exporter reads; the installer's model unit (gpu step) starts llama.cpp only"),
+    ("ENGINE_URL", lambda v: "http://127.0.0.1:" + v["MODEL_PORT"], "localurl", "base URL of the engine's HTTP server for the metrics exporter (local address only: the unit allows no other)"),
     ("MODEL_CONTEXT", "16384", "int:512:2097152", "context of each slot (the unit starts llama-server with -c MODEL_CONTEXT x MODEL_PARALLEL)"),
     ("MODEL_PARALLEL", "1", "int:1:16", "requests the model serves at once (llama-server -np) = the dispatcher's queues.LIGHT.parallel; 1 = one at a time"),
     ("MODEL_THREADS", "4", "int:1:256", "CPU threads (llama-server -t); the GPU does the work"),
@@ -101,6 +106,13 @@ def check_value(key, kind, value):
     elif kind == "statename":
         if not STATE_RE.match(value) or ".." in value:
             raise ConfigError("%s: %r is not a name below /var/lib (letters, digits, . _ - and at most one /)" % (key, value))
+    elif kind.startswith("enum:"):
+        if value not in kind[5:].split("|"):
+            raise ConfigError("%s: %r must be one of %s" % (key, value, ", ".join(kind[5:].split("|"))))
+    elif kind == "localurl":
+        if not LOCALURL_RE.match(value) or not 1 <= int(value.rsplit(":", 1)[1]) <= 65535:
+            raise ConfigError("%s: %r must look like http://127.0.0.1:PORT (host 127.0.0.1, localhost or [::1], with a port, no path: "
+                              "the metrics unit may only talk to the local machine)" % (key, value))
     elif kind == "bool":
         if value not in ("yes", "no"):
             raise ConfigError("%s: %r must be yes or no" % (key, value))
@@ -166,11 +178,14 @@ def load(path):
     """All keys with defaults filled in and every value checked, as an ordered dict."""
     raw = parse_file(path)
     out = {}
+    other_engine = raw.get("ENGINE_KIND", "llamacpp") not in ("", "llamacpp")   # a bad value is reported when ENGINE_KIND itself is checked
     for key, default, kind, _desc in KEYS:
         if key in raw and raw[key] != "":
             value = raw[key]
         elif key in raw and raw[key] == "" and kind == "userorempty":
             value = ""
+        elif default is None and other_engine and key in ("MODEL_FILE", "ENGINE_BIN"):
+            value = NOT_USED
         elif default is None:
             raise ConfigError("%s is required (see axiworker.conf.example)" % key)
         else:

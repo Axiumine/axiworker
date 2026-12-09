@@ -23,7 +23,7 @@
 #   --provisioning-dir DIR   Grafana's provisioning directory (default /etc/grafana/provisioning)
 #   --secrets-dir DIR        where the password and the CA go (default /etc/grafana/secrets)
 #   --dashboards-dir DIR     files mode: where the dashboard JSON goes (default /var/lib/grafana/dashboards/axiworker)
-#   --dashboards-src DIR     where localworker.json and localworker-requests.json are (default ../dashboards beside this script)
+#   --dashboards-src DIR     where localworker.json and localworker-requests.json (and localworker-engine.json) are (default ../dashboards beside this script)
 #   --dashboards-mode MODE   files (default: a provisioning provider reads the JSON from --dashboards-dir) or api (POST to Grafana)
 #   --folder NAME            Grafana folder for the dashboards (default Local worker)
 #   --api-url URL            api mode: Grafana's base URL, for example https://grafana.example.com
@@ -38,6 +38,9 @@
 #   --ssh-target USER@HOST   deploy on that host instead of this one (needs ssh and tar here)
 #   --ssh-port PORT          SSH port of the target (default 22)
 #   --priv-cmd CMD           runs the deploy as root on the target (default sudo; use "" when you log in as root)
+#   --engine-dashboard       also install the dashboard "Axiworker (other engines)" (localworker-engine.json, for vLLM, SGLang, ...;
+#                            generate it with make-localworker-dashboard.py --engine normalized). Default: only Axiworker and
+#                            Axiworker: every request
 #   --skip-datasources, --skip-dashboards     do only the other part
 #   --dry-run                check everything and print what would change; change nothing
 # Every option can also come from the environment as AXIWORKER_GRAFANA_<NAME in capitals>, for example AXIWORKER_GRAFANA_PG_URL.
@@ -49,7 +52,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 KEYS="PROVISIONING_DIR SECRETS_DIR DASHBOARDS_DIR DASHBOARDS_SRC DASHBOARDS_MODE FOLDER FILE_OWNER FILE_GROUP RELOAD_CMD HEALTH_URL
 HEALTH_TIMEOUT BACKUP_DIR PG_URL PG_USER PG_DATABASE PG_SSLMODE PG_VERSION PG_UID PG_PASSWORD_FILE CA_FILE PROM_URL PROM_UID API_URL
-API_TOKEN_FILE API_CA_FILE API_BACKUP_DIR SSH_TARGET SSH_PORT PRIV_CMD"
+API_TOKEN_FILE API_CA_FILE API_BACKUP_DIR SSH_TARGET SSH_PORT PRIV_CMD ENGINE_DASHBOARD"
 
 PROVISIONING_DIR=/etc/grafana/provisioning
 SECRETS_DIR=/etc/grafana/secrets
@@ -80,6 +83,7 @@ API_BACKUP_DIR="${HOME:-/root}/.local/state/axiworker/grafana-backup"
 SSH_TARGET=
 SSH_PORT=22
 PRIV_CMD=sudo
+ENGINE_DASHBOARD=no
 SKIP_DATASOURCES=0
 SKIP_DASHBOARDS=0
 DRY=0
@@ -152,6 +156,7 @@ while [ $# -gt 0 ]; do
     --ssh-target) SSH_TARGET=${2:?--ssh-target needs USER@HOST}; shift ;;
     --ssh-port) SSH_PORT=${2:?--ssh-port needs a port}; shift ;;
     --priv-cmd) PRIV_CMD=${2-}; shift ;;
+    --engine-dashboard) ENGINE_DASHBOARD=yes ;;
     --skip-datasources) SKIP_DATASOURCES=1 ;;
     --skip-dashboards) SKIP_DASHBOARDS=1 ;;
     --rollback) ROLLBACK=${2:?--rollback needs a backup folder}; shift ;;
@@ -178,6 +183,7 @@ need_match SSH_PORT "$SSH_PORT" '^[0-9]{1,5}$'
 need_match FOLDER "$FOLDER" '^[A-Za-z0-9 _.-]+$'
 case "$PG_SSLMODE" in require | verify-ca | verify-full) ;; *) die "PG_SSLMODE must be require, verify-ca or verify-full" ;; esac
 case "$DASHBOARDS_MODE" in files | api) ;; *) die "DASHBOARDS_MODE must be files or api" ;; esac
+case "$ENGINE_DASHBOARD" in yes | no) ;; *) die "ENGINE_DASHBOARD must be yes or no" ;; esac
 [ -z "$PG_URL" ] || need_match PG_URL "$PG_URL" '^[A-Za-z0-9._-]+(:[0-9]{1,5})?$'
 [ -z "$PROM_URL" ] || need_match PROM_URL "$PROM_URL" '^https?://[A-Za-z0-9._:/-]+$'
 [ -z "$API_URL" ] || need_match API_URL "$API_URL" '^https?://[A-Za-z0-9._:/-]+$'
@@ -408,7 +414,9 @@ fi
 
 DASH_FILES=()
 if [ "$SKIP_DASHBOARDS" = 0 ]; then
-  for name in localworker localworker-requests; do
+  DASH_NAMES="localworker localworker-requests"
+  [ "$ENGINE_DASHBOARD" = no ] || DASH_NAMES="$DASH_NAMES localworker-engine"
+  for name in $DASH_NAMES; do
     [ -r "$DASHBOARDS_SRC/$name.json" ] || die "cannot read $DASHBOARDS_SRC/$name.json (regenerate with grafana/make-*.py)"
     check_dashboard "$DASHBOARDS_SRC/$name.json" "$PG_UID" "$PROM_UID"
     DASH_FILES+=("$DASHBOARDS_SRC/$name.json")

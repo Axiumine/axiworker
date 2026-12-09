@@ -8,13 +8,28 @@
 # a key left commented out uses the default shown after "default".
 
 # ---- required: no default ---------------------------------------------------------------------------------------------
-# GGUF model file.
+# GGUF model file. (llama.cpp only: with another ENGINE_KIND the line may be left out.)
 MODEL_FILE=/opt/axiworker/models/model.gguf
-# llama.cpp llama-server binary, built with CUDA (see docs/install.md).
+# llama.cpp llama-server binary, built with CUDA (see docs/install.md). (llama.cpp only: with another ENGINE_KIND it may be left out.)
 ENGINE_BIN=/opt/axiworker/engine/llama-server
 # File with the model's own API key, one line. Root-only (mode 0600): the unit reads it through LoadCredential=. The installer
-# creates it with a random key when it does not exist.
+# creates it with a random key when it does not exist (llama.cpp's gpu step). With another ENGINE_KIND you create it yourself: the key
+# you gave the engine (--api-key), or any one line when the engine needs none.
 ENGINE_KEY_FILE=/etc/axiworker/engine.key
+
+# ---- inference engine (llama.cpp by default; vLLM, SGLang or any OpenAI-compatible server only for the metrics) ---------------
+# The installer's model step (gpu: the unit localworker-llm) starts llama.cpp's llama-server, and nothing else. For another engine you
+# start and run the engine yourself (on 127.0.0.1:MODEL_PORT, with the API key in ENGINE_KEY_FILE if it has one), and set ENGINE_KIND.
+# The installer then skips the gpu step by itself (the dispatcher, metrics and clients steps work as before), MODEL_FILE and ENGINE_BIN
+# may be left out, and the metrics exporter reads that engine's /metrics (docs/install.md, "Other inference engines").
+# llamacpp = llama.cpp (/metrics and /slots, the series localworker_llamacpp_*), vllm and sglang = their own /metrics, mapped onto
+# the engine-independent series localworker_engine_*, generic = only whether the server answers GET /v1/models and how fast.
+# The mapping is written from the engines' documentation and tested on recorded text; it has not been run against a live vLLM or
+# SGLang on the reference machine. default llamacpp
+#ENGINE_KIND=llamacpp
+# Base URL of the engine for the metrics exporter, no path. Only the local machine (127.0.0.1, localhost or [::1]): the metrics unit may
+# not talk to anything else. default http://127.0.0.1:MODEL_PORT
+#ENGINE_URL=http://127.0.0.1:8091
 
 # ---- model ------------------------------------------------------------------------------------------------------------------
 # Model name clients send. default bonsai-8b-q1

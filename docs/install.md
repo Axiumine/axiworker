@@ -68,6 +68,8 @@ ENGINE_KEY_FILE=/etc/axiworker/engine.key
 the GPU (`MIN_DECODE_TPS`, default 60 tokens per second). Values are checked before anything changes: an unknown key, a port out of
 range or a path with a space stops the installer with a message. Keys are never written in this file.
 
+The model step starts llama.cpp. To monitor another engine (vLLM, SGLang, ...) that you run yourself, see "Other inference engines" below.
+
 ## 5. Look before you change anything
 
 ```
@@ -99,7 +101,7 @@ In order, each step with a probe:
    is backed up first). If the kept config has audit on but `AUDIT=no`, the installer stops (the unit would not hand the database
    password to the service): set `AUDIT=yes` ("With the audit log" below) or use `--replace-config`.
 3. **metrics**: installs the exporter in `EXPORTER_DIR` and `localworker-metrics.timer` (every 15 s); after 20 s checks that
-   `TEXTFILE_DIR/localworker.prom` exists and reports the model as up.
+   `TEXTFILE_DIR/localworker.prom` exists and reports the engine as up. It reads the engine named by `ENGINE_KIND` (default `llamacpp`).
 4. **clients**: sets `url` in `~/.config/localworker/config.json` of `CLIENT_USER` (default: the user who ran `sudo`) to
    `http://127.0.0.1:8090/v1`; the file is created if missing.
 
@@ -157,7 +159,65 @@ restart; sessions that were open before keep calling their old URL. Optional: th
 
 The exporter writes `localworker_*` and `dispatcher_*` series to the textfile; node_exporter serves them, so Prometheus needs no new
 scrape job. Load the alert rules from `prometheus/rules/localworker.yml` and import the dashboards from `grafana/` (see the README in
-each folder).
+each folder). For llama.cpp use the dashboard "Axiworker"; for another engine use "Axiworker (other engines)" (below).
+
+## Other inference engines (vLLM, SGLang, others)
+
+The queue (dispatcher) talks to any OpenAI-compatible server, and the monitoring has an adapter per engine. What the installer does
+NOT do: start another engine. Its model step (`localworker-llm`) starts llama.cpp's `llama-server` and nothing else, so for another
+engine **you run the engine yourself** and the installer only does the queue, the metrics and the clients.
+
+1. Start the engine on `127.0.0.1:MODEL_PORT` (the dispatcher and the exporter both use that port), with `MODEL_ALIAS`
+   as its served model name (the dispatcher passes the model name a client sent on unchanged) and an API key if you want one (SGLang: `--api-key`; SGLang
+   needs `--enable-metrics` for `/metrics`; vLLM serves `/metrics` on its API port). Put the key in `ENGINE_KEY_FILE` (root-only, one
+   line), or any one line when the engine needs none: the installer creates this file only in the llama.cpp model step.
+2. In `/etc/axiworker/axiworker.conf` set the engine and leave `MODEL_FILE` and `ENGINE_BIN` out (they are llama.cpp only):
+
+```
+ENGINE_KEY_FILE=/etc/axiworker/engine.key
+ENGINE_KIND=vllm              # llamacpp (default) | vllm | sglang | generic
+MODEL_PORT=8000
+#ENGINE_URL=http://127.0.0.1:8000   # default: http://127.0.0.1:MODEL_PORT, a local address only
+```
+
+3. `sudo bash deploy/install-localworker.sh --dry-run`, then without `--dry-run`. With `ENGINE_KIND` other than `llamacpp` the installer
+   skips the gpu step by itself and says so; the GPU rule and `MIN_DECODE_TPS` of that step are not applied to your engine.
+4. Dashboard: generate and import "Axiworker (other engines)" (`localworker-engine`, `grafana/make-localworker-dashboard.py --engine
+   normalized`; `deploy-grafana.sh --engine-dashboard` installs it too). It reads the engine-independent series below.
+
+What the exporter writes for every engine (`localworker_engine_*`; llama.cpp fills them as well, next to its own
+`localworker_llamacpp_*`): `localworker_engine_info{engine}`, `localworker_engine_up`, and, when the engine has them,
+`localworker_engine_requests_running`, `_requests_waiting`, `_prompt_tokens_total`, `_generation_tokens_total`,
+`_kv_cache_usage_ratio` (0 to 1) and `localworker_engine_request_e2e_seconds` (`_sum` and `_count`). A series the engine does not
+expose is left out, never made up. `generic` has none of these: only `localworker_engine_up` and `localworker_engine_probe_seconds`, the
+time of one `GET /v1/models`.
+
+Metric names the adapters read (checked against these pages on 2026-12-09; the `_total` counters are what `/metrics` shows):
+
+| Series | vLLM | SGLang | llama.cpp |
+|---|---|---|---|
+| running | `vllm:num_requests_running` | `sglang:num_running_reqs` | `llamacpp:requests_processing` |
+| waiting | `vllm:num_requests_waiting` | `sglang:num_queue_reqs` | `llamacpp:requests_deferred` |
+| prompt tokens | `vllm:prompt_tokens_total` | `sglang:prompt_tokens_total` | `llamacpp:prompt_tokens_total` |
+| generated tokens | `vllm:generation_tokens_total` | `sglang:generation_tokens_total` | `llamacpp:tokens_predicted_total` |
+| KV cache usage | `vllm:kv_cache_usage_perc` (0 to 1) | `sglang:token_usage` (ratio of the token pool) | not mapped (not in its `/metrics`) |
+| end-to-end latency | `vllm:e2e_request_latency_seconds` (histogram) | `sglang:e2e_request_latency_seconds` (histogram) | none |
+
+Sources: vLLM <https://github.com/vllm-project/vllm/blob/main/vllm/v1/metrics/loggers.py> and <https://docs.vllm.ai/en/latest/design/metrics.html>;
+SGLang <https://docs.sglang.io/references/production_metrics.html> and
+<https://docs.nvidia.com/aiperf/latest/server-metrics/ai-perf-server-metrics-reference.md> (meaning of `token_usage`, `num_queue_reqs`,
+`num_running_reqs`); llama.cpp: the recorded `exporter/testdata/llama_metrics_sample.txt`. Counters and histograms with several label
+sets (vLLM engines, SGLang `is_streaming`) are summed; SGLang gauges repeat per rank (`tp_rank`...), so the largest is used.
+TensorRT-LLM is not mapped: its metric names were not verified. To add an engine (or TensorRT-LLM once you have checked its names), add a class
+in `exporter/localworker_exporter.py` (a mapping of a few names), a recorded sample in `exporter/testdata/` and a test.
+
+**What is verified, and what is not.** The adapters, the config key, the installer step and the dashboard are tested with recorded
+text only: `exporter/testdata/vllm_metrics_sample.txt` and `sglang_metrics_sample.txt` are written from the documented names and are
+marked as constructed, not captured. No vLLM or SGLang is installed on the reference machine and the exporter has not been run against a
+live engine; a different engine version may name a metric differently (the series is then missing, and the exporter still works).
+Also, with another engine: the per-request speed panels of the dispatcher stay empty (the speeds come from llama.cpp's `timings`; the
+dispatcher then counts tokens from `usage` only), the dispatcher's burst and slot logic was only tested against llama.cpp, and the alert
+`LocalWorkerSlowDecode` is llama.cpp only (`docs/alerts.md`).
 
 ## With the audit log (PostgreSQL, optional)
 

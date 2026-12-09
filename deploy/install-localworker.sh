@@ -12,10 +12,13 @@
 #               worker stays on the GPU for good: the unit refuses to start without a GPU (no silent CPU fallback). If the probe fails, or the GPU decodes slower
 #               than MIN_DECODE_TPS, the script puts everything back (as --rollback does), says loudly that the GPU rule is NOT
 #               met, and exits non-zero: fix the cause (journalctl -u localworker-llm) and run it again.
+#               ENGINE_KIND other than llamacpp (vllm, sglang, generic): this step is skipped by itself. The model unit starts llama.cpp's
+#               llama-server only; run the other engine yourself on 127.0.0.1:MODEL_PORT (docs/install.md, "Other inference engines").
 #   dispatcher  unit dispatcher: LIGHT-only queue on 127.0.0.1:QUEUE_PORT, code in DISPATCHER_DIR. An existing config.json in
 #               DISPATCHER_CONF_DIR is kept as it is (--replace-config writes the rendered one, after a backup). With AUDIT=yes the
 #               unit also hands the database password and CA to the service (docs/install.md, "With the audit log").
 #   metrics     textfile exporter + unit localworker-metrics.timer every 15 s -> TEXTFILE_DIR/localworker.prom (node_exporter serves it).
+#               It reads the engine of ENGINE_KIND (llamacpp by default) at ENGINE_URL.
 #   clients     CLIENT_USER's ~/.config/localworker/config.json url -> http://127.0.0.1:QUEUE_PORT/v1 (new sessions then use the queue).
 #
 # Options:
@@ -113,8 +116,21 @@ done
 cp "$TEMPLATES/localworker-metrics.timer" "$W/localworker-metrics.timer"
 [ -z "$RENDER_TO" ] || echo "rendered into $W"
 
+# ---------------------------------------------------------------- another engine: only the metrics (and the queue) apply
+ENGINE_TARGET=llama   # label of localworker_scrape_success for the engine target: llama for llamacpp, engine for the others
+if [ "$ENGINE_KIND" != llamacpp ]; then
+  ENGINE_TARGET=engine
+  if [ "$SKIP_GPU" = 0 ]; then
+    echo "   gpu step skipped: ENGINE_KIND=$ENGINE_KIND (the model unit starts llama.cpp only; run your engine yourself on 127.0.0.1:$MODEL_PORT)" >&2
+    SKIP_GPU=1
+  fi
+fi
+
 # ---------------------------------------------------------------- preconditions
 say "preconditions"
+if [ "$ENGINE_KIND" != llamacpp ] && { [ "$SKIP_DISP" = 0 ] || [ "$SKIP_METRICS" = 0 ]; }; then
+  [ -s "$ENGINE_KEY_FILE" ] || problem "ENGINE_KIND=$ENGINE_KIND: ENGINE_KEY_FILE $ENGINE_KEY_FILE is missing or empty: create it yourself (root-only) with the key you gave the engine, or one line of text when the engine needs no key"
+fi
 for f in "$DISP_SRC/dispatcher.py" "$REPO/exporter/localworker_exporter.py"; do
   [ -r "$f" ] || { echo "missing or unreadable: $f" >&2; exit 1; }
 done
@@ -307,10 +323,10 @@ if [ "$SKIP_METRICS" = 0 ]; then
   if [ "$DRY" = 0 ]; then
     TEXTFILE=$TEXTFILE_DIR/localworker.prom
     sleep 20
-    if [ -s "$TEXTFILE" ] && grep -q '^localworker_scrape_success{target="llama"} 1' "$TEXTFILE"; then
-      echo "   $TEXTFILE: $(grep -c . "$TEXTFILE") lines, llama target ok; dispatcher series: $(grep -c '^dispatcher_' "$TEXTFILE")"
+    if [ -s "$TEXTFILE" ] && grep -q "^localworker_scrape_success{target=\"$ENGINE_TARGET\"} 1" "$TEXTFILE"; then
+      echo "   $TEXTFILE: $(grep -c . "$TEXTFILE") lines, $ENGINE_KIND engine target ok; dispatcher series: $(grep -c '^dispatcher_' "$TEXTFILE")"
     else
-      echo "metrics file missing or llama target not ok: journalctl -u localworker-metrics -n 30" >&2; exit 1
+      echo "metrics file missing or the engine target ($ENGINE_KIND) not ok: journalctl -u localworker-metrics -n 30" >&2; exit 1
     fi
   fi
 fi

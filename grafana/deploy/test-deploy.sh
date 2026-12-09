@@ -45,6 +45,14 @@ COMMON=(--provisioning-dir "$GRAF/provisioning" --secrets-dir "$GRAF/secrets" --
 ARGS=("${COMMON[@]}" --pg-url db.test.example:5432 --pg-password-file "$T/pw" --ca-file "$T/ca.crt")
 reloads() { if [ -e "$T/reload.log" ]; then wc -l < "$T/reload.log"; else echo 0; fi; }
 
+echo "the dashboard for other engines is opt-in"
+GE="$T/graf-engine"; mkdir -p "$GE/provisioning"
+COMMONE=(--provisioning-dir "$GE/provisioning" --secrets-dir "$GE/secrets" --dashboards-dir "$GE/dash" --backup-dir "$GE/backup"
+  --file-owner "$ME" --file-group "$MYGROUP" --reload-cmd true)
+check_not "the default dry run does not list localworker-engine.json" bash -c "bash '$DEPLOY' $(printf '%q ' "${COMMONE[@]}") --pg-url db.test.example:5432 --pg-password-file '$T/pw' --ca-file '$T/ca.crt' --dry-run | grep -q localworker-engine.json"
+check "--engine-dashboard installs it too, byte for byte" bash -c "bash '$DEPLOY' $(printf '%q ' "${COMMONE[@]}") --pg-url db.test.example:5432 --pg-password-file '$T/pw' --ca-file '$T/ca.crt' --engine-dashboard && cmp -s '$HERE/../dashboards/localworker-engine.json' '$GE/dash/localworker-engine.json' && [ -e '$GE/dash/localworker.json' ] && [ -e '$GE/dash/localworker-requests.json' ]"
+check_not "ENGINE_DASHBOARD with another value is refused" env AXIWORKER_GRAFANA_ENGINE_DASHBOARD=maybe bash "$DEPLOY" "${ARGS[@]}" --dry-run
+
 echo "options and refusals"
 check "--help exits 0 and lists --ssh-target" bash -c "bash '$DEPLOY' --help | grep -q -- '--ssh-target'"
 check_not "an unknown option is refused" bash "$DEPLOY" --frobnicate
@@ -77,6 +85,7 @@ check_not "no placeholder host is left in the datasource" grep -q 'db.example.co
 check "the datasource file is mode 640, the password 640, the CA 644" bash -c "[ '$(mode_of "$GRAF/provisioning/datasources/datasource-localworker-pg.yaml")' = 640 ] && [ '$(mode_of "$GRAF/secrets/axiworker-pg.pass")' = 640 ] && [ '$(mode_of "$GRAF/secrets/axiworker-pg-ca.crt")' = 644 ]"
 check "the password file has the password" grep -qx 'reader-password-0001' "$GRAF/secrets/axiworker-pg.pass"
 check "both dashboards are in place, mode 644" bash -c "cmp -s '$HERE/../dashboards/localworker.json' '$GRAF/dash/localworker.json' && cmp -s '$HERE/../dashboards/localworker-requests.json' '$GRAF/dash/localworker-requests.json' && [ '$(mode_of "$GRAF/dash/localworker.json")' = 644 ]"
+check_not "the dashboard for other engines is not installed unless asked" test -e "$GRAF/dash/localworker-engine.json"
 check "the provider file points at --dashboards-dir" grep -qx "      path: $GRAF/dash" "$GRAF/provisioning/dashboards/dashboards-localworker.yaml"
 check_not "no library-form dashboard was installed" test -e "$GRAF/dash/library"
 check "Grafana was reloaded once" bash -c "[ '$(reloads)' = 1 ]"

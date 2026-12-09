@@ -281,3 +281,28 @@ tests:
       - eval_time: 40m
         alertname: LocalWorkerSlowDecode
         exp_alerts: []
+  - name: another engine (vLLM, SGLang, generic) reports as target engine; LocalWorkerDown covers it, LocalWorkerSlowDecode is llama.cpp only
+    interval: 1m
+    input_series:
+      - series: 'localworker_scrape_success{target="engine",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '1x5 0x15'
+      - series: 'localworker_engine_up{job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '1x5 0x15'
+      # a fast engine: 1000 generated tokens per minute (never below 80 tok/s by any measure), and no llamacpp series at all
+      - series: 'localworker_engine_generation_tokens_total{job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+1000x20'
+      - series: 'localworker_engine_request_e2e_seconds_sum{job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+30x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: LocalWorkerDown
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: LocalWorkerDown
+        exp_alerts:
+          - exp_labels: {severity: critical, target: engine, job: node_exporter, instance: "worker1.example.com:9100"}
+            exp_annotations:
+              summary: "Local worker is down: the exporter cannot read engine (journalctl -u dispatcher on worker1.example.com:9100); sessions get 503 or fall back"
+      - eval_time: 20m
+        alertname: LocalWorkerSlowDecode
+        exp_alerts: []

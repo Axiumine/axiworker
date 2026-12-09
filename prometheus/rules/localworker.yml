@@ -1,4 +1,5 @@
-# Local worker: the small llama.cpp model behind the dispatcher queue (dashboard "Axiworker").
+# Local worker: the small model behind the dispatcher queue (dashboard "Axiworker", or "Axiworker (other engines)" for vLLM, SGLang, ...).
+# Only LocalWorkerSlowDecode is llama.cpp specific; every other rule works with any engine (docs/alerts.md).
 # Every series below reaches Prometheus through ONE node_exporter textfile (localworker.prom), written by the exporter timer
 # localworker-metrics. The expressions select by metric name only, with no job or instance filter, so they work whatever your
 # scrape job and host names are; an alert keeps the `instance` label of its series where the expression does not aggregate it away.

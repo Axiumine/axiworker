@@ -229,6 +229,44 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(json.load(open(out))["audit"], {"enabled": False})
         self.assertIn("max_queue: 200 -> 50", err.getvalue())
 
+    def test_engine_kind_and_url(self):
+        v = self.load(REQUIRED)
+        self.assertEqual((v["ENGINE_KIND"], v["ENGINE_URL"]), ("llamacpp", "http://127.0.0.1:8091"))
+        v = self.load(REQUIRED + "MODEL_PORT=8000\nENGINE_KIND=vllm\n")
+        self.assertEqual((v["ENGINE_KIND"], v["ENGINE_URL"]), ("vllm", "http://127.0.0.1:8000"))
+        v = self.load(REQUIRED + "ENGINE_KIND=sglang\nENGINE_URL=http://localhost:30000\n")
+        self.assertEqual(v["ENGINE_URL"], "http://localhost:30000")
+        for kind in ("llamacpp", "vllm", "sglang", "generic"):
+            self.assertEqual(self.load(REQUIRED + "ENGINE_KIND=%s\n" % kind)["ENGINE_KIND"], kind)
+        for line in ("ENGINE_KIND=trtllm", "ENGINE_KIND=VLLM", "ENGINE_KIND=llama.cpp", "ENGINE_URL=http://example.org:8000",
+                     "ENGINE_URL=http://127.0.0.1", "ENGINE_URL=http://127.0.0.1:8000/metrics", "ENGINE_URL=ftp://127.0.0.1:8000",
+                     "ENGINE_URL=http://127.0.0.1:99999", "ENGINE_URL=http://127.0.0.1.evil.org:80", "ENGINE_URL=127.0.0.1:8000"):
+            with self.subTest(line):
+                with self.assertRaises(cfg.ConfigError):
+                    self.load(REQUIRED + line + "\n")
+
+    def test_model_file_and_engine_bin_are_llama_cpp_only(self):
+        only_key = "ENGINE_KEY_FILE=/m/engine.key\n"
+        with self.assertRaises(cfg.ConfigError):
+            self.load(only_key)                              # llamacpp (the default) still needs both
+        with self.assertRaises(cfg.ConfigError):
+            self.load(only_key + "ENGINE_KIND=llamacpp\n")
+        for kind in ("vllm", "sglang", "generic"):
+            v = self.load(only_key + "ENGINE_KIND=%s\n" % kind)
+            self.assertEqual((v["MODEL_FILE"], v["ENGINE_BIN"]), (cfg.NOT_USED, cfg.NOT_USED))
+        v = self.load(only_key + "ENGINE_KIND=vllm\nMODEL_FILE=/m/x.gguf\n")   # a given value is kept
+        self.assertEqual(v["MODEL_FILE"], "/m/x.gguf")
+        with self.assertRaises(cfg.ConfigError):
+            self.load("ENGINE_KIND=vllm\n")                  # the key file stays required
+
+    def test_metrics_unit_gets_the_engine(self):
+        text = read(os.path.join(HERE, "templates", "localworker-metrics.service.in"))
+        out = cfg.render(text, cfg.derived(self.load(REQUIRED + "ENGINE_KIND=vllm\nMODEL_PORT=8000\n")))
+        self.assertIn("--engine vllm \\\n  --engine-url http://127.0.0.1:8000 \\\n  --engine-key-file ${CREDENTIALS_DIRECTORY}/engine.key", out)
+        out = cfg.render(text, cfg.derived(self.load(REQUIRED)))
+        self.assertIn("--engine llamacpp", out)
+        self.assertIn("--engine-url http://127.0.0.1:8091", out)
+
     def test_example_documents_every_key_and_is_valid(self):
         text = read(os.path.join(HERE, "axiworker.conf.example"))
         for name in cfg.NAMES:

@@ -1,7 +1,7 @@
 # Metrics exporter unit, rendered from deploy/templates/localworker-metrics.service.in by install-localworker.sh (values from axiworker.conf).
 # Installed as /etc/systemd/system/localworker-metrics.service; localworker-metrics.timer runs it every 15 s.
 [Unit]
-Description=Local worker metrics (llama.cpp + dispatcher) for the node_exporter textfile collector
+Description=Local worker metrics (engine @ENGINE_KIND@ + dispatcher) for the node_exporter textfile collector
 Documentation=file:@EXPORTER_DIR@/localworker_exporter.py
 # The keys live in these folders (possibly on their own mount); wait for them at boot.
 RequiresMountsFor=@ENGINE_KEY_FILE@ @DISPATCHER_CONF_DIR@ @TEXTFILE_DIR@
@@ -21,8 +21,9 @@ LoadCredential=engine.key:@ENGINE_KEY_FILE@
 LoadCredential=dispatcher.key:@DISPATCHER_CONF_DIR@/keys/claude.key
 
 ExecStart=/usr/bin/python3 -I @EXPORTER_DIR@/localworker_exporter.py \
-  --llama-url http://127.0.0.1:@MODEL_PORT@ \
-  --llama-key-file ${CREDENTIALS_DIRECTORY}/engine.key \
+  --engine @ENGINE_KIND@ \
+  --engine-url @ENGINE_URL@ \
+  --engine-key-file ${CREDENTIALS_DIRECTORY}/engine.key \
   --dispatcher-url http://127.0.0.1:@QUEUE_PORT@ \
   --dispatcher-key-file ${CREDENTIALS_DIRECTORY}/dispatcher.key \
   --out @TEXTFILE_DIR@/localworker.prom \

@@ -1,0 +1,215 @@
+# HELP localworker_scrape_success 1 when the last scrape of the target worked, 0 when it failed.
+# TYPE localworker_scrape_success gauge
+localworker_scrape_success{target="llama"} 1
+localworker_scrape_success{target="dispatcher"} 1
+# HELP localworker_scrape_duration_seconds Seconds the last successful scrape of the target took.
+# TYPE localworker_scrape_duration_seconds gauge
+localworker_scrape_duration_seconds{target="llama"} 0.000000
+localworker_scrape_duration_seconds{target="dispatcher"} 0.000000
+# HELP localworker_exporter_run_timestamp_seconds Unix time of the last run of the local worker exporter.
+# TYPE localworker_exporter_run_timestamp_seconds gauge
+localworker_exporter_run_timestamp_seconds 1700000000
+# HELP localworker_llamacpp_prompt_tokens_total Number of prompt tokens processed, excluding cached tokens
+# TYPE localworker_llamacpp_prompt_tokens_total counter
+localworker_llamacpp_prompt_tokens_total 3585
+# HELP localworker_llamacpp_prompt_tokens_cached_total Number of prompt tokens reused from the cache
+# TYPE localworker_llamacpp_prompt_tokens_cached_total counter
+localworker_llamacpp_prompt_tokens_cached_total 9537
+# HELP localworker_llamacpp_prompt_seconds_total Total time spent processing prompts
+# TYPE localworker_llamacpp_prompt_seconds_total counter
+localworker_llamacpp_prompt_seconds_total 40.5416
+# HELP localworker_llamacpp_tokens_predicted_total Number of generation tokens processed
+# TYPE localworker_llamacpp_tokens_predicted_total counter
+localworker_llamacpp_tokens_predicted_total 2179
+# HELP localworker_llamacpp_tokens_predicted_seconds_total Total time spent generating tokens
+# TYPE localworker_llamacpp_tokens_predicted_seconds_total counter
+localworker_llamacpp_tokens_predicted_seconds_total 54.4142
+# HELP localworker_llamacpp_n_decode_total Total number of llama_decode() calls, excluding speculative decoding and multimodal decoding
+# TYPE localworker_llamacpp_n_decode_total counter
+localworker_llamacpp_n_decode_total 2179
+# HELP localworker_llamacpp_n_tokens_max Largest observed sequence length (prompt + generation)
+# TYPE localworker_llamacpp_n_tokens_max gauge
+localworker_llamacpp_n_tokens_max 355
+# HELP localworker_llamacpp_spec_decode_num_draft_tokens_total Speculative: Total draft tokens generated
+# TYPE localworker_llamacpp_spec_decode_num_draft_tokens_total counter
+localworker_llamacpp_spec_decode_num_draft_tokens_total 0
+# HELP localworker_llamacpp_spec_decode_num_accepted_tokens_total Speculative: Total draft tokens accepted by the target model
+# TYPE localworker_llamacpp_spec_decode_num_accepted_tokens_total counter
+localworker_llamacpp_spec_decode_num_accepted_tokens_total 0
+# HELP localworker_llamacpp_spec_decode_num_drafts_total Speculative: Total speculative decoding verification steps
+# TYPE localworker_llamacpp_spec_decode_num_drafts_total counter
+localworker_llamacpp_spec_decode_num_drafts_total 0
+# HELP localworker_llamacpp_prompt_tokens_seconds Average prompt throughput in tokens/s
+# TYPE localworker_llamacpp_prompt_tokens_seconds gauge
+localworker_llamacpp_prompt_tokens_seconds 0
+# HELP localworker_llamacpp_predicted_tokens_seconds Average generation throughput in tokens/s
+# TYPE localworker_llamacpp_predicted_tokens_seconds gauge
+localworker_llamacpp_predicted_tokens_seconds 0
+# HELP localworker_llamacpp_requests_processing Number of requests processing
+# TYPE localworker_llamacpp_requests_processing gauge
+localworker_llamacpp_requests_processing 0
+# HELP localworker_llamacpp_requests_deferred Number of requests deferred
+# TYPE localworker_llamacpp_requests_deferred gauge
+localworker_llamacpp_requests_deferred 0
+# HELP localworker_llamacpp_n_busy_slots_per_decode Average number of busy slots per llama_decode() call
+# TYPE localworker_llamacpp_n_busy_slots_per_decode gauge
+localworker_llamacpp_n_busy_slots_per_decode 1
+# HELP localworker_llama_slot_processing 1 while the llama.cpp slot is processing a request (is_processing of GET /slots).
+# TYPE localworker_llama_slot_processing gauge
+localworker_llama_slot_processing{slot="0"} 1
+localworker_llama_slot_processing{slot="1"} 0
+# HELP localworker_llama_slot_context_tokens Context size in tokens of the llama.cpp slot (n_ctx of GET /slots).
+# TYPE localworker_llama_slot_context_tokens gauge
+localworker_llama_slot_context_tokens{slot="0"} 16384
+localworker_llama_slot_context_tokens{slot="1"} 8192
+# HELP dispatcher_requests_served_total Requests answered from the upstream model, by queue and priority class.
+# TYPE dispatcher_requests_served_total counter
+dispatcher_requests_served_total{queue="LIGHT",priority="1"} 80
+dispatcher_requests_served_total{queue="LIGHT",priority="2"} 0
+dispatcher_requests_served_total{queue="LIGHT",priority="3"} 0
+# HELP dispatcher_requests_dropped_total Requests dropped before or during service, by queue and reason: deadline, disconnected, cancelled (queued); deadline_running, aborted, cancelled_running (running); shutdown.
+# TYPE dispatcher_requests_dropped_total counter
+dispatcher_requests_dropped_total{queue="LIGHT",reason="aborted"} 0
+dispatcher_requests_dropped_total{queue="LIGHT",reason="cancelled"} 0
+dispatcher_requests_dropped_total{queue="LIGHT",reason="cancelled_running"} 0
+dispatcher_requests_dropped_total{queue="LIGHT",reason="deadline"} 0
+dispatcher_requests_dropped_total{queue="LIGHT",reason="deadline_running"} 0
+dispatcher_requests_dropped_total{queue="LIGHT",reason="disconnected"} 0
+dispatcher_requests_dropped_total{queue="LIGHT",reason="shutdown"} 0
+# HELP dispatcher_requests_rejected_total Requests refused at admission, by reason: queue_full, class_limit, client_limit, key_limit (HTTP 429), upstream_down (503).
+# TYPE dispatcher_requests_rejected_total counter
+dispatcher_requests_rejected_total{queue="LIGHT",reason="class_limit"} 0
+dispatcher_requests_rejected_total{queue="LIGHT",reason="client_limit"} 0
+dispatcher_requests_rejected_total{queue="LIGHT",reason="key_limit"} 0
+dispatcher_requests_rejected_total{queue="LIGHT",reason="queue_full"} 0
+dispatcher_requests_rejected_total{queue="LIGHT",reason="upstream_down"} 0
+# HELP dispatcher_responses_total HTTP responses sent, by status code.
+# TYPE dispatcher_responses_total counter
+dispatcher_responses_total{code="200"} 80
+# HELP dispatcher_auth_failures_total Requests refused with HTTP 401.
+# TYPE dispatcher_auth_failures_total counter
+dispatcher_auth_failures_total 0
+# HELP dispatcher_burst_continued_total Requests dispatched as the continuation of a client's burst.
+# TYPE dispatcher_burst_continued_total counter
+dispatcher_burst_continued_total{queue="LIGHT"} 0
+# HELP dispatcher_burst_cut_total Bursts that ended, by reason.
+# TYPE dispatcher_burst_cut_total counter
+dispatcher_burst_cut_total{queue="LIGHT",reason="no_followup"} 61
+dispatcher_burst_cut_total{queue="LIGHT",reason="overdue"} 19
+# HELP dispatcher_client_requests_total Requests per client and outcome (served, dropped, rejected, error).
+# TYPE dispatcher_client_requests_total counter
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1000",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1001",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1002",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1003",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1004",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1005",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1006",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1007",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1008",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1009",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1010",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1011",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1012",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1013",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1014",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1015",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1016",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1017",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1018",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1019",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1020",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1021",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1022",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1023",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1024",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1025",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1026",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1027",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1028",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1029",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1030",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1031",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1032",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1033",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1034",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1035",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1036",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1037",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1038",outcome="served"} 2
+dispatcher_client_requests_total{queue="LIGHT",client="pid-1039",outcome="served"} 2
+# HELP dispatcher_cancel_requests_total DELETE /v1/requests/<id> calls, by result (accepted, not_found).
+# TYPE dispatcher_cancel_requests_total counter
+dispatcher_cancel_requests_total{result="accepted"} 0
+dispatcher_cancel_requests_total{result="not_found"} 0
+# HELP dispatcher_max_tokens_clamped_total Requests whose max_tokens (or max_completion_tokens, n_predict) was above the queue's limit and was lowered to it.
+# TYPE dispatcher_max_tokens_clamped_total counter
+dispatcher_max_tokens_clamped_total{queue="LIGHT"} 0
+# HELP dispatcher_n_clamped_total Requests that asked for n other than 1 answers; n was set to 1.
+# TYPE dispatcher_n_clamped_total counter
+dispatcher_n_clamped_total{queue="LIGHT"} 0
+# HELP dispatcher_key_connection_limit_total POST requests refused (429) because their key file already had limits.max_connections_per_key requests in flight.
+# TYPE dispatcher_key_connection_limit_total counter
+dispatcher_key_connection_limit_total{key="claude"} 0
+# HELP dispatcher_connections_evicted_total Idle connections closed to make room, by reason (idle_limit, connection_limit).
+# TYPE dispatcher_connections_evicted_total counter
+dispatcher_connections_evicted_total{reason="connection_limit"} 0
+dispatcher_connections_evicted_total{reason="idle_limit"} 0
+# HELP dispatcher_queue_wait_seconds Time from arrival to being given the slot, by queue and priority class.
+# TYPE dispatcher_queue_wait_seconds histogram
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="0.1"} 1
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="0.5"} 1
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="1"} 1
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="2"} 3
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="5"} 5
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="10"} 17
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="30"} 37
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="60"} 80
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="120"} 80
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="300"} 80
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="600"} 80
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="1800"} 80
+dispatcher_queue_wait_seconds_bucket{queue="LIGHT",priority="1",le="+Inf"} 80
+dispatcher_queue_wait_seconds_sum{queue="LIGHT",priority="1"} 1967.830141
+dispatcher_queue_wait_seconds_count{queue="LIGHT",priority="1"} 80
+# HELP dispatcher_service_seconds Time a request held the slot (upstream processing), by queue.
+# TYPE dispatcher_service_seconds histogram
+dispatcher_service_seconds_bucket{queue="LIGHT",le="0.5"} 0
+dispatcher_service_seconds_bucket{queue="LIGHT",le="1"} 0
+dispatcher_service_seconds_bucket{queue="LIGHT",le="2"} 80
+dispatcher_service_seconds_bucket{queue="LIGHT",le="5"} 80
+dispatcher_service_seconds_bucket{queue="LIGHT",le="10"} 80
+dispatcher_service_seconds_bucket{queue="LIGHT",le="20"} 80
+dispatcher_service_seconds_bucket{queue="LIGHT",le="30"} 80
+dispatcher_service_seconds_bucket{queue="LIGHT",le="60"} 80
+dispatcher_service_seconds_bucket{queue="LIGHT",le="120"} 80
+dispatcher_service_seconds_bucket{queue="LIGHT",le="300"} 80
+dispatcher_service_seconds_bucket{queue="LIGHT",le="600"} 80
+dispatcher_service_seconds_bucket{queue="LIGHT",le="+Inf"} 80
+dispatcher_service_seconds_sum{queue="LIGHT"} 80.14329
+dispatcher_service_seconds_count{queue="LIGHT"} 80
+# HELP dispatcher_queue_length Requests waiting, by queue and priority class.
+# TYPE dispatcher_queue_length gauge
+dispatcher_queue_length{queue="LIGHT",priority="1"} 0
+dispatcher_queue_length{queue="LIGHT",priority="2"} 0
+dispatcher_queue_length{queue="LIGHT",priority="3"} 0
+# HELP dispatcher_queue_oldest_wait_seconds Age of the oldest waiting request, by queue and priority class.
+# TYPE dispatcher_queue_oldest_wait_seconds gauge
+dispatcher_queue_oldest_wait_seconds{queue="LIGHT",priority="1"} 0
+dispatcher_queue_oldest_wait_seconds{queue="LIGHT",priority="2"} 0
+dispatcher_queue_oldest_wait_seconds{queue="LIGHT",priority="3"} 0
+# HELP dispatcher_in_flight Requests being processed by the upstream (0 or 1 per queue).
+# TYPE dispatcher_in_flight gauge
+dispatcher_in_flight{queue="LIGHT"} 0
+# HELP dispatcher_service_estimate_seconds Moving average of the upstream service time.
+# TYPE dispatcher_service_estimate_seconds gauge
+dispatcher_service_estimate_seconds{queue="LIGHT"} 1.001752
+# HELP dispatcher_upstream_up 1 when the upstream answered its last health poll.
+# TYPE dispatcher_upstream_up gauge
+dispatcher_upstream_up{queue="LIGHT"} 1
+# HELP dispatcher_connections Open client connections.
+# TYPE dispatcher_connections gauge
+dispatcher_connections 1
+# HELP dispatcher_start_time_seconds Unix time the dispatcher started.
+# TYPE dispatcher_start_time_seconds gauge
+dispatcher_start_time_seconds 1796750780

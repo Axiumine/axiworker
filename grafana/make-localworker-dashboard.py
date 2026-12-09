@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Generate dashboards/localworker.json: the local LLM worker (dashboard "Axiworker").
+"""Generate dashboards/localworker.json: the local LLM worker (dashboard "Axiworker"), or with --engine normalized
+dashboards/localworker-engine.json (dashboard "Axiworker (other engines)").
 
 Many coding-agent sessions share one small model (llama.cpp, by default one request at a time) through a queue, the dispatcher.
 The question this dashboard answers first: how long do clients wait in the queue?
@@ -12,12 +13,16 @@ name plus the optional dashboard variable `instance` (All by default); there is 
   dispatcher_decode_tokens_per_second, dispatcher_request_total_seconds, dispatcher_timings_missing_total);
   the exact value of each single request is in the PostgreSQL log, dashboard `Axiworker: every request` (uid localworker-requests,
   make-localworker-requests-dashboard.py);
-- localworker_llamacpp_*, localworker_llama_slot_*: llama.cpp /metrics and /slots, renamed by the exporter;
+- localworker_llamacpp_*, localworker_llama_slot_*: llama.cpp /metrics and /slots, renamed by the exporter (form "Axiworker");
+- localworker_engine_*: the engine-independent series the exporter builds for every engine (llama.cpp, vLLM, SGLang, generic): the
+  form "Axiworker (other engines)" (--engine normalized, uid localworker-engine) reads these instead, in the row "Model (inference
+  engine)", the first GPU stat and the health stat of the engine; every other row is the same;
 - localworker_scrape_*, localworker_exporter_run_timestamp_seconds, node_textfile_*: the exporter itself;
 - DCGM_FI_DEV_*: the NVIDIA DCGM exporter, the whole card, for scale. Optional: --no-gpu leaves those panels out. They are not
   filtered by `instance`, because the DCGM exporter is a different target (another instance label) than node_exporter.
 Run:  python3 make-localworker-dashboard.py [--prom-uid UID] [--no-gpu]      provisioning form (default uid axiworker-prometheus)
       python3 make-localworker-dashboard.py --library [--no-gpu]             grafana.com / import form (dashboards/library/)
+      python3 make-localworker-dashboard.py --engine normalized [...]        the form for vLLM, SGLang and other engines
 """
 import json
 import os
@@ -26,7 +31,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dashlib  # noqa: E402
 
-O = dashlib.options(__doc__, "localworker", "--prom-uid", "axiworker-prometheus", "prometheus", "DS_PROMETHEUS", with_gpu=True)
+O = dashlib.options(__doc__, "localworker", "--prom-uid", "axiworker-prometheus", "prometheus", "DS_PROMETHEUS", with_gpu=True,
+                    engine_file="localworker-engine")
+ENG = O.engine == "normalized"   # the form for engines other than llama.cpp
 DS = O.ds
 NOVALUE = "no data yet"  # shown before the dispatcher is installed (no series at all)
 INSTANCE = 'instance=~"$instance"'  # the only label filter on a series: the dashboard variable, All = every instance
@@ -168,6 +175,9 @@ DECODE_SECS = f"sum(rate(localworker_llamacpp_tokens_predicted_seconds_total{S}[
 PROMPT_RATE = f"sum(rate(localworker_llamacpp_prompt_tokens_total{S}[%s]))"
 PROMPT_SECS = f"sum(rate(localworker_llamacpp_prompt_seconds_total{S}[%s]))"
 CACHED_RATE = f"sum(rate(localworker_llamacpp_prompt_tokens_cached_total{S}[%s]))"
+# per-request speeds come from the `timings` object of llama.cpp; other engines send none, the dispatcher then counts only tokens (from `usage`)
+NOTE_TIMINGS = (" The speeds come from the `timings` object that llama.cpp adds to its answers: other engines send none, so this stays empty "
+                "(the dispatcher then counts only tokens, from `usage`, and every request counts as 'without timings').") if ENG else ""
 NOTE_RESET = ("The engine (llama.cpp) resets this gauge at every /metrics read, so it is the average since the exporter's previous read "
               "and 0 whenever nothing was decoded in between; zeros are hidden here.")
 
@@ -269,46 +279,85 @@ ts("Burst continued vs cut", [tgt(f"sum(increase(dispatcher_burst_continued_tota
 
 # ---------------------------------------------------------------- d. model
 row("Model (inference engine)", 62)
-ts("Tokens per second", [tgt(f"{PROMPT_RATE % '5m'}", "prompt tokens processed/s", "A"), tgt(f"{DECODE_RATE % '5m'}", "generated tokens/s", "B")],
-   0, 63, w=12, unit="short",
-   desc="Work done by the model, averaged over 5 minutes: prompt tokens processed (prefill, not counting the ones reused from the cache) "
-        "and tokens generated (decode). Both are counted over wall time, so idle time lowers them; the speed panels below are per busy second.")
-ts("Prompt-cache reuse", [tgt(f"{CACHED_RATE % '5m'} / ({CACHED_RATE % '5m'} + {PROMPT_RATE % '5m'})", "last 5 minutes", "A"),
-                          tgt(f"sum(localworker_llamacpp_prompt_tokens_cached_total{S}) / "
-                              f"(sum(localworker_llamacpp_prompt_tokens_cached_total{S}) + sum(localworker_llamacpp_prompt_tokens_total{S}))",
-                              "since the server started", "B")], 12, 63, w=12, unit="percentunit", maxv=1,
-   desc="Share of the prompt tokens that were found in the engine's cache instead of being processed again: cached / (cached + processed). "
-        "High is good: requests over the same file chunk share a prefix, which is why a session keeps the slot for a burst.")
-ts("Decode speed", [tgt(f"{DECODE_RATE % '5m'} / {DECODE_SECS % '5m'}", "last 5 minutes, per busy second", "A"),
-                    tgt(f"localworker_llamacpp_predicted_tokens_seconds{S} > 0", "engine gauge (since the last read)", "B")],
-   0, 71, desc="Generation speed in tokens per second while the model is decoding. The first line is generated tokens over time spent generating "
-               "(5 minute window), the second is the engine gauge. " + NOTE_RESET + " It must stay on the GPU: on the reference setup the CPU does about 41 tok/s.")
-ts("Prefill speed", [tgt(f"{PROMPT_RATE % '5m'} / {PROMPT_SECS % '5m'}", "last 5 minutes, per busy second", "A"),
-                     tgt(f"localworker_llamacpp_prompt_tokens_seconds{S} > 0", "engine gauge (since the last read)", "B")],
-   8, 71, desc="Speed at which the model reads the prompt, tokens per second (cached tokens not counted). Long prompts make a request slow before the first "
-               "token. " + NOTE_RESET)
-ts("Requests inside the engine", [tgt(f"sum(localworker_llamacpp_requests_processing{S})", "processing", "A"),
-                                 tgt(f"sum(localworker_llamacpp_requests_deferred{S})", "deferred", "B")], 16, 71, step=True,
-   desc="processing: requests the model works on now (0 to the number of slots; 0 or 1 with one slot). deferred: requests the engine holds back because all slots are busy; "
-        "it should stay 0, because the dispatcher never lets more requests through than there are slots.")
-ts("Slot busy", [tgt(f"localworker_llama_slot_processing{S}", "slot {{slot}}")], 0, 79, w=12, step=True, maxv=1, fill=40,
-   desc="1 while the slot is generating or reading a prompt, 0 when idle, one line per slot (one line with the default of one slot). "
-        "Time at 1 is the model busy; the panel 'Model busy' says the same from the dispatcher side.")
-ts("Longest context vs context size",
-   [tgt(f"max(localworker_llamacpp_n_tokens_max{S})", "longest sequence seen (prompt + answer)", "A"),
-    tgt(f"max(localworker_llama_slot_context_tokens{S})", "context size of a slot", "B")], 12, 79, w=12, unit="short",
-   desc="The longest request the model has handled since it started (prompt plus answer tokens) against the context size of one slot. "
-        "When the first line reaches the second, requests are cut or refused for length.")
+if ENG:
+    # the series every engine gets from the exporter (exporter/localworker_exporter.py, NORMALIZED): the same names for llama.cpp, vLLM, SGLang
+    ts("Tokens per second", [tgt(f"sum(rate(localworker_engine_prompt_tokens_total{S}[5m]))", "prompt tokens/s", "A"),
+                             tgt(f"sum(rate(localworker_engine_generation_tokens_total{S}[5m]))", "generated tokens/s", "B")],
+       0, 63, w=12, unit="short",
+       desc="Work done by the engine, averaged over 5 minutes, from the engine's own counters: prompt tokens processed and tokens generated. "
+            "Both are counted over wall time, so idle time lowers them. What 'prompt tokens' counts is the engine's own definition "
+            "(llama.cpp leaves out the tokens it took from its cache; for vLLM and SGLang see their documentation).")
+    ts("Requests inside the engine", [tgt(f"sum(localworker_engine_requests_running{S})", "running", "A"),
+                                      tgt(f"sum(localworker_engine_requests_waiting{S})", "waiting in the engine", "B")], 12, 63, w=12, step=True,
+       desc="running: requests the engine works on now. waiting: requests the engine holds back in its own queue (llama.cpp: deferred). "
+            "The dispatcher lets no more requests through than the engine has slots, so waiting should stay near 0.")
+    ts("KV cache usage", [tgt(f"max(localworker_engine_kv_cache_usage_ratio{S})", "share in use")], 0, 71, w=10, unit="percentunit", maxv=1,
+       th=steps((None, "green"), (0.8, "orange"), (0.95, "red")),
+       desc="Share of the engine's KV cache in use (vLLM: kv_cache_usage_perc; SGLang: token_usage, the share of its token pool). "
+            "Near 100% new requests wait or old ones are evicted. No line: the engine does not expose it (llama.cpp does not in this setup).")
+    ts("End-to-end time in the engine (average)",
+       [tgt(f"sum(rate(localworker_engine_request_e2e_seconds_sum{S}[5m])) / sum(rate(localworker_engine_request_e2e_seconds_count{S}[5m]))",
+            "average, last 5 minutes")], 10, 71, w=10, unit="s",
+       desc="Mean time the engine took per finished request (from its histogram: sum divided by count, 5 minute window), without the wait in the "
+            "dispatcher queue. No line: no request finished in the window, or the engine has no such metric (llama.cpp has none).")
+    stat("Engine metrics now", [tgt(f"min(localworker_engine_up{S})")], 20, 71, w=4, h=8, mappings=OKFAIL,
+         desc="The exporter could read the engine's metrics on its last run (the same as 'Engine metrics' in the row Health). "
+              "The engine's name is the label of localworker_engine_info.")
+else:
+    ts("Tokens per second", [tgt(f"{PROMPT_RATE % '5m'}", "prompt tokens processed/s", "A"), tgt(f"{DECODE_RATE % '5m'}", "generated tokens/s", "B")],
+       0, 63, w=12, unit="short",
+       desc="Work done by the model, averaged over 5 minutes: prompt tokens processed (prefill, not counting the ones reused from the cache) "
+            "and tokens generated (decode). Both are counted over wall time, so idle time lowers them; the speed panels below are per busy second.")
+    ts("Prompt-cache reuse", [tgt(f"{CACHED_RATE % '5m'} / ({CACHED_RATE % '5m'} + {PROMPT_RATE % '5m'})", "last 5 minutes", "A"),
+                              tgt(f"sum(localworker_llamacpp_prompt_tokens_cached_total{S}) / "
+                                  f"(sum(localworker_llamacpp_prompt_tokens_cached_total{S}) + sum(localworker_llamacpp_prompt_tokens_total{S}))",
+                                  "since the server started", "B")], 12, 63, w=12, unit="percentunit", maxv=1,
+       desc="Share of the prompt tokens that were found in the engine's cache instead of being processed again: cached / (cached + processed). "
+            "High is good: requests over the same file chunk share a prefix, which is why a session keeps the slot for a burst.")
+    ts("Decode speed", [tgt(f"{DECODE_RATE % '5m'} / {DECODE_SECS % '5m'}", "last 5 minutes, per busy second", "A"),
+                        tgt(f"localworker_llamacpp_predicted_tokens_seconds{S} > 0", "engine gauge (since the last read)", "B")],
+       0, 71, desc="Generation speed in tokens per second while the model is decoding. The first line is generated tokens over time spent generating "
+                   "(5 minute window), the second is the engine gauge. " + NOTE_RESET + " It must stay on the GPU: on the reference setup the CPU does about 41 tok/s.")
+    ts("Prefill speed", [tgt(f"{PROMPT_RATE % '5m'} / {PROMPT_SECS % '5m'}", "last 5 minutes, per busy second", "A"),
+                         tgt(f"localworker_llamacpp_prompt_tokens_seconds{S} > 0", "engine gauge (since the last read)", "B")],
+       8, 71, desc="Speed at which the model reads the prompt, tokens per second (cached tokens not counted). Long prompts make a request slow before the first "
+                   "token. " + NOTE_RESET)
+    ts("Requests inside the engine", [tgt(f"sum(localworker_llamacpp_requests_processing{S})", "processing", "A"),
+                                     tgt(f"sum(localworker_llamacpp_requests_deferred{S})", "deferred", "B")], 16, 71, step=True,
+       desc="processing: requests the model works on now (0 to the number of slots; 0 or 1 with one slot). deferred: requests the engine holds back because all slots are busy; "
+            "it should stay 0, because the dispatcher never lets more requests through than there are slots.")
+    ts("Slot busy", [tgt(f"localworker_llama_slot_processing{S}", "slot {{slot}}")], 0, 79, w=12, step=True, maxv=1, fill=40,
+       desc="1 while the slot is generating or reading a prompt, 0 when idle, one line per slot (one line with the default of one slot). "
+            "Time at 1 is the model busy; the panel 'Model busy' says the same from the dispatcher side.")
+    ts("Longest context vs context size",
+       [tgt(f"max(localworker_llamacpp_n_tokens_max{S})", "longest sequence seen (prompt + answer)", "A"),
+        tgt(f"max(localworker_llama_slot_context_tokens{S})", "context size of a slot", "B")], 12, 79, w=12, unit="short",
+       desc="The longest request the model has handled since it started (prompt plus answer tokens) against the context size of one slot. "
+            "When the first line reaches the second, requests are cut or refused for length.")
+
 
 # ---------------------------------------------------------------- e. GPU
 GPU_H = 8 if O.gpu else 4
-row("GPU" if O.gpu else "Decode speed", 87)
-stat("Worker decode speed",
-     [tgt(f"{DECODE_RATE % '15m'} / {DECODE_SECS % '15m'}")], 0, 88, w=4 if O.gpu else 6, h=GPU_H, unit="suffix:tok/s", graph="area", decimals=0,
-     th=steps((None, "red"), (80, "orange"), (120, "green")), mappings=[nan_map("idle")],
-     desc="Must stay on the GPU: a CPU decodes about 41 tok/s on the reference setup. Generated tokens over time spent generating, last 15 minutes. "
-          "Red below 80, orange below 120, green from 120 (the GPU is expected at 150+). 'idle': nothing was decoded in 15 minutes. "
-          "Alert LocalWorkerSlowDecode below 80 for 15 minutes.")
+if ENG:
+    YOFF = 8   # the engine row has two lines of panels, not three
+row("GPU" if O.gpu else "Output speed", 87)
+if ENG:
+    # no honest decode speed here: the engines do not report the time they spent generating the way llama.cpp does. The dispatcher knows how
+    # long each request was at the model (service time, prefill included) and how many tokens the engine reported for it.
+    stat("Generated tokens per service second",
+         [tgt(f"sum(rate(dispatcher_completion_tokens_total{S}[15m])) / sum(rate(dispatcher_service_seconds_sum{S}[15m]))")], 0, 88,
+         w=4 if O.gpu else 6, h=GPU_H, unit="suffix:tok/s", graph="area", decimals=0, color="none", mappings=[nan_map("idle")],
+         desc="Tokens generated per second the requests spent at the model, last 15 minutes, from the dispatcher's counters. The service time "
+              "includes reading the prompt, so this is lower than the engine's pure decode speed, and it counts only what the engine reports in "
+              "`usage` (a streamed answer needs stream_options.include_usage). No threshold and no alert: there is no engine-independent "
+              "decode speed (the alert LocalWorkerSlowDecode is llama.cpp only). 'idle': nothing was generated in 15 minutes.")
+else:
+    stat("Worker decode speed",
+       [tgt(f"{DECODE_RATE % '15m'} / {DECODE_SECS % '15m'}")], 0, 88, w=4 if O.gpu else 6, h=GPU_H, unit="suffix:tok/s", graph="area", decimals=0,
+       th=steps((None, "red"), (80, "orange"), (120, "green")), mappings=[nan_map("idle")],
+       desc="Must stay on the GPU: a CPU decodes about 41 tok/s on the reference setup. Generated tokens over time spent generating, last 15 minutes. "
+            "Red below 80, orange below 120, green from 120 (the GPU is expected at 150+). 'idle': nothing was decoded in 15 minutes. "
+            "Alert LocalWorkerSlowDecode below 80 for 15 minutes.")
 if O.gpu:
     ts("GPU memory", [tgt("max(DCGM_FI_DEV_FB_USED) * 1048576", "in use", "A"),
                       tgt("max(DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE) * 1048576", "card total", "B")], 4, 88, w=5, h=8, unit="bytes",
@@ -320,7 +369,7 @@ if O.gpu:
        desc="Power drawn by the whole card. A decoding worker shows as a rise above the idle level.")
     ts("GPU temperature", [tgt("max(DCGM_FI_DEV_GPU_TEMP)", "temperature")], 19, 88, w=5, h=8, unit="celsius", minv=None,
        desc="Temperature of the whole card. Sustained values near the card's limit make it slow down.")
-YOFF = 8 - GPU_H
+YOFF = (16 if ENG else 8) - GPU_H   # (the engine form has no third line of panels in the engine row)
 
 # ---------------------------------------------------------------- f. health
 row("Health", 96)
@@ -328,8 +377,14 @@ stat("Dispatcher", [tgt(f'localworker_scrape_success{sel('target="dispatcher"')}
      desc="The exporter could read /metrics of the dispatcher on its last run. FAILED: the dispatcher is stopped or does not answer (journalctl -u dispatcher).")
 stat("Model server", [tgt(f"min(dispatcher_upstream_up{S})")], 4, 97, mappings=UPDOWN,
      desc="The dispatcher's own health check of the inference engine (dispatcher_upstream_up). DOWN: new requests get HTTP 503 at once instead of waiting. Alert LocalWorkerDown after 2 minutes.")
-stat("Engine metrics", [tgt(f'localworker_scrape_success{sel('target="llama"')}')], 8, 97, mappings=OKFAIL,
-     desc="The exporter could read /metrics and /slots of the engine (llama.cpp format) on its last run. FAILED: the model service is stopped (journalctl -u localworker-llm).")
+if ENG:
+    stat("Engine metrics", [tgt(f"min(localworker_engine_up{S})")], 8, 97, mappings=OKFAIL,
+         desc="The exporter could read the metrics of the engine (vLLM, SGLang, or the probe of a generic engine) on its last run. FAILED: the engine is stopped, "
+              "does not answer, has no metrics endpoint switched on (SGLang needs --enable-metrics) or the key is refused (journalctl -u localworker-metrics). "
+              "Alert LocalWorkerDown.")
+else:
+    stat("Engine metrics", [tgt(f'localworker_scrape_success{sel('target="llama"')}')], 8, 97, mappings=OKFAIL,
+         desc="The exporter could read /metrics and /slots of the engine (llama.cpp format) on its last run. FAILED: the model service is stopped (journalctl -u localworker-llm).")
 stat("Exporter freshness", [tgt(f"time() - node_textfile_mtime_seconds{TEXTFILE}")], 12, 97, unit="s",
      th=steps((None, "green"), (60, "orange"), (120, "red")),
      desc="Age of localworker.prom, the file the exporter rewrites on every run. Red above 120 s: the exporter stopped and every other panel here is stale. "
@@ -356,12 +411,12 @@ ts("Prefill speed per request, p50 / p95", [tgt(hist("dispatcher_prefill_tokens_
                                             tgt(hist("dispatcher_prefill_tokens_per_second", 0.95), "p95", "B")], 0, 110, unit="suffix:tok/s", minv=0,
    overrides=colors(("p50", "green"), ("p95", "#2563eb")),
    desc="How fast the model read the prompt of a request, tokens per second (tokens taken from the cache not counted). " + SPEED_NOTE +
-        "p50: the typical request; p95: 19 requests in 20 were slower. About 4,700 to 5,100 tok/s was normal on the reference GPU (a recent NVIDIA card). No line: no request in the window.")
+        "p50: the typical request; p95: 19 requests in 20 were slower. About 4,700 to 5,100 tok/s was normal on the reference GPU (a recent NVIDIA card). No line: no request in the window." + NOTE_TIMINGS)
 ts("Decode speed per request, p50 / p95", [tgt(hist("dispatcher_decode_tokens_per_second", 0.5), "p50", "A"),
                                            tgt(hist("dispatcher_decode_tokens_per_second", 0.95), "p95", "B")], 8, 110, unit="suffix:tok/s", minv=0,
    overrides=colors(("p50", "green"), ("p95", "#2563eb")),
    desc="How fast the model generated the answer of a request, tokens per second. " + SPEED_NOTE +
-        "300+ was normal on the reference GPU, about 41 on its CPU; the alert LocalWorkerSlowDecode fires when it stays under 80.")
+        "300+ was normal on the reference GPU, about 41 on its CPU; the alert LocalWorkerSlowDecode fires when it stays under 80." + NOTE_TIMINGS)
 ts("Tokens per second, in and out",
    [tgt(f"sum(rate(dispatcher_prompt_tokens_total{S}[5m]))", "prompt tokens processed", "A"),
     tgt(f"sum(rate(dispatcher_prompt_cached_tokens_total{S}[5m]))", "prompt tokens from the cache", "B"),
@@ -380,7 +435,7 @@ ts("Cache hit ratio (per-request counters)",
         "Same idea as 'Prompt-cache reuse' in the row 'Model', but counted request by request. High is good: a session that keeps the slot for a burst reuses its prefix.")
 ts("Requests without timings", [tgt(f"sum(increase(dispatcher_timings_missing_total{S}[$__rate_interval]))", "no timings")], 16, 118, bars=True,
    desc="Requests for which the engine returned no timings (for example a cut stream or an error), so no speed could be measured and they are missing from the "
-        "speed histograms; their tokens may be missing from the counters too. Normally 0.")
+        "speed histograms; their tokens may be missing from the counters too. Normally 0." + NOTE_TIMINGS)
 note("Exact values per request",
      "The exact **wait, delivery time and speed of every single request**, per session, are on the dashboard "
      + ("**Axiworker: every request** (import it from the same package; the dispatcher writes one row per request to PostgreSQL). "
@@ -395,9 +450,14 @@ templating = [{"type": "query", "name": "instance", "label": "Instance", "dataso
                "allValue": ".*", "sort": 1, "hide": 0, "regex": "", "skipUrlSync": False,
                "current": {"selected": True, "text": ["All"], "value": ["$__all"]}, "options": []}]
 
-d = {"uid": "localworker", "title": "Axiworker", "tags": ["Axiumine", "axiworker", "llm"], "editable": False,
-     "description": "The local LLM worker (small quantised model on any inference engine that exposes llama.cpp-style metrics; the reference setup is llama.cpp) behind the dispatcher queue: how long sessions wait, load, problems, "
-                    "model speed, GPU, health. Needs the Axiworker exporter and dispatcher metrics in Prometheus.",
+d = {"uid": "localworker-engine" if ENG else "localworker", "title": "Axiworker (other engines)" if ENG else "Axiworker",
+     "tags": ["Axiumine", "axiworker", "llm"], "editable": False,
+     "description": ("The local LLM worker on an inference engine other than llama.cpp (vLLM, SGLang, or any OpenAI-compatible server) behind the dispatcher queue: "
+                     "how long sessions wait, load, problems, engine, GPU, health. Reads the engine-independent series localworker_engine_* of the Axiworker exporter "
+                     "(ENGINE_KIND) and the dispatcher metrics in Prometheus; for llama.cpp use the dashboard Axiworker."
+                     if ENG else
+                     "The local LLM worker (small quantised model on any inference engine that exposes llama.cpp-style metrics; the reference setup is llama.cpp) behind the dispatcher queue: how long sessions wait, load, problems, "
+                     "model speed, GPU, health. Needs the Axiworker exporter and dispatcher metrics in Prometheus."),
      "timezone": "browser", "refresh": "15s", "time": {"from": "now-6h", "to": "now"}, "graphTooltip": 1, "schemaVersion": 41, "version": 1,
      "links": [{"title": "Axiworker: every request", "type": "link", "url": "/d/localworker-requests", "keepTime": True}],
      "templating": {"list": templating}, "annotations": {"list": []}, "panels": panels}

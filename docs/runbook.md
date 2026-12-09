@@ -24,8 +24,9 @@ flowchart LR
   `MODEL_PARALLEL` requests in the model at once (default 1); the order is fair per session (`X-Client-Id` = agent session id, which the MCP client already
   sends), and with 1 slot a session may send a short burst of up to 4 requests (so the prompt cache is reused); with more slots there is no burst hold.
 - **Metrics:** `localworker_exporter.py` runs every 15 s (`localworker-metrics.timer`) and writes `TEXTFILE_DIR/localworker.prom`
-  with the dispatcher's series (`dispatcher_*`) and llama.cpp's (`localworker_llamacpp_*`). node_exporter serves that folder, so
-  there is no new scrape job, port or firewall rule.
+  with the dispatcher's series (`dispatcher_*`), llama.cpp's (`localworker_llamacpp_*`) and, for every engine, the normalized
+  `localworker_engine_*` series. The engine is `ENGINE_KIND` in `axiworker.conf` (`llamacpp` default, `vllm`, `sglang`, `generic`;
+  `docs/install.md`, "Other inference engines"). node_exporter serves that folder, so there is no new scrape job, port or firewall rule.
 - **Dashboards and rules:** `grafana/` (two dashboard generators and the generated JSON) and `prometheus/rules/localworker.yml` with
   its tests in `prometheus/test/localworker.test.yml`.
 
@@ -44,6 +45,8 @@ flowchart LR
   the queue keeps growing).
 - `journalctl -u dispatcher -n 50`, `journalctl -u localworker-llm -n 50`. Logs, metrics and rows hold ids, times and counts, never
   prompts or answers.
+- With another engine (`ENGINE_KIND` not `llamacpp`) the model unit is yours (`systemctl status <your engine unit>`), the exporter reports it as
+  `localworker_engine_up` and `localworker_scrape_success{target="engine"}`, and the dashboard is "Axiworker (other engines)". Not run against a live vLLM or SGLang yet.
 - All alerts are described in `docs/alerts.md`. Alert `LocalWorkerSlowDecode` is the proxy for "the model fell back to the CPU"; set its threshold from the first real GPU measurement.
 
 ## Limits (all in `axiworker.conf`)
