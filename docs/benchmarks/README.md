@@ -1,56 +1,55 @@
 # Benchmarks
 
-Measured numbers about the local worker, each with its own page: what was asked, the setup, the table, how to read it and how to repeat it.
-We want the same tests on other GPUs, so the numbers can be compared. See "Send your result" below.
+Measured numbers about the local worker. The tests, the method and how to read the tables are in [tests.md](tests.md); the results are one folder per model, one page per GPU, and in each page a chapter for every quantization and inference engine tested:
 
-| Benchmark | Question | Result on the reference machine |
-|---|---|---|
-| [Slots for yes/no checks](slots-yes-no.md) | Do 2, 3 or 4 slots serve more checks per second? | No: about 1.8 requests/s at every slot count, and a slower tail with more slots |
-| [Slots for long answers](slots-long-answers.md) | Do 2, 3 or 4 slots serve more summaries per second? | A little: 0.84, 0.94, 1.00, 1.03 requests/s with 8 clients (+19 to 23% at 3 to 4 slots) |
+```
+docs/benchmarks/<model>/<gpu>.md                          the page of one GPU
+docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-*.json  the numbers behind it
+```
 
-Reference machine: NVIDIA RTX PRO 4000 Blackwell (24 GB), llama.cpp b12303 (PrismML build), Bonsai-8B Q1_0. The default is 1 slot (`MODEL_PARALLEL=1`).
+We want the same tests on other GPUs, models and quantizations, so the numbers can be compared. See "Send your result" below.
 
-## Results from other machines
+## Results
 
-| GPU (memory) | Engine | Model | Test (8 clients, requests/s) | 1 slot | 2 slots | 3 slots | 4 slots | By |
-|---|---|---|---|---|---|---|---|---|
-| RTX PRO 4000 Blackwell (24 GB) | llama.cpp b12303 | Bonsai-8B Q1_0 | yes/no checks | 1.80 | 1.78 | 1.77 | 1.79 | the maintainers |
-| RTX PRO 4000 Blackwell (24 GB) | llama.cpp b12303 | Bonsai-8B Q1_0 | summaries | 0.84 | 0.94 | 1.00 | 1.03 | the maintainers |
+Requests per second with the most clients tested (higher is better). The default of Axiworker is 1 slot.
 
-The files behind the table are in [`data/`](data/). A row is added when a result passes the checks below.
+<!-- bench-table:start -->
+| Model | Quantization | Engine | GPU (memory) | Test, most clients, requests/s | 1 slot | 2 slots | 3 slots | 4 slots | Page |
+|---|---|---|---|---|---|---|---|---|---|
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.80 | 1.78 | 1.77 | 1.79 | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build) |
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.84 | 0.94 | 1.00 | 1.03 | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build) |
+<!-- bench-table:end -->
+
+Models: [bonsai-8b](bonsai-8b/README.md). A row is added when a result passes the checks below.
+
+**Not measured yet:** the Ternary-Bonsai models (8B Q2_0, 2 4B and 9B PQ2_0, 2.5 27B Q2_0). On the reference machine's engine (llama.cpp build 12303, PrismML) they do not load: the engine stops with "failed to read tensor data" although the downloaded file matches its published checksum, so that build does not read their tensor type. A result with a newer PrismML build is welcome (see "Send your result").
 
 ## Send your result
 
 You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script starts its own server on a spare port (default 8095), so your running worker is not touched. It takes about 10 minutes per test.
 
-1. Get the repository and run the two tests (replace the paths):
+1. Get the repository and run the tests (replace the paths; `--quantization` is found in the file name when you leave it out):
 
    ```
    python3 -I dispatcher/tools/slot_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --root . \
-     --mode yesno --slots 1,2,3,4 --clients 1,2,3,4,5,6,7,8 --per 6 --out result-yesno.json
+     --mode yesno --slots 1,2,3,4 --clients 1,2,3,4,5,6,7,8 --per 6 --engine-name "llama.cpp" --out result-yesno.json
    python3 -I dispatcher/tools/slot_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --root . \
-     --mode summary --slots 1,2,3,4 --clients 1,2,3,4,5,6,7,8 --per 4 --out result-summary.json
+     --mode summary --slots 1,2,3,4 --clients 1,2,3,4,5,6,7,8 --per 4 --engine-name "llama.cpp" --out result-summary.json
+   python3 -I dispatcher/tools/slot_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --root . \
+     --mode summary --slots 1,2,3,4 --clients 1 --per 1 --engine-name "llama.cpp" --out result-vram.json
    ```
 
-   If the engine files belong to another user, add `--run-as thatuser` (the script then starts the engine through `sudo -n -u thatuser`).
+   The third run is only for the GPU memory (VRAM) per slot count. If the engine files belong to another user, add `--run-as thatuser` (the script then starts the engine through `sudo -n -u thatuser`).
 2. Let the machine be quiet while it runs: no other GPU work, no benchmark on a shared card.
-3. Open the JSON files and read them. They hold the GPU name and memory, the driver, the engine version line, the model file name and the numbers. They hold no host name, user name or path. Remove anything you do not want public.
+3. Open the JSON files and read them. They hold the GPU name and memory, the driver, the engine version line, the model name, the quantization and the numbers. They hold no host name, user name or path. Remove anything you do not want public.
 4. Open an issue with the form [Benchmark result](../../issues/new?template=benchmark.yml) and paste the files.
 
-**Thanks.** Contributors of accepted results are named in the README ("Benchmark credits") and in the "By" column above, with their GitHub user name if they agree. Say "no" in the form to stay out of the list.
+**What a maintainer does with them:** copy the three files to `docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-yesno.json`, `-summary.json` and `-vram.json`, then run `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md`. It writes the GPU page, the model page and both tables. The test `dispatcher/tests/test_bench_page.py` fails when a page does not match its data.
 
-What makes a result comparable: the same script version, the same test, the model and engine named in the issue, a quiet machine, and the numbers as the script wrote them. We do not edit the numbers; we may ask you to run again if a value looks off (for example a GPU that was also used by something else).
+**Thanks.** Contributors of accepted results are named in the README ("Benchmark credits") and in this page, with their GitHub user name if they agree. Say "no" in the form to stay out of the list.
+
+What makes a result comparable: the same script version, the same test, the model, quantization and engine named in the issue, a quiet machine, and the numbers as the script wrote them. We do not edit the numbers; we may ask you to run again if a value looks off (for example a GPU that was also used by something else).
 
 ## Check the script
 
-Two tests, both in `dispatcher/tests/`:
-
-- `test_slot_bench.py` runs everywhere, with no GPU: it drives the script end to end against a fake engine. Exact counts of requests and tokens, the same prompts in every run, no prompt repeated within a run, the engine cache off, slots that limit the requests in the engine, the VRAM reading, and a report with nothing about the machine in it.
-- `test_slot_bench_gpu.py` runs on a real GPU, with a real engine and model, and is skipped unless you point it at them. It checks what only a real engine can show: the answers come back and are counted, the engine really sits on the GPU, a second slot costs memory, and the report is complete. It takes about two minutes and does not assert speeds.
-
-  ```
-  SLOT_BENCH_ENGINE=/path/to/llama-server SLOT_BENCH_MODEL=/path/to/model.gguf [SLOT_BENCH_RUN_AS=user] \
-    python3 -I -m unittest dispatcher/tests/test_slot_bench_gpu.py
-  ```
-
-  It passed on the reference machine (RTX PRO 4000 Blackwell, Bonsai-8B Q1_0, llama.cpp build 12303) on 2026-12-09.
+See "Check the script" in [tests.md](tests.md): a test that runs everywhere with a fake engine, an opt-in test on a real GPU, and a test that the pages match their data.

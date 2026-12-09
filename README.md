@@ -64,12 +64,16 @@ flowchart TD
 
 ## Benchmarks
 
-| GPU | Test, 8 clients, requests/s | 1 slot | 2 slots | 3 slots | 4 slots |
-|---|---|---|---|---|---|
-| RTX PRO 4000 Blackwell (24 GB), Bonsai-8B Q1_0 | yes/no checks | 1.80 | 1.78 | 1.77 | 1.79 |
-| RTX PRO 4000 Blackwell (24 GB), Bonsai-8B Q1_0 | summaries (long answers) | 0.84 | 0.94 | 1.00 | 1.03 |
+Requests per second with the most clients tested, by model, quantization, inference engine and GPU (higher is better):
 
-Slots are optional (`MODEL_PARALLEL`, default 1): they help long answers a little and not yes/no checks. One page per benchmark, with setup, method and how to repeat it: [docs/benchmarks](docs/benchmarks/). Run the test on your GPU and send the result: you are named in the credits below if you agree.
+<!-- bench-table:start -->
+| Model | Quantization | Engine | GPU (memory) | Test, most clients, requests/s | 1 slot | 2 slots | 3 slots | 4 slots |
+|---|---|---|---|---|---|---|---|---|
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.80 | 1.78 | 1.77 | 1.79 |
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.84 | 0.94 | 1.00 | 1.03 |
+<!-- bench-table:end -->
+
+Slots are optional (`MODEL_PARALLEL`, default 1): they help long answers a little and not yes/no checks. The results are one folder per model and one page per GPU, with a chapter for every quantization and inference engine; the tests and the method are in [docs/benchmarks](docs/benchmarks/). Run the test on your GPU and send the result: you are named in the credits below if you agree.
 
 ### Benchmark credits
 

@@ -4,9 +4,9 @@
     "gpu": "NVIDIA RTX PRO 4000 Blackwell",
     "gpu_memory": "24467 MiB",
     "driver": "620.70.10",
-    "engine_version": "llama.cpp b12303 (PrismML build)"
+    "engine_version": "version: 0.7.0-dev (build 12303, commit ba8becbe8)"
   },
-  "model": "Bonsai-8B-Q1_0",
+  "model": "Bonsai-8B",
   "mode": "summary",
   "shared_prefix": false,
   "runs": [
@@ -352,5 +352,7 @@
     }
   ],
   "date": "2026-12-09",
-  "note": "summaries, 4 requests per client, max_tokens 300; unique prompts per client and run, engine prompt cache off; one run per setting"
+  "note": "summaries, 4 requests per client, max_tokens 300; unique prompts per client and run, engine prompt cache off; one run per setting",
+  "quantization": "Q1_0",
+  "engine": "llama.cpp (PrismML build)"
 }

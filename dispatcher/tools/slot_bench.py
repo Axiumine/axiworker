@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""How many requests per second does llama-server serve with 1, 2 or 4 slots? A reproducible test for docs/benchmarks.md.
+"""How many requests per second does llama-server serve with 1, 2 or 4 slots? A reproducible test for docs/benchmarks/README.md.
 
 It starts its OWN llama-server on a spare port (never the one the dispatcher uses), once per slot count, sends the same load to it and prints one
 JSON line per slot count. The prompts are chunks of text files under --root (about 3,000 tokens each); nothing is sent anywhere else.
@@ -17,6 +17,7 @@ import glob
 import json
 import os
 import random
+import re
 import statistics
 import subprocess
 import sys
@@ -67,6 +68,12 @@ def vram_of_port(port):
         return total or None
     except Exception:
         return None
+
+
+def guess_quant(path):
+    """The quantization named in a GGUF file name (Q1_0, PQ2_0, Q4_K_M, IQ3_XS, BF16 ...), or "unknown"."""
+    m = re.search(r"(?<![A-Za-z0-9])((?:[IP]?Q\d(?:_[A-Z0-9]+)*)|BF16|F16|F32)(?![A-Za-z0-9])", os.path.basename(path), re.I)
+    return m.group(1).upper() if m else "unknown"
 
 
 def load_text(root):
@@ -135,14 +142,17 @@ def main():
     ap.add_argument("--per", type=int, default=6, help="requests per client (default 6)")
     ap.add_argument("--port", type=int, default=8095, help="spare port for the test server (default 8095; never the dispatcher's or the model's)")
     ap.add_argument("--run-as", default="", help="start the engine as this user through sudo -n")
+    ap.add_argument("--quantization", default="", help="quantization of the model for the report, for example Q1_0 (default: found in the file name)")
+    ap.add_argument("--engine-name", default="llama.cpp", help="inference engine for the report, for example \"llama.cpp (PrismML build)\" (default llama.cpp; this script starts llama-server)")
     ap.add_argument("--model-name", default="", help="name of the model for the report, for example Bonsai-8B-Q1_0 (default: the file name)")
-    ap.add_argument("--out", default="", help="also write the whole result as one JSON file (for docs/benchmarks.md, section Send your result)")
+    ap.add_argument("--out", default="", help="also write the whole result as one JSON file (for docs/benchmarks/README.md, section Send your result)")
     ap.add_argument("--shared-prefix", action="store_true", help="each client keeps one chunk and only changes the question (prompt cache on, like local_checklist); without it every request has a new chunk and the prompt cache is off")
     a = ap.parse_args()
     text = load_text(a.root)
     url = "http://127.0.0.1:%d/v1/chat/completions" % a.port
     engine_dir = os.path.dirname(os.path.abspath(a.engine))
-    report = {"format": 1, "hardware": hardware(a.engine, a.run_as), "model": a.model_name or os.path.basename(a.model), "mode": a.mode,
+    report = {"format": 1, "hardware": hardware(a.engine, a.run_as), "model": a.model_name or os.path.splitext(os.path.basename(a.model))[0], "quantization": a.quantization or guess_quant(a.model),
+              "engine": a.engine_name, "mode": a.mode,
               "shared_prefix": a.shared_prefix, "runs": []}
     for slots in [int(x) for x in a.slots.split(",")]:
         env_part = ["env", "LD_LIBRARY_PATH=%s:/usr/local/cuda/lib64" % engine_dir, "CUDA_VISIBLE_DEVICES=0"]
