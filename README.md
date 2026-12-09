@@ -5,7 +5,7 @@
 [![CI](https://github.com/Axiumine/axiworker/actions/workflows/ci.yml/badge.svg)](https://github.com/Axiumine/axiworker/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
-![The Local worker dashboard: queue wait, load and problems over five minutes](screenshots/local-worker/1.png)
+![The Axiworker dashboard: queue wait, load and problems over five minutes](screenshots/local-worker/1.png)
 
 **A small local LLM that does the cheap, high-volume work of your coding agents, behind a fair queue, with every request visible in Grafana.**
 
@@ -43,7 +43,7 @@ flowchart TD
     D -. "/metrics" .-> X["Exporter, every 15 s<br/>node_exporter textfile"]
     E -. "/metrics, /slots" .-> X
     X --> P[("Prometheus")]
-    P --> G["Grafana dashboard<br/>Local worker"]
+    P --> G["Grafana dashboard<br/>Axiworker"]
     D -. "one row per request (optional)" .-> PG[("PostgreSQL")]
     PG --> G2["Grafana dashboard<br/>every request"]
 ```
@@ -88,8 +88,8 @@ Import the JSON in Grafana (Dashboards, New, Import: [`grafana/dashboards/librar
 
 | Dashboard | Source | JSON | Screenshots |
 |---|---|---|---|
-| **Local worker**: queue wait, load, problems, model, GPU, health | Prometheus | [localworker.json](grafana/dashboards/library/localworker.json) | [screenshots/local-worker](screenshots/local-worker/) |
-| **Local worker: every request**: wait, delivery and speed of each request | PostgreSQL | [localworker-requests.json](grafana/dashboards/library/localworker-requests.json) | [screenshots/every-request](screenshots/every-request/) |
+| **Axiworker**: queue wait, load, problems, model, GPU, health | Prometheus | [localworker.json](grafana/dashboards/library/localworker.json) | [screenshots/local-worker](screenshots/local-worker/) |
+| **Axiworker: every request**: wait, delivery and speed of each request | PostgreSQL | [localworker-requests.json](grafana/dashboards/library/localworker-requests.json) | [screenshots/every-request](screenshots/every-request/) |
 
 The audit log behind the second dashboard is described end to end in [docs/audit.md](docs/audit.md). Publishing notes: [docs/grafana-com.md](docs/grafana-com.md).
 

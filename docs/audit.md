@@ -4,7 +4,7 @@ The dispatcher can write to PostgreSQL, and Grafana can read it back:
 
 - **`dispatcher.request_events`** (the audit log): one row for every deadline expiry, cancellation and disconnect.
 - **`dispatcher.request_log`** (the per-request log, `audit.request_log`): one row for every request that entered a queue and ended, with its
-  wait in the queue, the time at the model, the token counts and the prefill and decode speed. The dashboard "Local worker: every request"
+  wait in the queue, the time at the model, the token counts and the prefill and decode speed. The dashboard "Axiworker: every request"
   reads this table.
 
 Both hold **metadata only**: ids, times, counts, status. Never a prompt, an answer, a header or a key (the invariant of `AGENTS.md`).
@@ -16,7 +16,7 @@ flowchart LR
     S["Sessions"] --> D["Dispatcher<br/>(queue)"] --> M["Model"]
     D -->|"writer login, INSERT only, TLS"| PG[("PostgreSQL<br/>dispatcher.request_log<br/>dispatcher.request_events")]
     PG -->|"reader login, SELECT only, TLS"| DS["Grafana datasource<br/>axiworker-pg"]
-    DS --> DB["Dashboard<br/>Local worker: every request"]
+    DS --> DB["Dashboard<br/>Axiworker: every request"]
 ```
 
 You need: a PostgreSQL 16 or newer server with TLS on, a database admin, the dispatcher machine (`docs/install.md`), a Grafana 12 or newer
@@ -154,7 +154,7 @@ psql "host=db.example.com dbname=llm_dispatcher user=grafana_llm_read sslmode=ve
       from dispatcher.request_log order by ts desc limit 10"
 ```
 
-Then open the dashboard "Local worker: every request": with a session working, the panels fill within a minute (the rows arrive about one
+Then open the dashboard "Axiworker: every request": with a session working, the panels fill within a minute (the rows arrive about one
 second after a request ends; `logged_at - ts` is larger than that only for rows that waited in the spool).
 
 ## 5. Operate

@@ -1,11 +1,11 @@
-# Listing text: Local worker (Prometheus)
+# Listing text: Axiworker (Prometheus)
 
 Files: `grafana/dashboards/library/localworker.json` (Classic dashboard JSON with `__inputs` and `__requires`).
 Screenshots to upload, in this order (real data, 1920x1080, five minutes of gentle load from `dispatcher/tools/repo_audit_load.py`): `screenshots/local-worker/1.png` to `5.png` in the repository root.
 
 ## Title
 
-Axiworker: Local worker (a local LLM behind a fair queue)
+Axiworker (a local LLM behind a fair queue)
 
 ## Short description (one line)
 
@@ -40,7 +40,7 @@ An `Instance` variable (All by default) selects the node_exporter instance that 
 
 **Import**: Dashboards, New, Import, enter the ID of this page or upload the JSON, choose your Prometheus data source for the input `DS_PROMETHEUS`. Needs Grafana 12 or newer. Tested on Grafana 12.2, 13.0 and 13.2 against synthetic data (every panel returns data without an error); see `docs/grafana-com.md` in the repository.
 
-**Companion dashboard**: "Local worker: every request" shows the exact wait, delivery time and speed of each single request from the dispatcher's PostgreSQL log.
+**Companion dashboard**: "Axiworker: every request" shows the exact wait, delivery time and speed of each single request from the dispatcher's PostgreSQL log.
 
 Source, installer, exporter, dispatcher and alert rules: https://github.com/Axiumine/axiworker. License: AGPL-3.0.
 

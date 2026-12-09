@@ -1,11 +1,11 @@
-# Listing text: Local worker: every request (PostgreSQL)
+# Listing text: Axiworker: every request (PostgreSQL)
 
 Files: `grafana/dashboards/library/localworker-requests.json` (Classic dashboard JSON with `__inputs` and `__requires`).
 Screenshots to upload, in this order (real data, 1920x1080, five minutes of gentle load from `dispatcher/tools/repo_audit_load.py`): `screenshots/every-request/1.png` to `3.png` in the repository root.
 
 ## Title
 
-Axiworker: Local worker, every request (PostgreSQL log)
+Axiworker: every request (PostgreSQL log)
 
 ## Short description (one line)
 
@@ -38,7 +38,7 @@ The variables `Session` and `Queue` (All by default) filter every panel. Every q
 
 **Import**: Dashboards, New, Import, enter the ID of this page or upload the JSON, choose your PostgreSQL data source for the input `DS_POSTGRESQL`. Needs Grafana 12 or newer. Tested on Grafana 12.2, 13.0 and 13.2 against synthetic rows (every panel returns data without an error); see `docs/grafana-com.md` in the repository.
 
-**Companion dashboard**: "Local worker" shows the queue, load, errors, model speed, GPU and health from Prometheus.
+**Companion dashboard**: "Axiworker" shows the queue, load, errors, model speed, GPU and health from Prometheus.
 
 Source, installer, exporter, dispatcher and schema: https://github.com/Axiumine/axiworker. License: AGPL-3.0.
 

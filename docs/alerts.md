@@ -24,7 +24,7 @@ flowchart LR
 | Alert | Severity | Fires when | For | What it means and what to do |
 |---|---|---|---|---|
 | `LocalWorkerDown` | critical | `dispatcher_upstream_up == 0` or `localworker_scrape_success == 0` | 2 m | The dispatcher cannot reach the model, or the exporter cannot read a target. Sessions get 503 or fall back to doing the work themselves. Run `journalctl -u dispatcher` and `journalctl -u localworker-llm`. |
-| `LocalWorkerQueueWaitHigh` | warning | p95 of `dispatcher_queue_wait_seconds` over 5 m is above 60 s | 10 m | The model is saturated or stuck. Requests are close to the 300 s deadline. Check the "Local worker" dashboard and how many sessions send work. |
+| `LocalWorkerQueueWaitHigh` | warning | p95 of `dispatcher_queue_wait_seconds` over 5 m is above 60 s | 10 m | The model is saturated or stuck. Requests are close to the 300 s deadline. Check the "Axiworker" dashboard and how many sessions send work. |
 | `LocalWorkerQueueLong` | warning | `sum(dispatcher_queue_length)` is above 20 | 5 m | Too many sessions, or a slow model. Same checks as above. |
 | `LocalWorkerDeadlineDrops` | warning | any increase of `dispatcher_requests_dropped_total{reason=~"deadline.*"}` in 10 m | none | At least one caller waited past its deadline and got HTTP 504. Find the cause in the queue wait panels. |
 | `LocalWorkerModelSaturated` | warning | model busy more than 90% of the time (`rate(dispatcher_service_seconds_sum[5m])`) | 15 m | The queue keeps growing (above 80% it already does). Reduce the load or batch work with the `batch:` client prefix. |

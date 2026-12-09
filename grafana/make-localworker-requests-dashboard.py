@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generate dashboards/localworker-requests.json: every request of the local LLM worker, one row each (dashboard "Local worker: every request").
+"""Generate dashboards/localworker-requests.json: every request of the local LLM worker, one row each (dashboard "Axiworker: every request").
 
 The dispatcher (the queue in front of the model) writes ONE PostgreSQL row per request into dispatcher.request_log (table of
-dispatcher/schema.sql, part 4). This dashboard reads that table, so it shows what the Prometheus dashboard `Local worker` cannot:
+dispatcher/schema.sql, part 4). This dashboard reads that table, so it shows what the Prometheus dashboard `Axiworker` cannot:
 the exact wait, delivery time and speed of each single request. Sources:
 - a PostgreSQL datasource (default uid `axiworker-pg`, provisioning/datasource-localworker-pg.yaml), a role that can only SELECT
   (deploy/grafana-reader.sql);
@@ -346,10 +346,10 @@ templating = [
     var("queue", "Queue", QUEUES, "Dispatcher queue (one per model; the worker normally has one, LIGHT). All = every queue that has requests in the range."),
 ]
 
-d = {"uid": "localworker-requests", "title": "Local worker: every request", "tags": ["Axiumine", "axiworker", "llm"], "editable": False,
+d = {"uid": "localworker-requests", "title": "Axiworker: every request", "tags": ["Axiumine", "axiworker", "llm"], "editable": False,
      "description": "Every request of the local LLM worker, one row each, from the PostgreSQL log of the dispatcher: wait in the queue, delivery time, "
                     "prefill and decode speed, per interval and per session. Needs the dispatcher's request log (dispatcher.request_log).",
      "timezone": "browser", "refresh": "30s", "time": {"from": "now-6h", "to": "now"}, "graphTooltip": 1, "schemaVersion": 41, "version": 1,
-     "links": [{"title": "Local worker", "type": "link", "url": "/d/localworker", "keepTime": True, "icon": "dashboard"}],
+     "links": [{"title": "Axiworker", "type": "link", "url": "/d/localworker", "keepTime": True, "icon": "dashboard"}],
      "templating": {"list": templating}, "annotations": {"list": []}, "panels": panels}
 dashlib.finish(d, O, panels, "PostgreSQL")

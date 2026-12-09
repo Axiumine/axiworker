@@ -1,5 +1,5 @@
 # Grafana datasource provisioning: the Prometheus that scrapes the node_exporter textfile of the local worker.
-# Only needed when you do not already have a Prometheus datasource: the dashboard "Local worker" (dashboards/localworker.json) refers
+# Only needed when you do not already have a Prometheus datasource: the dashboard "Axiworker" (dashboards/localworker.json) refers
 # to its datasource by uid, so either keep `uid` equal to the --prom-uid you generated the dashboard with (default
 # axiworker-prometheus), or generate the dashboard with the uid of the datasource you already have.
 #

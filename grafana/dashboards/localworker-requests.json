@@ -1,6 +1,6 @@
 {
  "uid": "localworker-requests",
- "title": "Local worker: every request",
+ "title": "Axiworker: every request",
  "tags": [
   "Axiumine",
   "axiworker",
@@ -19,7 +19,7 @@
  "version": 1,
  "links": [
   {
-   "title": "Local worker",
+   "title": "Axiworker",
    "type": "link",
    "url": "/d/localworker",
    "keepTime": true,

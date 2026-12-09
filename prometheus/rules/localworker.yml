@@ -1,4 +1,4 @@
-# Local worker: the small llama.cpp model behind the dispatcher queue (dashboard "Local worker").
+# Local worker: the small llama.cpp model behind the dispatcher queue (dashboard "Axiworker").
 # Every series below reaches Prometheus through ONE node_exporter textfile (localworker.prom), written by the exporter timer
 # localworker-metrics. The expressions select by metric name only, with no job or instance filter, so they work whatever your
 # scrape job and host names are; an alert keeps the `instance` label of its series where the expression does not aggregate it away.
@@ -24,7 +24,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "p95 wait in the local worker queue is {{ $value | humanizeDuration }} (class 1 requests are dropped after 300 s): the model is saturated or stuck, see dashboard Local worker"
+          summary: "p95 wait in the local worker queue is {{ $value | humanizeDuration }} (class 1 requests are dropped after 300 s): the model is saturated or stuck, see dashboard Axiworker"
       - alert: LocalWorkerQueueLong
         expr: sum(dispatcher_queue_length) > 20
         for: 5m

@@ -1,4 +1,4 @@
-# Local worker: every request (PostgreSQL)
+# Axiworker: every request (PostgreSQL)
 
 [Dashboard JSON](../../grafana/dashboards/library/localworker-requests.json)
 

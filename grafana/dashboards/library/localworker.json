@@ -55,7 +55,7 @@
   }
  ],
  "uid": "localworker",
- "title": "Local worker",
+ "title": "Axiworker",
  "tags": [
   "Axiumine",
   "axiworker",
@@ -3684,7 +3684,7 @@
    },
    "options": {
     "mode": "markdown",
-    "content": "The exact **wait, delivery time and speed of every single request**, per session, are on the dashboard **Local worker: every request** (import it from the same package; the dispatcher writes one row per request to PostgreSQL). The panels in this row come from the dispatcher's own counters and histograms, one observation per request: they show how the speed is spread and how it moves, but not which session or which request."
+    "content": "The exact **wait, delivery time and speed of every single request**, per session, are on the dashboard **Axiworker: every request** (import it from the same package; the dispatcher writes one row per request to PostgreSQL). The panels in this row come from the dispatcher's own counters and histograms, one observation per request: they show how the speed is spread and how it moves, but not which session or which request."
    }
   }
  ],

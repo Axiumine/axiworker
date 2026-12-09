@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate dashboards/localworker.json: the local LLM worker (dashboard "Local worker").
+"""Generate dashboards/localworker.json: the local LLM worker (dashboard "Axiworker").
 
 Many coding-agent sessions share one small model (llama.cpp, one request at a time) through a queue, the dispatcher.
 The question this dashboard answers first: how long do clients wait in the queue?
@@ -10,7 +10,7 @@ name plus the optional dashboard variable `instance` (All by default); there is 
   the row "Speed per request" uses its per-request token counters and speed histograms (dispatcher_prompt_tokens_total,
   dispatcher_prompt_cached_tokens_total, dispatcher_completion_tokens_total, dispatcher_prefill_tokens_per_second,
   dispatcher_decode_tokens_per_second, dispatcher_request_total_seconds, dispatcher_timings_missing_total);
-  the exact value of each single request is in the PostgreSQL log, dashboard `Local worker: every request` (uid localworker-requests,
+  the exact value of each single request is in the PostgreSQL log, dashboard `Axiworker: every request` (uid localworker-requests,
   make-localworker-requests-dashboard.py);
 - localworker_llamacpp_*, localworker_llama_slot_*: llama.cpp /metrics and /slots, renamed by the exporter;
 - localworker_scrape_*, localworker_exporter_run_timestamp_seconds, node_textfile_*: the exporter itself;
@@ -380,8 +380,8 @@ ts("Requests without timings", [tgt(f"sum(increase(dispatcher_timings_missing_to
         "speed histograms; their tokens may be missing from the counters too. Normally 0.")
 note("Exact values per request",
      "The exact **wait, delivery time and speed of every single request**, per session, are on the dashboard "
-     + ("**Local worker: every request** (import it from the same package; the dispatcher writes one row per request to PostgreSQL). "
-        if O.library else "[Local worker: every request](/d/localworker-requests) (the dispatcher writes one row per request to PostgreSQL). ")
+     + ("**Axiworker: every request** (import it from the same package; the dispatcher writes one row per request to PostgreSQL). "
+        if O.library else "[Axiworker: every request](/d/localworker-requests) (the dispatcher writes one row per request to PostgreSQL). ")
      + "The panels in this row come from the dispatcher's own counters and histograms, one observation per request: they show how the speed is spread "
      "and how it moves, but not which session or which request.", 0, 126)
 
@@ -392,10 +392,10 @@ templating = [{"type": "query", "name": "instance", "label": "Instance", "dataso
                "allValue": ".*", "sort": 1, "hide": 0, "regex": "", "skipUrlSync": False,
                "current": {"selected": True, "text": ["All"], "value": ["$__all"]}, "options": []}]
 
-d = {"uid": "localworker", "title": "Local worker", "tags": ["Axiumine", "axiworker", "llm"], "editable": False,
+d = {"uid": "localworker", "title": "Axiworker", "tags": ["Axiumine", "axiworker", "llm"], "editable": False,
      "description": "The local LLM worker (small quantised model on any inference engine that exposes llama.cpp-style metrics; the reference setup is llama.cpp) behind the dispatcher queue: how long sessions wait, load, problems, "
                     "model speed, GPU, health. Needs the Axiworker exporter and dispatcher metrics in Prometheus.",
      "timezone": "browser", "refresh": "15s", "time": {"from": "now-6h", "to": "now"}, "graphTooltip": 1, "schemaVersion": 41, "version": 1,
-     "links": [{"title": "Local worker: every request", "type": "link", "url": "/d/localworker-requests", "keepTime": True}],
+     "links": [{"title": "Axiworker: every request", "type": "link", "url": "/d/localworker-requests", "keepTime": True}],
      "templating": {"list": templating}, "annotations": {"list": []}, "panels": panels}
 dashlib.finish(d, O, panels, "Prometheus")

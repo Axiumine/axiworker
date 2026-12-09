@@ -1,5 +1,5 @@
 # Grafana datasource provisioning: the per-request log of the local worker in PostgreSQL.
-# Used by the dashboard "Local worker: every request" (dashboards/localworker-requests.json), which refers to this datasource by uid:
+# Used by the dashboard "Axiworker: every request" (dashboards/localworker-requests.json), which refers to this datasource by uid:
 # keep `uid` equal to the --pg-uid you generated the dashboard with (default axiworker-pg).
 #
 # Install: grafana/deploy/deploy-grafana.sh renders this file with your values and installs it with the password and the CA (docs/audit.md).

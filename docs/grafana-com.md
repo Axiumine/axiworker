@@ -6,8 +6,8 @@ The two dashboards are meant for the Grafana community library (https://grafana.
 
 | Dashboard | File to upload | Listing text | Screenshots |
 |---|---|---|---|
-| Local worker (Prometheus) | `grafana/dashboards/library/localworker.json` | `grafana/library/listing-localworker.md` | `screenshots/local-worker/1.png` to `5.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/localworker-top.png`, `localworker-full.png`) |
-| Local worker: every request (PostgreSQL) | `grafana/dashboards/library/localworker-requests.json` | `grafana/library/listing-localworker-requests.md` | `screenshots/every-request/1.png` to `3.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/localworker-requests-top.png`, `localworker-requests-full.png`) |
+| Axiworker (Prometheus) | `grafana/dashboards/library/localworker.json` | `grafana/library/listing-localworker.md` | `screenshots/local-worker/1.png` to `5.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/localworker-top.png`, `localworker-full.png`) |
+| Axiworker: every request (PostgreSQL) | `grafana/dashboards/library/localworker-requests.json` | `grafana/library/listing-localworker-requests.md` | `screenshots/every-request/1.png` to `3.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/localworker-requests-top.png`, `localworker-requests-full.png`) |
 
 The JSON files are the **Classic** dashboard model in the form for sharing externally: the data source is an input (`__inputs`: `DS_PROMETHEUS` or `DS_POSTGRESQL`, referenced as `${DS_...}`), `__requires` lists Grafana (12.0.0 or newer), the data source and the panel types, and there are no links to a site. The generators write them; never edit them by hand:
 

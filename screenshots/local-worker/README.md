@@ -1,4 +1,4 @@
-# Local worker (Prometheus)
+# Axiworker (Prometheus)
 
 [Dashboard JSON](../../grafana/dashboards/library/localworker.json)
 
