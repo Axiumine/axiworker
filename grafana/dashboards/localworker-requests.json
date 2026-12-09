@@ -936,7 +936,7 @@
      "min": 0,
      "color": {
       "mode": "fixed",
-      "fixedColor": "blue"
+      "fixedColor": "#2563eb"
      },
      "thresholds": {
       "mode": "absolute",
@@ -1059,7 +1059,7 @@
      "min": 0,
      "color": {
       "mode": "fixed",
-      "fixedColor": "blue"
+      "fixedColor": "#2563eb"
      }
     },
     "overrides": [
@@ -1165,7 +1165,7 @@
      "min": 0,
      "color": {
       "mode": "fixed",
-      "fixedColor": "blue"
+      "fixedColor": "#2563eb"
      },
      "decimals": 0
     },
@@ -1846,7 +1846,7 @@
      "noValue": "no requests in this range",
      "color": {
       "mode": "fixed",
-      "fixedColor": "blue"
+      "fixedColor": "#2563eb"
      },
      "custom": {
       "fillOpacity": 80,

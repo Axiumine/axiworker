@@ -134,8 +134,8 @@ def bargauge(title, targets, x, y, w=12, h=9, unit="short", desc=""):
                                "namePlacement": "left", "minVizHeight": 12, "sizing": "auto",
                                "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False}},
                    "fieldConfig": {"defaults": {"unit": unit, "min": 0, "decimals": 0, "noValue": NOVALUE,
-                                                "color": {"mode": "fixed", "fixedColor": "blue"},
-                                                "thresholds": steps((None, "blue"))}, "overrides": []}})
+                                                "color": {"mode": "fixed", "fixedColor": "#2563eb"},
+                                                "thresholds": steps((None, "#2563eb"))}, "overrides": []}})
 
 
 def note(title, content, x, y, w=24, h=3):
@@ -351,12 +351,12 @@ SPEED_NOTE = ("One observation per request that reported timings (the engine's o
               "(big requests weigh more); these show how the speed of single requests is spread. ")
 ts("Prefill speed per request, p50 / p95", [tgt(hist("dispatcher_prefill_tokens_per_second", 0.5), "p50", "A"),
                                             tgt(hist("dispatcher_prefill_tokens_per_second", 0.95), "p95", "B")], 0, 110, unit="suffix:tok/s", minv=0,
-   overrides=colors(("p50", "green"), ("p95", "blue")),
+   overrides=colors(("p50", "green"), ("p95", "#2563eb")),
    desc="How fast the model read the prompt of a request, tokens per second (tokens taken from the cache not counted). " + SPEED_NOTE +
         "p50: the typical request; p95: 19 requests in 20 were slower. About 4,700 to 5,100 tok/s was normal on the reference GPU (a recent NVIDIA card). No line: no request in the window.")
 ts("Decode speed per request, p50 / p95", [tgt(hist("dispatcher_decode_tokens_per_second", 0.5), "p50", "A"),
                                            tgt(hist("dispatcher_decode_tokens_per_second", 0.95), "p95", "B")], 8, 110, unit="suffix:tok/s", minv=0,
-   overrides=colors(("p50", "green"), ("p95", "blue")),
+   overrides=colors(("p50", "green"), ("p95", "#2563eb")),
    desc="How fast the model generated the answer of a request, tokens per second. " + SPEED_NOTE +
         "300+ was normal on the reference GPU, about 41 on its CPU; the alert LocalWorkerSlowDecode fires when it stays under 80.")
 ts("Tokens per second, in and out",

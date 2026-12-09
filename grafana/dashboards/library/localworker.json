@@ -1453,13 +1453,13 @@
      "noValue": "no data yet",
      "color": {
       "mode": "fixed",
-      "fixedColor": "blue"
+      "fixedColor": "#2563eb"
      },
      "thresholds": {
       "mode": "absolute",
       "steps": [
        {
-        "color": "blue",
+        "color": "#2563eb",
         "value": null
        }
       ]
@@ -3280,7 +3280,7 @@
         "id": "color",
         "value": {
          "mode": "fixed",
-         "fixedColor": "blue"
+         "fixedColor": "#2563eb"
         }
        }
       ]
@@ -3372,7 +3372,7 @@
         "id": "color",
         "value": {
          "mode": "fixed",
-         "fixedColor": "blue"
+         "fixedColor": "#2563eb"
         }
        }
       ]

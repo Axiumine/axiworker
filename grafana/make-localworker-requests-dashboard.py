@@ -75,7 +75,7 @@ def stat(title, sql, x, y, w=4, h=4, unit="none", th=None, desc="", decimals=Non
                    "fieldConfig": {"defaults": d, "overrides": []}})
 
 
-def points(title, sql, x, y, w=12, h=8, unit="short", desc="", overrides=None, color="blue", th=None, decimals=None):
+def points(title, sql, x, y, w=12, h=8, unit="short", desc="", overrides=None, color="#2563eb", th=None, decimals=None):
     """Time series drawn as points only: one dot per request, no line."""
     custom = {"drawStyle": "points", "pointSize": 5, "showPoints": "always", "lineWidth": 0, "fillOpacity": 0, "spanNulls": False}
     d = {"unit": unit, "custom": custom, "noValue": NOVALUE, "min": 0, "color": fixed(color)}
@@ -130,7 +130,7 @@ def barchart(title, sql, x, y, w=12, h=8, desc="", xfield="Wait"):
                                "barWidth": 0.97, "xTickLabelRotation": 0, "fullHighlight": False,
                                "legend": {"showLegend": False, "displayMode": "list", "placement": "bottom"},
                                "tooltip": {"mode": "single", "sort": "none"}},
-                   "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "noValue": NOVALUE, "color": fixed("blue"),
+                   "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "noValue": NOVALUE, "color": fixed("#2563eb"),
                                                 "custom": {"fillOpacity": 80, "lineWidth": 1, "axisLabel": "requests", "axisPlacement": "auto"}},
                                    "overrides": []}})
 
@@ -244,7 +244,7 @@ points("Wait in the queue, per request", one_point(secs("waited_ms"), "wait", NO
 points("Delivery time, per request", one_point(secs("ran_ms"), "delivery", "\n  AND ran_ms IS NOT NULL"), 12, 19, unit="s", overrides=colors(*OUTCOME_COLORS),
        desc=FILT_NOTE + "One dot per request, height = time at the model until the last token (ran_ms). Dropped requests that never reached the model have no dot. "
             "Long prompts and long answers sit higher; a dot far above its neighbours is a slow or stuck request (error dots in red).")
-points("Prefill speed, per request", one_point("prefill_tps", "prefill tok/s", HAS_PREFILL, metric=False), 0, 27, unit="suffix:tok/s", decimals=0, color="blue",
+points("Prefill speed, per request", one_point("prefill_tps", "prefill tok/s", HAS_PREFILL, metric=False), 0, 27, unit="suffix:tok/s", decimals=0, color="#2563eb",
        desc=FILT_NOTE + "One dot per request, height = how fast the model read the prompt, tokens per second (cached tokens not counted). "
             "Requests without timings (no dot) are those for which the engine reported none. Short prompts read slower per token because of fixed costs.")
 points("Decode speed, per request", one_point("decode_tps", "decode tok/s", HAS_DECODE, metric=False), 12, 27, unit="suffix:tok/s", decimals=0, color="orange",
