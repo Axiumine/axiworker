@@ -46,7 +46,7 @@ flowchart LR
 - `journalctl -u dispatcher -n 50`, `journalctl -u localworker-llm -n 50`. Logs, metrics and rows hold ids, times and counts, never
   prompts or answers.
 - With another engine (`ENGINE_KIND` not `llamacpp`) the model unit is yours (`systemctl status <your engine unit>`), the exporter reports it as
-  `localworker_engine_up` and `localworker_scrape_success{target="engine"}`, and the dashboard is "Axiworker (other engines)". Not run against a live vLLM or SGLang yet.
+  `localworker_engine_up` and `localworker_scrape_success{target="engine"}`, and the dashboard is "Axiworker (other engines)". Checked on a live vLLM 0.35.0 and SGLang 1.0.0 (their `/metrics`).
 - All alerts are described in `docs/alerts.md`. Alert `LocalWorkerSlowDecode` is the proxy for "the model fell back to the CPU"; set its threshold from the first real GPU measurement.
 
 ## Limits (all in `axiworker.conf`)

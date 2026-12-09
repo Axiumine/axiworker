@@ -211,10 +211,7 @@ sets (vLLM engines, SGLang `is_streaming`) are summed; SGLang gauges repeat per 
 TensorRT-LLM is not mapped: its metric names were not verified. To add an engine (or TensorRT-LLM once you have checked its names), add a class
 in `exporter/localworker_exporter.py` (a mapping of a few names), a recorded sample in `exporter/testdata/` and a test.
 
-**What is verified, and what is not.** The adapters, the config key, the installer step and the dashboard are tested with recorded
-text only: `exporter/testdata/vllm_metrics_sample.txt` and `sglang_metrics_sample.txt` are written from the documented names and are
-marked as constructed, not captured. No vLLM or SGLang is installed on the reference machine and the exporter has not been run against a
-live engine; a different engine version may name a metric differently (the series is then missing, and the exporter still works).
+**What is verified, and what is not.** The metric names were checked against a live vLLM 0.35.0 and a live SGLang 1.0.0 on the reference machine (2026-12-09): `exporter/testdata/vllm_metrics_live.txt` and `sglang_metrics_live.txt` are their `/metrics` output taken under load, not edited, and the tests run the exporter on them. `*_constructed.txt` are written from the documentation with several engine indexes or ranks, only to test the summing; one GPU cannot produce them. TensorRT-LLM was not run. A different engine version may name a metric differently (the series is then missing, and the exporter still works).
 Also, with another engine: the per-request speed panels of the dispatcher stay empty (the speeds come from llama.cpp's `timings`; the
 dispatcher then counts tokens from `usage` only), the dispatcher's burst and slot logic was only tested against llama.cpp, and the alert
 `LocalWorkerSlowDecode` is llama.cpp only (`docs/alerts.md`).

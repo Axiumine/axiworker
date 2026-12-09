@@ -496,7 +496,7 @@ class VllmAdapter(EngineAdapter):
     name = "vllm"
     default_url = "http://127.0.0.1:8000"
     prefix = "vllm:"
-    # Names verified in the vLLM sources and docs (not run against a live vLLM here):
+    # Names verified in the vLLM sources and docs (checked on a live vLLM 0.35.0, 2026-12-09):
     #   https://github.com/vllm-project/vllm/blob/main/vllm/v1/metrics/loggers.py  (PrometheusStatLogger: name= strings, labels
     #     model_name and engine; kv_cache_usage_perc is set from a 0..1 fraction, doc string "1 means 100 percent usage")
     #   https://docs.vllm.ai/en/latest/design/metrics.html  (vllm:prompt_tokens_total, vllm:generation_tokens_total as exposed;
@@ -515,7 +515,7 @@ class SglangAdapter(EngineAdapter):
     name = "sglang"
     default_url = "http://127.0.0.1:30000"
     prefix = "sglang:"
-    # Names verified in SGLang's documentation (not run against a live SGLang here; the server must run with --enable-metrics):
+    # Names verified in SGLang's documentation (checked on a live SGLang 1.0.0, 2026-12-09; the server must run with --enable-metrics):
     #   https://docs.sglang.io/references/production_metrics.html  (example output: sglang:num_running_reqs, sglang:num_queue_reqs,
     #     sglang:token_usage, sglang:prompt_tokens_total, sglang:generation_tokens_total, sglang:e2e_request_latency_seconds)
     #   https://docs.nvidia.com/aiperf/latest/server-metrics/ai-perf-server-metrics-reference.md  (sglang:token_usage is a ratio

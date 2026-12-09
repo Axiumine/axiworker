@@ -11,8 +11,10 @@ sys.path, which -I removes on purpose. `discover -s .` adds the start directory 
 The exporter is run as a real subprocess against fake llama.cpp and dispatcher HTTP servers
 (threads, Bearer check), so stdout, stderr, the exit status and the output file are the real ones.
 The single `promtool check metrics` assertion is skipped when /usr/local/bin/promtool is absent.
-The vLLM and SGLang tests use testdata/vllm_metrics_sample.txt and sglang_metrics_sample.txt: text written from the engines'
-documented metric names, NOT captured from a live engine (none is installed here).
+The vLLM and SGLang tests come in two kinds:
+- testdata/vllm_metrics_live.txt and sglang_metrics_live.txt: CAPTURED from a live vLLM 0.35.0 and SGLang 1.0.0 (2026-12-09, under load, not edited);
+- testdata/*_constructed.txt: text written from the documented names with several engine indexes / ranks, only to test the
+  summing across them (one GPU cannot produce that). They are not captures.
 """
 
 import importlib.util
@@ -45,8 +47,10 @@ def read_testdata(name):
         return handle.read()
 
 
-VLLM_BODY = read_testdata("vllm_metrics_sample.txt")
-SGLANG_BODY = read_testdata("sglang_metrics_sample.txt")
+VLLM_BODY = read_testdata("vllm_metrics_constructed.txt")
+VLLM_LIVE = read_testdata("vllm_metrics_live.txt")
+SGLANG_LIVE = read_testdata("sglang_metrics_live.txt")
+SGLANG_BODY = read_testdata("sglang_metrics_constructed.txt")
 LEGACY_OUTPUT = read_testdata("llamacpp_legacy_output.prom")
 DISPATCHER_BODY = read_testdata("dispatcher_metrics_sample.txt")
 LLAMA_BODY = read_testdata("llama_metrics_sample.txt")
@@ -608,6 +612,32 @@ class TestEngineAdapters(ExporterCase):
         self.assertNotIn("vllm", text.replace('engine="vllm"', ""))   # no engine-named series, no colon
         self.assertNotIn("localworker_llamacpp", text)
         self.assertEqual(srv.requests, [("/metrics", None)])
+
+    def test_vllm_live_capture(self):
+        srv = self.server({"/metrics": VLLM_LIVE}, key=None)
+        proc = self.run_engine("vllm", srv.url)
+        _text, series = self.check_output(proc)
+        self.assertEqual(proc.stderr, "")
+        self.assertEqual(series["localworker_engine_up"], "1")
+        self.assertEqual(series["localworker_engine_requests_running"], "6")
+        self.assertEqual(series["localworker_engine_requests_waiting"], "0")
+        self.assertEqual(series["localworker_engine_prompt_tokens_total"], "108")
+        self.assertEqual(series["localworker_engine_generation_tokens_total"], "547")
+        self.assertAlmostEqual(float(series["localworker_engine_kv_cache_usage_ratio"]), 0.0327, places=3)
+        self.assertEqual(series["localworker_engine_request_e2e_seconds_count"], "0")
+
+    def test_sglang_live_capture(self):
+        srv = self.server({"/metrics": SGLANG_LIVE}, key=None)
+        proc = self.run_engine("sglang", srv.url)
+        _text, series = self.check_output(proc)
+        self.assertEqual(proc.stderr, "")
+        self.assertEqual(series["localworker_engine_up"], "1")
+        self.assertEqual(series["localworker_engine_requests_running"], "6")
+        self.assertEqual(series["localworker_engine_requests_waiting"], "0")
+        self.assertEqual(series["localworker_engine_prompt_tokens_total"], "6")
+        self.assertEqual(series["localworker_engine_generation_tokens_total"], "8")
+        self.assertEqual(series["localworker_engine_kv_cache_usage_ratio"], "0.07")
+        self.assertEqual(series["localworker_engine_request_e2e_seconds_count"], "1")
 
     def test_vllm_key_is_sent_as_bearer(self):
         srv = self.server({"/metrics": VLLM_BODY}, key=LLAMA_KEY)
