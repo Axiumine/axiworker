@@ -80,7 +80,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning}
             exp_annotations:
-              summary: "p95 wait in the local worker queue is 4m 48s (class 1 requests are dropped after 300 s): the model is saturated or stuck, see dashboard Local worker"
+              summary: "p95 wait in the local worker queue is 4m 48s (class 1 requests are dropped after 300 s): the model is saturated or stuck, see dashboard Axiworker"
   - name: waits under 30 seconds give no alert
     interval: 1m
     input_series:
@@ -157,7 +157,19 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, queue: LIGHT}
             exp_annotations:
-              summary: "The model of queue LIGHT is busy 96.67% of the time for 15 minutes: the queue keeps growing (above 80% it already does)"
+              summary: "The model of queue LIGHT is busy 96.67% of the time (all of its slots, on average) for 15 minutes: the queue keeps growing (above 80% it already does)"
+  - name: model busy above 90 percent when the dispatcher exports no parallel gauge, one slot is assumed
+    interval: 1m
+    input_series:
+      - series: 'dispatcher_service_seconds_sum{queue="LIGHT",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+58x40'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: LocalWorkerModelSaturated
+        exp_alerts:
+          - exp_labels: {severity: warning, queue: LIGHT}
+            exp_annotations:
+              summary: "The model of queue LIGHT is busy 96.67% of the time (all of its slots, on average) for 15 minutes: the queue keeps growing (above 80% it already does)"
   - name: model busy 67 percent gives no alert
     interval: 1m
     input_series:
@@ -167,6 +179,36 @@ tests:
       - eval_time: 30m
         alertname: LocalWorkerModelSaturated
         exp_alerts: []
+  - name: model with 4 slots at 97 percent of one slot is only 24 percent busy
+    interval: 1m
+    input_series:
+      # 58 s of service per minute, 4 slots: 0.97 service seconds per second / 4 = 24% busy
+      - series: 'dispatcher_service_seconds_sum{queue="LIGHT",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+58x40'
+      - series: 'dispatcher_queue_parallel{queue="LIGHT",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '4x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: LocalWorkerModelSaturated
+        exp_alerts: []
+  - name: model with 4 slots all busy for 15 minutes
+    interval: 1m
+    input_series:
+      # 232 s of service per minute over 4 slots = 97% busy
+      - series: 'dispatcher_service_seconds_sum{queue="LIGHT",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+232x40'
+      - series: 'dispatcher_queue_parallel{queue="LIGHT",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '4x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: LocalWorkerModelSaturated
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: LocalWorkerModelSaturated
+        exp_alerts:
+          - exp_labels: {severity: warning, queue: LIGHT}
+            exp_annotations:
+              summary: "The model of queue LIGHT is busy 96.67% of the time (all of its slots, on average) for 15 minutes: the queue keeps growing (above 80% it already does)"
   - name: textfile not rewritten for more than 2 minutes
     interval: 1m
     input_series:

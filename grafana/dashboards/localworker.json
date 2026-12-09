@@ -87,7 +87,7 @@
     "type": "prometheus",
     "uid": "axiworker-prometheus"
    },
-   "description": "Requests waiting in the queue right now, all priority classes together. 0 is the goal; the model takes one request at a time. Alert LocalWorkerQueueLong above 20 for 5 minutes.",
+   "description": "Requests waiting in the queue right now, all priority classes together. 0 is the goal; the model takes one request per slot (one slot by default). Alert LocalWorkerQueueLong above 20 for 5 minutes.",
    "gridPos": {
     "h": 4,
     "w": 4,
@@ -873,7 +873,7 @@
     "type": "prometheus",
     "uid": "axiworker-prometheus"
    },
-   "description": "Share of time the model holds the slot (rate of dispatcher_service_seconds_sum). Above 80% the queue grows, because requests arrive in bursts; at 100% it never drains. Alert LocalWorkerModelSaturated above 90% for 15 minutes.",
+   "description": "Share of its slots the model keeps busy: the rate of dispatcher_service_seconds_sum divided by the number of slots (dispatcher_queue_parallel, 1 with one slot); the busiest queue. Above 80% the queue grows, because requests arrive in bursts; at 100% it never drains. Alert LocalWorkerModelSaturated above 90% for 15 minutes.",
    "gridPos": {
     "h": 4,
     "w": 6,
@@ -886,7 +886,7 @@
       "type": "prometheus",
       "uid": "axiworker-prometheus"
      },
-     "expr": "sum(rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m]))",
+     "expr": "max(sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) / on (queue) (max by (queue) (dispatcher_queue_parallel{instance=~\"$instance\"}) or (0 * sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) + 1)))",
      "refId": "A",
      "legendFormat": ""
     }
@@ -941,7 +941,7 @@
     "type": "prometheus",
     "uid": "axiworker-prometheus"
    },
-   "description": "Requests the dispatcher holds right now: the one at the model (in flight) plus the ones waiting.",
+   "description": "Requests the dispatcher holds right now: the ones at the model (in flight, at most one per slot) plus the ones waiting.",
    "gridPos": {
     "h": 4,
     "w": 6,
@@ -1115,7 +1115,7 @@
     "type": "prometheus",
     "uid": "axiworker-prometheus"
    },
-   "description": "Share of time the model holds the slot, 5 minute window. Orange from 80%: the queue starts to grow; red from 90%: the alert LocalWorkerModelSaturated is close.",
+   "description": "Share of its slots the model keeps busy (service seconds per second divided by the number of slots), 5 minute window. Orange from 80%: the queue starts to grow; red from 90%: the alert LocalWorkerModelSaturated is close.",
    "gridPos": {
     "h": 8,
     "w": 8,
@@ -1128,7 +1128,7 @@
       "type": "prometheus",
       "uid": "axiworker-prometheus"
      },
-     "expr": "sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m]))",
+     "expr": "sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) / on (queue) (max by (queue) (dispatcher_queue_parallel{instance=~\"$instance\"}) or (0 * sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) + 1))",
      "refId": "A",
      "legendFormat": "{{queue}}"
     }
@@ -1188,7 +1188,7 @@
     "type": "prometheus",
     "uid": "axiworker-prometheus"
    },
-   "description": "Requests the dispatcher holds: at most 1 at the model (in flight), the rest waiting. The top of the stack is how many sessions are blocked on the model.",
+   "description": "Requests the dispatcher holds: at most one per slot at the model (in flight), the rest waiting. The top of the stack is how many sessions are blocked on the model.",
    "gridPos": {
     "h": 8,
     "w": 8,
@@ -1798,7 +1798,7 @@
     "type": "prometheus",
     "uid": "axiworker-prometheus"
    },
-   "description": "A session that holds the slot keeps it for up to 4 requests or 10 s, so its requests share the engine's prompt cache. continued: the slot stayed with the same session. cut no_followup: it sent nothing more. cut overdue: another session waited too long and took over.",
+   "description": "With one slot (the default), a session that holds the slot keeps it for up to 4 requests or 10 s, so its requests share the engine's prompt cache. continued: the slot stayed with the same session. cut no_followup: it sent nothing more. cut overdue: another session waited too long and took over.",
    "gridPos": {
     "h": 8,
     "w": 8,
@@ -2118,7 +2118,7 @@
     "type": "prometheus",
     "uid": "axiworker-prometheus"
    },
-   "description": "processing: requests the model works on now (0 or 1 with one slot). deferred: requests the engine holds back because the slot is busy; it should stay 0, because the dispatcher already lets only one request through.",
+   "description": "processing: requests the model works on now (0 to the number of slots; 0 or 1 with one slot). deferred: requests the engine holds back because all slots are busy; it should stay 0, because the dispatcher never lets more requests through than there are slots.",
    "gridPos": {
     "h": 8,
     "w": 8,
@@ -2180,7 +2180,7 @@
     "type": "prometheus",
     "uid": "axiworker-prometheus"
    },
-   "description": "1 while the slot is generating or reading a prompt, 0 when idle, one line per slot (the model runs with one slot). Time at 1 is the model busy; the panel 'Model busy' says the same from the dispatcher side.",
+   "description": "1 while the slot is generating or reading a prompt, 0 when idle, one line per slot (one line with the default of one slot). Time at 1 is the model busy; the panel 'Model busy' says the same from the dispatcher side.",
    "gridPos": {
     "h": 8,
     "w": 12,

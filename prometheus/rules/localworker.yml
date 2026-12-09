@@ -40,12 +40,16 @@ groups:
         annotations:
           summary: "{{ $value | printf \"%.0f\" }} request(s) of queue {{ $labels.queue }} hit their deadline ({{ $labels.reason }}) in the last 10 minutes: the callers got HTTP 504"
       - alert: LocalWorkerModelSaturated
-        expr: sum by (queue) (rate(dispatcher_service_seconds_sum[5m])) > 0.9
+        # busy share of the model = service seconds per second / number of slots (queues.<name>.parallel, 1 when the dispatcher does not export it)
+        expr: |
+          sum by (queue) (rate(dispatcher_service_seconds_sum[5m]))
+            / on (queue) (max by (queue) (dispatcher_queue_parallel) or (0 * sum by (queue) (rate(dispatcher_service_seconds_sum[5m])) + 1))
+          > 0.9
         for: 15m
         labels:
           severity: warning
         annotations:
-          summary: "The model of queue {{ $labels.queue }} is busy {{ $value | humanizePercentage }} of the time for 15 minutes: the queue keeps growing (above 80% it already does)"
+          summary: "The model of queue {{ $labels.queue }} is busy {{ $value | humanizePercentage }} of the time (all of its slots, on average) for 15 minutes: the queue keeps growing (above 80% it already does)"
       - alert: LocalWorkerMetricsStale
         expr: time() - node_textfile_mtime_seconds{file=~".*/localworker.prom"} > 120
         for: 2m

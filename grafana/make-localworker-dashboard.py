@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate dashboards/localworker.json: the local LLM worker (dashboard "Axiworker").
 
-Many coding-agent sessions share one small model (llama.cpp, one request at a time) through a queue, the dispatcher.
+Many coding-agent sessions share one small model (llama.cpp, by default one request at a time) through a queue, the dispatcher.
 The question this dashboard answers first: how long do clients wait in the queue?
 Sources. Everything of the worker arrives through ONE node_exporter textfile (localworker.prom, written by the exporter
 timer localworker-metrics), so Prometheus sees it under the instance of that node_exporter. Every selector is the metric
@@ -160,7 +160,9 @@ WAIT_SUM = f"sum(rate(dispatcher_queue_wait_seconds_sum{S}[5m]))"
 WAIT_COUNT = f"sum(rate(dispatcher_queue_wait_seconds_count{S}[5m]))"
 SERVICE_SUM = f"sum(rate(dispatcher_service_seconds_sum{S}[5m]))"
 SERVICE_COUNT = f"sum(rate(dispatcher_service_seconds_count{S}[5m]))"
-BUSY = f"sum by (queue) (rate(dispatcher_service_seconds_sum{S}[5m]))"
+BUSY_SECS = f"sum by (queue) (rate(dispatcher_service_seconds_sum{S}[5m]))"
+# busy share of the slots of a queue: service seconds per second divided by `parallel` (1 when the dispatcher does not export it)
+BUSY = f"{BUSY_SECS} / on (queue) (max by (queue) (dispatcher_queue_parallel{S}) or (0 * {BUSY_SECS} + 1))"
 DECODE_RATE = f"sum(rate(localworker_llamacpp_tokens_predicted_total{S}[%s]))"
 DECODE_SECS = f"sum(rate(localworker_llamacpp_tokens_predicted_seconds_total{S}[%s]))"
 PROMPT_RATE = f"sum(rate(localworker_llamacpp_prompt_tokens_total{S}[%s]))"
@@ -173,7 +175,7 @@ NOTE_RESET = ("The engine (llama.cpp) resets this gauge at every /metrics read, 
 row("Waiting in the queue", 0)
 stat("Waiting now", [tgt(f"sum(dispatcher_queue_length{S})")], 0, 1, graph="area",
      th=steps((None, "green"), (1, "yellow"), (10, "orange"), (20, "red")), decimals=0,
-     desc="Requests waiting in the queue right now, all priority classes together. 0 is the goal; the model takes one request at a time. "
+     desc="Requests waiting in the queue right now, all priority classes together. 0 is the goal; the model takes one request per slot (one slot by default). "
           "Alert LocalWorkerQueueLong above 20 for 5 minutes.")
 stat("Oldest waiter now", [tgt(f"max(dispatcher_queue_oldest_wait_seconds{S})")], 4, 1, unit="s", graph="area",
      th=steps((None, "green"), (60, "orange"), (240, "red")),
@@ -210,12 +212,13 @@ ts("Wait vs service", [tgt(f"{WAIT_SUM} / {WAIT_COUNT}", "average wait in the qu
 
 # ---------------------------------------------------------------- b. load
 row("Load", 23)
-stat("Model busy (5 min)", [tgt(f"sum(rate(dispatcher_service_seconds_sum{S}[5m]))")], 0, 24, w=6, unit="percentunit", graph="area",
+stat("Model busy (5 min)", [tgt(f"max({BUSY})")], 0, 24, w=6, unit="percentunit", graph="area",
      th=steps((None, "green"), (0.8, "orange"), (0.9, "red")), minv=0, maxv=1, decimals=0,
-     desc="Share of time the model holds the slot (rate of dispatcher_service_seconds_sum). Above 80% the queue grows, because requests "
+     desc="Share of its slots the model keeps busy: the rate of dispatcher_service_seconds_sum divided by the number of slots "
+          "(dispatcher_queue_parallel, 1 with one slot); the busiest queue. Above 80% the queue grows, because requests "
           "arrive in bursts; at 100% it never drains. Alert LocalWorkerModelSaturated above 90% for 15 minutes.")
 stat("Requests in the system now", [tgt(f"sum(dispatcher_in_flight{S}) + sum(dispatcher_queue_length{S})")], 6, 24, w=6, graph="area", decimals=0,
-     desc="Requests the dispatcher holds right now: the one at the model (in flight) plus the ones waiting.")
+     desc="Requests the dispatcher holds right now: the ones at the model (in flight, at most one per slot) plus the ones waiting.")
 stat("Active sessions (15 min)",
      [tgt(f'count(sum by (client) (increase(dispatcher_client_requests_total{sel('outcome="served"', 'client!="other"')}[15m])) > 0) '
           f"or (0 * count(dispatcher_client_requests_total{S}))")], 12, 24, w=6, color="none", decimals=0,
@@ -225,10 +228,10 @@ stat("Served per minute (5 min)", [tgt(f"sum(rate(dispatcher_requests_served_tot
      graph="area", decimals=1, desc="Requests answered by the model per minute, last 5 minutes. A drop while the queue is long means the model is slow or stuck.")
 ts("Model busy over time", [tgt(BUSY, "{{queue}}")], 0, 28, unit="percentunit", maxv=1,
    th=steps((None, "green"), (0.8, "orange"), (0.9, "red")),
-   desc="Share of time the model holds the slot, 5 minute window. Orange from 80%: the queue starts to grow; red from 90%: the alert LocalWorkerModelSaturated is close.")
+   desc="Share of its slots the model keeps busy (service seconds per second divided by the number of slots), 5 minute window. Orange from 80%: the queue starts to grow; red from 90%: the alert LocalWorkerModelSaturated is close.")
 ts("Requests in the system", [tgt(f"sum(dispatcher_in_flight{S})", "in flight (at the model)", "A"),
                               tgt(f"sum(dispatcher_queue_length{S})", "waiting in the queue", "B")], 8, 28, stack=True,
-   desc="Requests the dispatcher holds: at most 1 at the model (in flight), the rest waiting. The top of the stack is how many sessions are blocked on the model.")
+   desc="Requests the dispatcher holds: at most one per slot at the model (in flight), the rest waiting. The top of the stack is how many sessions are blocked on the model.")
 ts("Served per minute", [tgt(f"sum by (priority) (rate(dispatcher_requests_served_total{S}[5m])) * 60", "class {{priority}}")], 16, 28, stack=True,
    unit="suffix:req/min", desc="Requests answered by the model per minute (5 minute rate), by priority class. This is the throughput; compare it with how many sessions are active.")
 ts("Top 10 sessions, requests per minute",
@@ -261,7 +264,7 @@ ts("Responses by HTTP code", [tgt(f"sum by (code) (increase(dispatcher_responses
 ts("Burst continued vs cut", [tgt(f"sum(increase(dispatcher_burst_continued_total{S}[$__rate_interval]))", "continued", "A"),
                               tgt(f"sum by (reason) (increase(dispatcher_burst_cut_total{S}[$__rate_interval]))", "cut: {{reason}}", "B")],
    16, 54, w=8, bars=True,
-   desc="A session that holds the slot keeps it for up to 4 requests or 10 s, so its requests share the engine's prompt cache. "
+   desc="With one slot (the default), a session that holds the slot keeps it for up to 4 requests or 10 s, so its requests share the engine's prompt cache. "
         "continued: the slot stayed with the same session. cut no_followup: it sent nothing more. cut overdue: another session waited too long and took over.")
 
 # ---------------------------------------------------------------- d. model
@@ -286,10 +289,10 @@ ts("Prefill speed", [tgt(f"{PROMPT_RATE % '5m'} / {PROMPT_SECS % '5m'}", "last 5
                "token. " + NOTE_RESET)
 ts("Requests inside the engine", [tgt(f"sum(localworker_llamacpp_requests_processing{S})", "processing", "A"),
                                  tgt(f"sum(localworker_llamacpp_requests_deferred{S})", "deferred", "B")], 16, 71, step=True,
-   desc="processing: requests the model works on now (0 or 1 with one slot). deferred: requests the engine holds back because the slot is busy; "
-        "it should stay 0, because the dispatcher already lets only one request through.")
+   desc="processing: requests the model works on now (0 to the number of slots; 0 or 1 with one slot). deferred: requests the engine holds back because all slots are busy; "
+        "it should stay 0, because the dispatcher never lets more requests through than there are slots.")
 ts("Slot busy", [tgt(f"localworker_llama_slot_processing{S}", "slot {{slot}}")], 0, 79, w=12, step=True, maxv=1, fill=40,
-   desc="1 while the slot is generating or reading a prompt, 0 when idle, one line per slot (the model runs with one slot). "
+   desc="1 while the slot is generating or reading a prompt, 0 when idle, one line per slot (one line with the default of one slot). "
         "Time at 1 is the model busy; the panel 'Model busy' says the same from the dispatcher side.")
 ts("Longest context vs context size",
    [tgt(f"max(localworker_llamacpp_n_tokens_max{S})", "longest sequence seen (prompt + answer)", "A"),
