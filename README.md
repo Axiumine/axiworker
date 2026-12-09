@@ -37,7 +37,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A["Agent sessions<br/>up to about 40"] -->|"MCP tools, X-Client-Id = session"| M["MCP client (mcp/)"]
+    A["Agent sessions"] -->|"MCP tools, X-Client-Id = session"| M["MCP client (mcp/)"]
     M -->|"HTTP"| D["Dispatcher :8090<br/>one request at a time, fair per session,<br/>priorities, deadlines"]
     D -->|"1 slot"| E["Inference engine :8091<br/>the model stays on the GPU"]
     D -. "/metrics" .-> X["Exporter, every 15 s<br/>node_exporter textfile"]
@@ -70,7 +70,7 @@ Measured on an RTX PRO 4000 Blackwell with Bonsai-8B Q1_0 and prompts of about 3
 | Prefill | about 5,000 tok/s | 157 tok/s |
 | VRAM | 3.7 GB | none |
 
-One check takes about 0.75 s in the model. With 20 sessions asking at once the last one waits 15.6 s; with 40 sessions sending two requests each, p95 is 33 s and every request is answered.
+One check takes about 0.75 s in the model. These waits come from a simulation with the real scheduler, not from a limit of the software: with 20 sessions asking at once the last one waits 15.6 s; with 40 sessions sending two requests each, p95 is 33 s and every request is answered.
 
 ## Quick start
 
