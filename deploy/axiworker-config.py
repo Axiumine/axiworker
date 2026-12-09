@@ -3,6 +3,8 @@
 
     axiworker-config.py CONFIG --env                      print every key as KEY=VALUE (defaults filled in, values checked)
     axiworker-config.py CONFIG --render TEMPLATE [OUT]    fill the @KEY@ placeholders of TEMPLATE, write to OUT or stdout
+    axiworker-config.py CONFIG --apply-limits JSON OUT    copy an existing dispatcher config.json to OUT with only the limit keys
+                                                          (MAX_QUEUE ... MAX_CONNECTIONS_PER_KEY) set from CONFIG; every other setting stays
     axiworker-config.py --keys                            print the names of all keys
 
 The config file is KEY=VALUE, one per line; '#' starts a comment line; an optional pair of single or double quotes around the value is
@@ -58,6 +60,13 @@ KEYS = [
     ("CLIENT_USER", "", "userorempty", "user whose ~/.config/localworker/config.json is pointed at the queue (default: the user who ran sudo)"),
     ("EXPORTER_DIR", "/opt/axiworker/exporter", "path", "where the metrics exporter is installed"),
     ("TEXTFILE_DIR", "/var/lib/node_exporter/textfile", "path", "node_exporter textfile collector directory"),
+    ("MAX_QUEUE", "200", "int:1:100000", "most requests waiting in the queue, all callers together (more get 429)"),
+    ("CLIENT_MAX_QUEUE", "32", "int:1:100000", "most queued requests of one X-Client-Id (a session)"),
+    ("KEY_MAX_QUEUE", "150", "int:1:100000", "most queued requests of all callers that use one key file"),
+    ("CLASS3_MAX_QUEUE", "100", "int:1:100000", "most queued requests of priority class 3 (batch: clients)"),
+    ("MAX_TOKENS", "4096", "int:1:1048576", "most tokens one request may ask the model to generate"),
+    ("MAX_CONNECTIONS", "1024", "int:1:10000", "open connections of the dispatcher, all callers together"),
+    ("MAX_CONNECTIONS_PER_KEY", "96", "int:1:10000", "POST requests of one key file in flight at once (more get 429); keep the number of key files times this below MAX_CONNECTIONS"),
     ("BACKUP_DIR", "/var/backups/axiworker", "path", "where the installer keeps what it replaced (for --rollback)"),
 ]
 NAMES = [k[0] for k in KEYS]
@@ -217,11 +226,38 @@ def render(template_text, values):
     return "".join(out)
 
 
+LIMIT_MAP = [  # conf key -> (path in config.json)
+    ("MAX_QUEUE", ("queues", "LIGHT", "max_queue")),
+    ("CLIENT_MAX_QUEUE", ("queues", "LIGHT", "client_max_queue")),
+    ("KEY_MAX_QUEUE", ("queues", "LIGHT", "key_max_queue")),
+    ("CLASS3_MAX_QUEUE", ("queues", "LIGHT", "class_max_queue", "3")),
+    ("MAX_TOKENS", ("queues", "LIGHT", "max_tokens")),
+    ("MAX_CONNECTIONS", ("limits", "max_connections")),
+    ("MAX_CONNECTIONS_PER_KEY", ("limits", "max_connections_per_key")),
+]
+
+
+def apply_limits(config, values):
+    """Set the limit keys of a loaded dispatcher config.json (a dict) from the checked values; return the keys that changed."""
+    changed = []
+    for key, path in LIMIT_MAP:
+        node = config
+        for part in path[:-1]:
+            node = node.setdefault(part, {})
+            if not isinstance(node, dict):
+                raise ConfigError("config.json: %s is not an object" % part)
+        new = int(values[key])
+        if node.get(path[-1]) != new:
+            changed.append("%s: %s -> %d" % (".".join(path), node.get(path[-1], "default"), new))
+            node[path[-1]] = new
+    return changed
+
+
 def main(argv):
     if argv == ["--keys"]:
         print("\n".join(NAMES))
         return 0
-    if len(argv) < 2 or argv[1] not in ("--env", "--render"):
+    if len(argv) < 2 or argv[1] not in ("--env", "--render", "--apply-limits"):
         sys.stderr.write(__doc__)
         return 2
     try:
@@ -229,6 +265,19 @@ def main(argv):
         if argv[1] == "--env":
             for k in NAMES:
                 print("%s=%s" % (k, values[k]))
+            return 0
+        if argv[1] == "--apply-limits":
+            if len(argv) != 4:
+                sys.stderr.write(__doc__)
+                return 2
+            with open(argv[2], encoding="utf-8") as f:
+                config = json.load(f)
+            changed = apply_limits(config, values)
+            fd = os.open(argv[3], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(config, f, indent=2)
+                f.write("\n")
+            sys.stderr.write("limits: %s\n" % ("; ".join(changed) if changed else "already as in the config file"))
             return 0
         if len(argv) not in (3, 4):
             sys.stderr.write(__doc__)

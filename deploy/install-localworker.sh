@@ -23,6 +23,8 @@
 #   --dry-run            check everything and print what would change; needs no root and changes nothing
 #   --render-to DIR      like --dry-run, and also leave the rendered units and config in DIR for you to read
 #   --replace-config     overwrite an existing dispatcher config.json with the rendered one (it is backed up first)
+#   --update-limits      keep an existing dispatcher config.json but set its limits (MAX_QUEUE ... MAX_CONNECTIONS_PER_KEY of the config
+#                        file) in it; every other setting stays. A limit missing from the config file takes its default. Backed up first
 #   --skip-gpu --skip-dispatcher --skip-metrics --skip-clients
 #   --rollback DIR       undo one install run from its backup directory (printed at the end of an install)
 #
@@ -37,7 +39,7 @@ CONF=${AXIWORKER_CONF:-/etc/axiworker/axiworker.conf}
 UNIT_DIR=/etc/systemd/system
 PY=/usr/bin/python3
 PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"   # useradd and friends, also for a dry run as a normal user
-DRY=0 RENDER_TO="" REPLACE_CONFIG=0 SKIP_GPU=0 SKIP_DISP=0 SKIP_METRICS=0 SKIP_CLIENTS=0 ROLLBACK=""
+DRY=0 RENDER_TO="" REPLACE_CONFIG=0 UPDATE_LIMITS=0 SKIP_GPU=0 SKIP_DISP=0 SKIP_METRICS=0 SKIP_CLIENTS=0 ROLLBACK=""
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; }
 
@@ -47,6 +49,7 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY=1 ;;
     --render-to) shift; RENDER_TO=${1:?--render-to needs a directory}; DRY=1 ;;
     --replace-config) REPLACE_CONFIG=1 ;;
+    --update-limits) UPDATE_LIMITS=1 ;;
     --skip-gpu) SKIP_GPU=1 ;;
     --skip-dispatcher) SKIP_DISP=1 ;;
     --skip-metrics) SKIP_METRICS=1 ;;
@@ -261,7 +264,13 @@ if [ "$SKIP_DISP" = 0 ]; then
   for f in "$DISP_SRC"/*.py; do put 0644 root:root "$f" "$DISPATCHER_DIR/$(basename "$f")"; done
   run install -d -m 0750 -o root -g "$SERVICE_USER" "$DISPATCHER_CONF_DIR" "$DISPATCHER_CONF_DIR/keys"
   if [ "$KEEP_CONFIG" = 1 ]; then
-    echo "   kept $CONFIG_JSON (the rendered default is not installed)"
+    if [ "$UPDATE_LIMITS" = 1 ] && [ "$BLIND" = 0 ]; then
+      $PY -I "$HERE/axiworker-config.py" "$CONF" --apply-limits "$CONFIG_JSON" "$W/dispatcher.config.limits.json" || exit 1
+      put 0640 "root:$SERVICE_USER" "$W/dispatcher.config.limits.json" "$CONFIG_JSON"
+      echo "   kept $CONFIG_JSON with the limits of $CONF"
+    else
+      echo "   kept $CONFIG_JSON (the rendered default is not installed; --update-limits sets only its limits)"
+    fi
   else
     put 0640 "root:$SERVICE_USER" "$W/dispatcher.config.json" "$CONFIG_JSON"
   fi

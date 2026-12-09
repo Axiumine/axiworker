@@ -46,6 +46,24 @@ flowchart LR
   prompts or answers.
 - All alerts are described in `docs/alerts.md`. Alert `LocalWorkerSlowDecode` is the proxy for "the model fell back to the CPU"; set its threshold from the first real GPU measurement.
 
+## Limits (all in `axiworker.conf`)
+
+There is no limit on the number of sessions. What the dispatcher caps is queued requests and connections; beyond a cap a request gets HTTP 429.
+
+| Key in `axiworker.conf` | Default | What it caps |
+|---|---|---|
+| `CLIENT_MAX_QUEUE` | 32 | queued requests of one `X-Client-Id` (a session) |
+| `KEY_MAX_QUEUE` | 150 | queued requests of all callers that use one key file |
+| `CLASS3_MAX_QUEUE` | 100 | queued requests of priority class 3 (`batch:` clients) |
+| `MAX_QUEUE` | 200 | queued requests of the whole queue |
+| `MAX_TOKENS` | 4096 | tokens one request may ask for |
+| `MAX_CONNECTIONS` | 1024 | open connections, all callers together |
+| `MAX_CONNECTIONS_PER_KEY` | 96 | POST requests of one key file in flight at once |
+
+The installer writes them into `config.json` when it creates it. An existing `config.json` is kept as it is, so after you change a value run
+`sudo bash deploy/install-localworker.sh --skip-gpu --skip-clients --skip-metrics --update-limits`: it sets only these keys (after a backup) and restarts the
+dispatcher. A key missing from `axiworker.conf` is set to its default. The dispatcher's own check (`dispatcher.py CONFIG --check-config`) rejects values it cannot use.
+
 ## Measured (one machine, 2026-12-08)
 Setup: NVIDIA RTX PRO 4000 Blackwell (24 GB), Bonsai-8B Q1_0, PrismML llama.cpp b12303, `-np 1 -c 16384`. On the GPU: **decode 325 tok/s**
 (CPU: 41), **prefill about 4,700-5,100 tok/s** on 2.8-3.4k-token prompts (CPU: 157), **3.7 GB of VRAM** (process on the card, checked

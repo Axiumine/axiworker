@@ -148,6 +148,51 @@ class ConfigTest(unittest.TestCase):
         with self.assertRaisesRegex(cfg.ConfigError, "unknown placeholder @NOPE@"):
             cfg.render("x @NOPE@", v)
 
+    def test_limits_have_the_old_defaults_and_reach_the_rendered_config(self):
+        v = self.load(REQUIRED)
+        self.assertEqual([v[k] for k in ("MAX_QUEUE", "CLIENT_MAX_QUEUE", "KEY_MAX_QUEUE", "CLASS3_MAX_QUEUE", "MAX_TOKENS", "MAX_CONNECTIONS", "MAX_CONNECTIONS_PER_KEY")],
+                         ["200", "32", "150", "100", "4096", "1024", "96"])
+        v = self.load(REQUIRED + "CLIENT_MAX_QUEUE=8\nMAX_CONNECTIONS_PER_KEY=40\nCLASS3_MAX_QUEUE=7\n")
+        c = json.loads(cfg.render(read(os.path.join(HERE, "templates", "dispatcher.config.json.in")), cfg.derived(v)))
+        self.assertEqual(c["queues"]["LIGHT"]["client_max_queue"], 8)
+        self.assertEqual(c["queues"]["LIGHT"]["class_max_queue"]["3"], 7)
+        self.assertEqual(c["limits"]["max_connections_per_key"], 40)
+        self.assertEqual(c["queues"]["LIGHT"]["max_queue"], 200)
+
+    def test_limit_values_are_checked(self):
+        for bad in ("0", "-1", "abc", "100001", ""):
+            if bad == "":
+                continue
+            with self.assertRaises(cfg.ConfigError, msg=bad):
+                self.load(REQUIRED + "MAX_QUEUE=%s\n" % bad)
+        with self.assertRaises(cfg.ConfigError):
+            self.load(REQUIRED + "MAX_CONNECTIONS=10001\n")
+
+    def test_apply_limits_changes_only_the_limits(self):
+        v = self.load(REQUIRED + "KEY_MAX_QUEUE=60\nMAX_CONNECTIONS=512\n")
+        config = {"audit": {"enabled": True, "host": "x"}, "queues": {"LIGHT": {"max_queue": 200, "client_max_queue": 32, "key_max_queue": 150,
+                  "class_max_queue": {"3": 100}, "upstream": "http://u", "max_tokens": 4096}}, "limits": {"max_connections": 1024, "max_body_bytes": 5}}
+        changed = cfg.apply_limits(config, v)
+        self.assertEqual(config["queues"]["LIGHT"]["key_max_queue"], 60)
+        self.assertEqual(config["limits"]["max_connections"], 512)
+        self.assertEqual(config["limits"]["max_body_bytes"], 5)
+        self.assertEqual(config["queues"]["LIGHT"]["upstream"], "http://u")
+        self.assertEqual(config["audit"], {"enabled": True, "host": "x"})
+        self.assertEqual(len(changed), 3)   # two set in the file, and max_connections_per_key was missing: written with its default
+        self.assertEqual(cfg.apply_limits(config, v), [])   # a second run changes nothing
+
+    def test_apply_limits_command_line(self):
+        conf = self.conf(REQUIRED + "MAX_QUEUE=50\n")
+        src, out = os.path.join(self.dir.name, "in.json"), os.path.join(self.dir.name, "out.json")
+        with open(src, "w") as f:
+            json.dump({"audit": {"enabled": False}, "queues": {"LIGHT": {"max_queue": 200}}}, f)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(cfg.main([conf, "--apply-limits", src, out]), 0)
+        self.assertEqual(json.load(open(out))["queues"]["LIGHT"]["max_queue"], 50)
+        self.assertEqual(json.load(open(out))["audit"], {"enabled": False})
+        self.assertIn("max_queue: 200 -> 50", err.getvalue())
+
     def test_example_documents_every_key_and_is_valid(self):
         text = read(os.path.join(HERE, "axiworker.conf.example"))
         for name in cfg.NAMES:

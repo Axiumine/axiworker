@@ -70,6 +70,12 @@ cp "$T/axiworker.conf" "$T/kept.conf"; echo '{"audit": {"enabled": false}}' > "$
 bash "$INSTALL" --dry-run --config "$T/kept.conf" > "$T/kept.txt" 2>&1 || true
 check "an existing config.json is kept" grep -q 'is kept (audit there: no)' "$T/kept.txt"
 check_not "the dry run plans no write of config.json" grep -qE '^  \+ install .*/conf/config.json$' "$T/kept.txt"
+cp "$T/axiworker.conf" "$T/lim.conf"; echo "CLIENT_MAX_QUEUE=5" >> "$T/lim.conf"
+echo '{"audit": {"enabled": false}, "queues": {"LIGHT": {"client_max_queue": 32}}}' > "$T/conf/config.json"
+bash "$INSTALL" --dry-run --update-limits --config "$T/lim.conf" > "$T/lim.txt" 2>&1 || true
+check "--update-limits keeps the config and writes only its limits" grep -q 'kept .*/conf/config.json with the limits of' "$T/lim.txt"
+check "--update-limits backs the old config up" grep -qE '^  \+ cp -a .*/conf/config.json ' "$T/lim.txt"
+check "without --update-limits the limits stay as they are" bash -c "bash '$INSTALL' --dry-run --config '$T/lim.conf' 2>&1 | grep -q 'sets only its limits'"
 bash "$INSTALL" --dry-run --replace-config --config "$T/kept.conf" > "$T/repl.txt" 2>&1 || true
 check "--replace-config backs the old config up" grep -qE '^  \+ cp -a .*/conf/config.json ' "$T/repl.txt"
 check "--replace-config writes the rendered config" grep -qE '^  \+ install .*/conf/config.json$' "$T/repl.txt"

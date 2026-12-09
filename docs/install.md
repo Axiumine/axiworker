@@ -114,6 +114,8 @@ flowchart TD
     CLI --> DONE["Print the backup folder"]
 ```
 
+The queue and connection limits are keys of `axiworker.conf` too (`docs/runbook.md`, "Limits"); to apply a changed limit to an existing `config.json` run the installer with `--update-limits`.
+
 Skip steps with `--skip-gpu`, `--skip-dispatcher`, `--skip-metrics`, `--skip-clients`. Run the installer again at any time: it
 replaces its own files and restarts the units. The last lines print the backup folder.
 

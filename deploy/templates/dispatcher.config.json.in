@@ -24,13 +24,13 @@
         "light",
         "light-model"
       ],
-      "max_queue": 200,
+      "max_queue": @MAX_QUEUE@,
       "class_max_queue": {
-        "3": 100
+        "3": @CLASS3_MAX_QUEUE@
       },
-      "client_max_queue": 32,
-      "key_max_queue": 150,
-      "max_tokens": 4096,
+      "client_max_queue": @CLIENT_MAX_QUEUE@,
+      "key_max_queue": @KEY_MAX_QUEUE@,
+      "max_tokens": @MAX_TOKENS@,
       "initial_service_s": 1,
       "upstream_timeout_s": 600,
       "connect_timeout_s": 3
@@ -69,9 +69,9 @@
     "body_timeout_s": 30,
     "write_timeout_s": 30,
     "keepalive_timeout_s": 60,
-    "max_connections": 1024,
+    "max_connections": @MAX_CONNECTIONS@,
     "max_idle_connections": 128,
-    "max_connections_per_key": 96
+    "max_connections_per_key": @MAX_CONNECTIONS_PER_KEY@
   },
   "poll_interval_s": 5,
   "trusted_proxies": [
