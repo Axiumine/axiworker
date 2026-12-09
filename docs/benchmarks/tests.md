@@ -23,7 +23,34 @@ Two tests, run by `dispatcher/tools/slot_bench.py` against its own `llama-server
 
 ## Inference engines
 
-The tables carry the engine as a column. The script starts `llama-server` (llama.cpp, any build; the 1-bit and ternary models used here need the PrismML build). Other engines work differently (vLLM, SGLang and TensorRT-LLM batch requests continuously and have no fixed slot count), so their results would answer another question; the script does not start them yet. If you run another engine, say so in the issue and send the numbers from your own load tool.
+The tables carry the engine as a column. By default the script starts `llama-server` (llama.cpp, any build; the 1-bit and ternary models used here need the PrismML build) once per slot count. Other engines (vLLM, SGLang, TensorRT-LLM, any server that speaks the OpenAI chat-completions API) batch requests continuously and have no fixed slot count, so they are tested in **attach mode**: you start the engine yourself and the script only sends the load.
+
+**Status: untested on a real vLLM or SGLang.** The reference machine has neither installed. Attach mode is tested only against a fake OpenAI-compatible server (`dispatcher/tests/test_slot_bench.py`) and by an opt-in live test (`dispatcher/tests/test_slot_bench_attach_live.py`) that nobody has run against a real engine yet. Expect to find small problems on the first real run, and tell us.
+
+What attach mode measures: the same load as the default mode (unique deterministic prompts from `--root`, `--mode yesno` or `summary`, `--clients` sweep, requests/s, p50 and p95 latency, answer tokens/s), sent to `POST /v1/chat/completions`. What it does not:
+
+- **No slot count.** The engine decides its own concurrency; the page shows one column, "engine default", and the `--settings` text you gave (for example `max-num-seqs 32`).
+- **Engine-side caching differs.** The `cache_prompt` field is llama.cpp specific and is not sent. The report says `"prompt_cache": "engine default"`. Start the engine with prefix caching OFF, or its numbers are not comparable with the llama.cpp ones (the prompts never repeat, but the engine's own cache policy still decides what it keeps).
+- **No per-engine tuning.** One request at a time per client, temperature 0, no engine-specific options. A tuned engine may be faster.
+- **VRAM** only with `--vram-pid` (the engine process and its children, from `nvidia-smi`); otherwise the page says "not measured". Inside a container the PIDs differ and nothing is found.
+- It is the engine's own batching versus llama.cpp slots: compare throughput at the same client count, not "slots".
+
+Flags to start the engine for comparable numbers, checked in the official documentation (the names change between versions: check `--help` of your version first):
+
+- **vLLM:** the prefix caching page <https://docs.vllm.ai/en/latest/features/automatic_prefix_caching.html> names `--enable-prefix-caching` and says to use `--no-enable-prefix-caching` to run without it; the engine arguments page <https://docs.vllm.ai/en/latest/configuration/engine_args.html> lists `--enable-prefix-caching, --disable-prefix-caching` and `--max-num-seqs` ("Maximum number of sequences to be processed in a single iteration"). Neither page states the default, so set the flag explicitly. Which of the two off-forms your version accepts we could not verify.
+- **SGLang:** `--disable-radix-cache` ("Disable RadixAttention for prefix caching") and `--max-running-requests` ("The maximum number of running requests"), from <https://docs.sglang.io/advanced_features/server_arguments.html>.
+- **TensorRT-LLM:** we did not check its documentation and name no flag; find the KV cache block reuse setting in its docs and say what you set in `--settings`.
+
+The attach command line (the address is never copied into the report; `--api-key-file` is read when the script runs and never printed):
+
+```
+python3 -I dispatcher/tools/slot_bench.py --attach http://127.0.0.1:8000 --request-model NAME_THE_SERVER_EXPECTS \
+  --engine-name vLLM --engine-version 0.x.y --settings "max-num-seqs 32, prefix caching off" \
+  --model-name MODEL --quantization Q4_K_M --root . --mode yesno --clients 1,2,3,4,5,6,7,8 --per 6 \
+  [--api-key-file key.txt] [--vram-pid PID] --out result-yesno.json
+```
+
+`--engine`, `--model`, `--slots` and `--run-as` do not work with `--attach`. Put the engine's own settings in `--settings`: they are printed on the page.
 
 ## History: runs that were wrong and were removed
 
@@ -33,4 +60,6 @@ A first version of the script used the same prompts in several runs. The engine'
 
 - `dispatcher/tests/test_slot_bench.py` runs everywhere, with no GPU: the script end to end against a fake engine (exact counts, the same prompts in every run, no prompt repeated, cache off, slots limiting the requests, the VRAM reading, a report with nothing about the machine in it).
 - `dispatcher/tests/test_slot_bench_gpu.py` runs on a real GPU, with a real engine and model, and is skipped unless you set `SLOT_BENCH_ENGINE` and `SLOT_BENCH_MODEL` (and `SLOT_BENCH_RUN_AS` when the engine files belong to another user). It checks what only a real engine can show: answers come back and are counted, the engine really sits on the GPU, a second slot costs memory, the report is complete. About two minutes; it asserts no speeds.
-- `dispatcher/tests/test_bench_page.py` checks that the pages in this folder are exactly what `dispatcher/tools/bench_page.py` generates from the data files.
+- `dispatcher/tests/test_slot_bench.py` also covers attach mode with a fake OpenAI-compatible server (no process started, `slots` null, the Bearer key sent and never printed, no address, key or path in the report, unique and repeatable prompts).
+- `dispatcher/tests/test_slot_bench_attach_live.py` is the opt-in test against a real engine you started: set `SLOT_BENCH_ATTACH_URL` and `SLOT_BENCH_ATTACH_MODEL` (and `SLOT_BENCH_ATTACH_KEY_FILE`). Answers come back, tokens are counted, the report is complete; no speeds are asserted.
+- `dispatcher/tests/test_bench_page.py` checks that the pages in this folder are exactly what `dispatcher/tools/bench_page.py` generates from the data files, and renders attach results (one "engine default" column, the settings text, VRAM "not measured").

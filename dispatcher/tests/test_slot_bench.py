@@ -5,13 +5,19 @@ A fake llama-server (a small Python program written to a temp folder) stands in 
 the script runs end to end and every number it counts (requests, tokens, slots) is exact. The prompts are drawn from a seeded generator, so two
 runs send the very same prompts.
 """
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from unittest import mock
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "..", "tools", "slot_bench.py")
@@ -162,6 +168,243 @@ class SlotBenchTest(unittest.TestCase):
         _, prompts, _ = self.bench("--slots", "1", "--shared-prefix")
         chunks = {p["p"].split("\n\n")[0] for p in prompts if "Warm up" not in p["p"]}
         self.assertEqual(len(chunks), 3 + 1)   # one chunk per client: 3 clients in the first case, 1 in the second, each its own seed
+
+
+class FakeOpenAIServer:
+    """A fake OpenAI-compatible server (what vLLM or SGLang look like from outside) on a free port of 127.0.0.1. It records every request and
+    answers with fixed usage numbers; with `key` set it wants that Bearer key and answers 401 otherwise."""
+
+    def __init__(self, key=""):
+        self.requests, self.key, lock = [], key, threading.Lock()
+        outer = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                with lock:
+                    outer.requests.append({"path": self.path, "auth": self.headers.get("Authorization"), "body": body})
+                if outer.key and self.headers.get("Authorization") != "Bearer " + outer.key:
+                    self.send_response(401)
+                    self.end_headers()
+                    return
+                prompt = body["messages"][0]["content"]
+                data = json.dumps({"usage": {"prompt_tokens": len(prompt) // 4, "completion_tokens": min(body["max_tokens"], 50)}}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(data)
+
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.url = "http://127.0.0.1:%d" % self.httpd.server_address[1]
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+class SlotBenchAttachTest(unittest.TestCase):
+    """Attach mode: another engine (vLLM, SGLang ...) that the user started; the script only sends load. No GPU, no real engine."""
+    KEY = "sk-test-secret-key-12345"
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        d = self.dir.name
+        self.bin = os.path.join(d, "bin")
+        os.makedirs(self.bin)
+        with open(os.path.join(self.bin, "nvidia-smi"), "w") as f:   # a fake: no real GPU is asked. compute-apps lists this test process
+            f.write("#!/bin/sh\ncase \"$*\" in *compute-apps*) echo \"%d, 777\";; *) echo 'Fake GPU, 8192 MiB, 1.0';; esac\n" % os.getpid())
+        os.chmod(os.path.join(self.bin, "nvidia-smi"), 0o755)
+        self.root = os.path.join(d, "text")
+        os.makedirs(self.root)
+        for i in range(6):
+            with open(os.path.join(self.root, "f%d.md" % i), "w") as f:
+                f.write("".join("line %d of file %d: the quick brown fox jumps over the lazy dog\n" % (n, i) for n in range(220)))
+        self.keyfile = os.path.join(d, "api-key.txt")
+        with open(self.keyfile, "w") as f:
+            f.write(self.KEY + "\n")
+        self.server = FakeOpenAIServer()
+        self.addCleanup(self.server.close)
+
+    def keyed_server(self):
+        """From now on the fake server wants the Bearer key."""
+        self.server.key = self.KEY
+
+    def args(self, *extra, url=None):
+        out = os.path.join(self.dir.name, "out-%d.json" % len(os.listdir(self.dir.name)))
+        return out, ["--attach", url or self.server.url, "--request-model", "served-model", "--engine-name", "FakeEngine", "--quantization", "Q4_K_M",
+                     "--root", self.root, "--clients", "3,1", "--per", "4", "--out", out] + list(extra)
+
+    def bench(self, *extra, expect=0):
+        out, args = self.args(*extra)
+        r = subprocess.run([sys.executable, "-I", SCRIPT] + args, capture_output=True, text=True, timeout=120,
+                           env=dict(os.environ, PATH=self.bin + os.pathsep + os.environ.get("PATH", "")))
+        if expect == 0:
+            self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+            with open(out) as f:
+                return json.load(f), r
+        self.assertNotEqual(r.returncode, 0)
+        return None, r
+
+    def real(self):
+        return [q for q in self.server.requests if "Warm up" not in q["body"]["messages"][0]["content"]]
+
+    def test_the_report_of_an_attach_run(self):
+        report, r = self.bench("--engine-version", "9.9.9 (fake)", "--settings", "max-num-seqs 32", "--model-name", "ModelX", "--mode", "yesno")
+        self.assertEqual((report["engine"], report["quantization"], report["model"], report["mode"]), ("FakeEngine", "Q4_K_M", "ModelX", "yesno"))
+        self.assertIs(report["attached"], True)
+        self.assertEqual(report["settings"], "max-num-seqs 32")
+        self.assertEqual(report["hardware"]["engine_version"], "9.9.9 (fake)")
+        self.assertEqual(report["hardware"]["gpu"], "Fake GPU")
+        self.assertEqual(report["prompt_cache"], "engine default")
+        self.assertEqual(len(report["runs"]), 1)   # no slot sweep: one run, the clients are the sweep
+        run = report["runs"][0]
+        self.assertIsNone(run["slots"])
+        self.assertEqual((run["settings"], run["attached"]), ("max-num-seqs 32", True))
+        self.assertEqual(run["clients_3"]["requests"], 12)
+        self.assertEqual(run["clients_1"]["requests"], 4)
+        self.assertEqual(run["clients_3"]["avg_answer_tokens"], 4)   # yes/no: max_tokens 4
+        self.assertGreater(run["clients_3"]["avg_prompt_tokens"], 1000)
+        self.assertGreater(run["clients_3"]["req_per_s"], 0)
+        self.assertIsNone(run["vram_mib_after_warmup"])   # no --vram-pid: not measured
+        self.assertIsNone(run["vram_mib_peak"])
+
+    def test_summary_mode_still_asks_for_long_answers(self):
+        report, _ = self.bench("--mode", "summary")
+        self.assertTrue(all(q["body"]["max_tokens"] == 300 and "Summarize the text above" in q["body"]["messages"][0]["content"] for q in self.real()))
+        self.assertEqual(report["runs"][0]["clients_3"]["avg_answer_tokens"], 50)
+
+    def test_the_vram_of_the_given_process_is_read(self):
+        report, _ = self.bench("--vram-pid", str(os.getpid()))
+        self.assertEqual(report["runs"][0]["vram_mib_after_warmup"], 777)
+        self.assertEqual(report["runs"][0]["vram_mib_peak"], 777)
+
+    def test_the_report_and_the_output_hold_no_address_key_or_path(self):
+        self.keyed_server()
+        report, r = self.bench("--api-key-file", self.keyfile, "--settings", "max-num-seqs 32")
+        text = json.dumps(report)
+        for secret in (self.server.url, "127.0.0.1", str(self.server.httpd.server_address[1]), self.KEY, self.dir.name, self.keyfile, self.root,
+                       os.path.expanduser("~"), socket.gethostname()):
+            self.assertNotIn(secret, text)
+            printed = "".join(ln for ln in (r.stdout + r.stderr).splitlines(True) if not ln.startswith("wrote "))   # that line names the --out file the user chose
+            self.assertNotIn(secret, printed)
+
+    def test_the_key_is_sent_as_a_bearer_header_and_never_printed(self):
+        self.keyed_server()
+        _, r = self.bench("--api-key-file", self.keyfile)
+        self.assertTrue(self.server.requests)
+        self.assertTrue(all(q["auth"] == "Bearer " + self.KEY for q in self.server.requests))   # the warm-up too
+        self.assertNotIn(self.KEY, r.stdout + r.stderr)
+        self.server.requests.clear()
+        self.server.key = ""
+        self.bench()   # without a key file no Authorization header is sent
+        self.assertTrue(all(q["auth"] is None for q in self.server.requests))
+
+    def test_a_refused_key_stops_the_run_without_printing_it(self):
+        self.keyed_server()
+        with open(self.keyfile, "w") as f:
+            f.write("wrong-key-value")
+        _, r = self.bench("--api-key-file", self.keyfile, expect=1)
+        self.assertNotIn("wrong-key-value", r.stdout + r.stderr)
+        self.assertNotIn(self.KEY, r.stdout + r.stderr)
+
+    def test_requests_use_the_openai_fields_only_and_the_given_model_name(self):
+        self.bench()
+        self.assertTrue(self.server.requests)
+        for q in self.server.requests:
+            self.assertEqual(q["path"], "/v1/chat/completions")
+            self.assertEqual(q["body"]["model"], "served-model")
+            self.assertEqual(set(q["body"]), {"model", "messages", "max_tokens", "temperature"})   # no llama.cpp cache_prompt
+            self.assertEqual(len(q["body"]["messages"]), 1)
+
+    def test_a_url_ending_in_v1_works_too(self):
+        out, args = self.args(url=self.server.url + "/v1/")
+        r = subprocess.run([sys.executable, "-I", SCRIPT] + args, capture_output=True, text=True, timeout=120, env=dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"]))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual({q["path"] for q in self.server.requests}, {"/v1/chat/completions"})
+
+    def test_the_prompts_are_unique_and_the_same_in_every_run(self):
+        self.bench()
+        first = sorted(q["body"]["messages"][0]["content"] for q in self.server.requests)
+        self.server.requests.clear()
+        self.bench()
+        second = sorted(q["body"]["messages"][0]["content"] for q in self.server.requests)
+        self.assertEqual(first, second)
+        self.assertEqual(len(first), 1 + 12 + 4)   # warm-up, then 3x4 and 1x4
+        chunks = [q["body"]["messages"][0]["content"].split("\n\n")[0] for q in self.real()]
+        self.assertEqual(len(set(chunks)), len(chunks))   # no chunk twice
+
+    def test_the_prompts_come_from_root_only(self):
+        self.bench()
+        for q in self.server.requests:
+            content = q["body"]["messages"][0]["content"]
+            self.assertIn("the quick brown fox", content)
+
+    def test_missing_or_conflicting_options_are_refused_before_any_request(self):
+        for drop in ("--request-model", "--engine-name", "--quantization"):
+            out, args = self.args()
+            i = args.index(drop)
+            del args[i:i + 2]
+            r = subprocess.run([sys.executable, "-I", SCRIPT] + args, capture_output=True, text=True, timeout=60)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn(drop, r.stderr + r.stdout)
+        for extra in (["--slots", "1,2"], ["--engine", "/bin/true"], ["--run-as", "someone"]):
+            out, args = self.args(*extra)
+            r = subprocess.run([sys.executable, "-I", SCRIPT] + args, capture_output=True, text=True, timeout=60)
+            self.assertNotEqual(r.returncode, 0, extra)
+        self.assertEqual(self.server.requests, [])
+        # without --attach the engine and the model are still required, and the attach options need --attach
+        r = subprocess.run([sys.executable, "-I", SCRIPT, "--root", self.root], capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("--engine", r.stderr)
+        r = subprocess.run([sys.executable, "-I", SCRIPT, "--engine", "/bin/true", "--model", "/dev/null", "--root", self.root, "--request-model", "x"],
+                           capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("--attach", r.stderr)
+
+    def test_a_label_holding_the_address_or_a_path_like_model_is_refused(self):
+        _, r = self.bench("--settings", "run against " + self.server.url, expect=1)
+        self.assertEqual(self.server.requests, [])
+        out, args = self.args()
+        args[args.index("--request-model") + 1] = "/models/secret-path/model"
+        r = subprocess.run([sys.executable, "-I", SCRIPT] + args, capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("--model-name", r.stderr + r.stdout)
+        self.assertEqual(self.server.requests, [])
+
+    def test_attach_mode_never_starts_a_process(self):
+        self.keyed_server()
+        spec = importlib.util.spec_from_file_location("slot_bench_under_test", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        called = []
+
+        def popen(*a, **k):
+            called.append(("Popen", a))
+            raise AssertionError("attach mode started a process")
+
+        def run(cmd, *a, **k):   # the only allowed command: the GPU name query (answered by a fake, no real GPU is asked)
+            called.append(("run", cmd[0]))
+            return subprocess.CompletedProcess(cmd, 0, stdout="Fake GPU, 8192 MiB, 1.0\n" if cmd[0] == "nvidia-smi" else "", stderr="")
+        out, args = self.args("--api-key-file", self.keyfile)
+        buf = io.StringIO()
+        old = sys.argv
+        sys.argv = ["slot_bench.py"] + args
+        try:
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf), mock.patch.object(subprocess, "Popen", popen), \
+                    mock.patch.object(subprocess, "run", run):
+                mod.main()
+        finally:
+            sys.argv = old
+        self.assertEqual([c for c in called if c[0] == "Popen"], [])
+        self.assertEqual({c[1] for c in called}, {"nvidia-smi"})
+        self.assertNotIn(self.KEY, buf.getvalue())
+        with open(out) as f:
+            self.assertIsNone(json.load(f)["runs"][0]["slots"])
 
 
 if __name__ == "__main__":

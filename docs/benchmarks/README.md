@@ -40,11 +40,21 @@ You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script star
    ```
 
    The third run is only for the GPU memory (VRAM) per slot count. If the engine files belong to another user, add `--run-as thatuser` (the script then starts the engine through `sudo -n -u thatuser`).
+
+   **Another engine (vLLM, SGLang, TensorRT-LLM, any OpenAI-compatible server):** start it yourself with prefix caching off, then attach. There is no slot sweep (the engine batches on its own); say how you started it in `--settings`. This mode has not been run on a real vLLM or SGLang yet (see "Inference engines" in [tests.md](tests.md)):
+
+   ```
+   python3 -I dispatcher/tools/slot_bench.py --attach http://127.0.0.1:8000 --request-model NAME_THE_SERVER_EXPECTS --engine-name vLLM \
+     --engine-version 0.x.y --settings "max-num-seqs 32, prefix caching off" --model-name MODEL --quantization Q4_K_M --root . \
+     --mode yesno --clients 1,2,3,4,5,6,7,8 --per 6 [--api-key-file key.txt] [--vram-pid PID] --out result-yesno.json
+   ```
+
+   Run it again with `--mode summary --per 4 --out result-summary.json`. The address and the key are not written to the files.
 2. Let the machine be quiet while it runs: no other GPU work, no benchmark on a shared card.
 3. Open the JSON files and read them. They hold the GPU name and memory, the driver, the engine version line, the model name, the quantization and the numbers. They hold no host name, user name or path. Remove anything you do not want public.
 4. Open an issue with the form [Benchmark result](../../issues/new?template=benchmark.yml) and paste the files.
 
-**What a maintainer does with them:** copy the three files to `docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-yesno.json`, `-summary.json` and `-vram.json`, then run `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md`. It writes the GPU page, the model page and both tables. The test `dispatcher/tests/test_bench_page.py` fails when a page does not match its data.
+**What a maintainer does with them:** copy the three files to `docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-yesno.json`, `-summary.json` and `-vram.json`, then run `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md` (an attach result is one "engine default" column, with its settings text). It writes the GPU page, the model page and both tables. The test `dispatcher/tests/test_bench_page.py` fails when a page does not match its data.
 
 **Thanks.** Contributors of accepted results are named in the README ("Benchmark credits") and in this page, with their GitHub user name if they agree. Say "no" in the form to stay out of the list.
 

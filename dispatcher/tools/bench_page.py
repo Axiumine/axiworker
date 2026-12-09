@@ -11,6 +11,9 @@ Layout (one folder per model, one page per GPU, one chapter per quantization, th
     docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-summary.json  slot_bench.py --mode summary ... (optional)
     docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-vram.json     slot_bench.py ... --clients 1 --per 1 (optional: VRAM per slot count)
 
+A result of an engine that was started by the contributor and attached by URL (slot_bench.py --attach: vLLM, SGLang ...) has "slots": null in its
+runs: it is shown as ONE column called "engine default" (the engine decides its own concurrency), with its "settings" text under the tables.
+
 <model> and <gpu> are folder names you choose (lower case, for example bonsai-8b and rtx-pro-4000-blackwell); <quant> is the quantization as the
 file says, for example Q1_0 or Q2_0, and <engine> the inference engine as a file name, for example llama-cpp. The page shows the names the JSON files carry.
 
@@ -36,8 +39,36 @@ def load(path):
         return json.load(f)
 
 
+DEFAULT = "engine default"
+
+
+def attached(report):
+    """True for a run of slot_bench.py --attach: no slot count (slots is null), the engine's own concurrency."""
+    return any(r["slots"] is None for r in report["runs"])
+
+
 def runs_by_slots(report):
+    """{slot count: run}; an attached engine has the one key None."""
     return {r["slots"]: r for r in report["runs"]}
+
+
+def slot_label(s):
+    return DEFAULT if s is None else "%d slot%s" % (s, "" if s == 1 else "s")
+
+
+def slot_columns(keys):
+    """Column keys in order: the slot counts up, then None (engine default) at the end when any."""
+    keys = set(keys)
+    return sorted(k for k in keys if k is not None) + ([None] if None in keys else [])
+
+
+def cell(text):
+    """Free text of a report made safe for a table row or a line of a page."""
+    return " ".join(str(text).replace("|", "/").replace("`", "'").split())
+
+
+def settings_of(report):
+    return cell(report.get("settings") or next((r.get("settings") for r in report["runs"] if r.get("settings")), "") or "not given")
 
 
 def clients_of(report):
@@ -50,8 +81,8 @@ def num(v, kind):
 
 def table(report, metric, kind):
     runs = runs_by_slots(report)
-    slots = sorted(runs)
-    out = "| Clients | " + " | ".join("%d slot%s" % (s, "" if s == 1 else "s") for s in slots) + " |\n|---|" + "---|" * len(slots) + "\n"
+    slots = slot_columns(runs)
+    out = "| Clients | " + " | ".join(slot_label(s) for s in slots) + " |\n|---|" + "---|" * len(slots) + "\n"
     for c in clients_of(report):
         out += "| %d | " % c + " | ".join(num(runs[s]["clients_%d" % c][metric], kind) for s in slots) + " |\n"
     return out
@@ -59,7 +90,7 @@ def table(report, metric, kind):
 
 def at(report, clients, metric):
     runs = runs_by_slots(report)
-    return [runs[s]["clients_%d" % clients][metric] for s in sorted(runs)]
+    return [runs[s]["clients_%d" % clients][metric] for s in slot_columns(runs)]
 
 
 def gains(report, min_clients):
@@ -102,7 +133,28 @@ def heading(quant, report):
     return "%s, %s" % (quant, engine_name(report))
 
 
+def attach_line(label, rep, tokens):
+    """One "In short" bullet of an attached engine: throughput at the most clients, how it moves with the clients, p95 growth."""
+    cs = clients_of(rep)
+    run = runs_by_slots(rep)[None]
+    lo, hi = run["clients_%d" % cs[0]], run["clients_%d" % cs[-1]]
+    s = "- **%s:** %.2f requests/s with %d clients" % (label, hi["req_per_s"], cs[-1])
+    if len(cs) > 1:
+        s += " (%.2f with %d client%s)" % (lo["req_per_s"], cs[0], "" if cs[0] == 1 else "s")
+    if tokens:
+        s += ", %d answer tokens/s in all" % hi["answer_tok_per_s_total"]
+    s += ".\n"
+    if len(cs) > 1:
+        s += "  The slowest 5%% (p95) go from %.1f s with %d client%s to %.1f s with %d clients.\n" % (lo["p95_s"], cs[0], "" if cs[0] == 1 else "s", hi["p95_s"], cs[-1])
+    else:
+        s += "  The slowest 5%% (p95) take %.1f s.\n" % hi["p95_s"]
+    return s
+
+
 def headline(yes, summ):
+    if attached(yes):
+        return attach_line("Yes/no checks", yes, False) + (attach_line("Long answers (summaries)", summ, True) if summ else "") + (
+            "- The engine decides its own concurrency (settings: %s), so there is no slot comparison.\n" % settings_of(yes))
     lines = []
     top = max(clients_of(yes))
     ys = at(yes, top, "req_per_s")
@@ -122,21 +174,35 @@ def headline(yes, summ):
 def chapter(slug, key, yes, summ, vram):
     quant, eng = key
     hw = yes["hardware"]
+    att = attached(yes)
     ctx = yes["runs"][0].get("context_per_slot", 8192)
     s = "## %s\n\n| | |\n|---|---|\n| Date | %s |\n| GPU | %s, %s, driver %s |\n| Inference engine | %s (%s) |\n| Model | %s, quantization %s |\n" % (
         heading(quant, yes), yes.get("date", ""), hw["gpu"], hw["gpu_memory"], hw["driver"], engine_name(yes), hw["engine_version"], yes["model"], quant)
-    s += "| Test server | a second `llama-server` on a spare port, context %d tokens per slot, all layers on the GPU |\n" % ctx
+    if att:
+        s += "| Test server | an engine the contributor started and attached by URL (the script did not start it); no slot count: the engine decides its own concurrency |\n"
+        s += "| Engine settings | %s |\n| Prompt cache | %s |\n" % (settings_of(yes), cell(yes.get("prompt_cache", DEFAULT)))
+    else:
+        s += "| Test server | a second `llama-server` on a spare port, context %d tokens per slot, all layers on the GPU |\n" % ctx
     s += "| Yes/no run | %s |\n" % yes.get("note", "")
     if summ:
         s += "| Summary run | %s |\n" % summ.get("note", "")
     s += "\n### In short\n\n" + headline(yes, summ)
+    note = ("\nEngine settings as run: %s. Prefix caching and batching are the engine's own.\n" % settings_of(yes)) if att else ""
     s += "\n### Yes/no checks\n\nRequests per second (higher is better):\n\n" + table(yes, "req_per_s", "rps")
-    s += "\np95 latency, the slowest 5% of requests (lower is better):\n\n" + table(yes, "p95_s", "p95")
+    s += "\np95 latency, the slowest 5% of requests (lower is better):\n\n" + table(yes, "p95_s", "p95") + note
     if summ:
         s += "\n### Long answers (summaries)\n\nRequests per second (higher is better):\n\n" + table(summ, "req_per_s", "rps")
         s += "\nAnswer tokens per second, all clients together:\n\n" + table(summ, "answer_tok_per_s_total", "tps")
-        s += "\np95 latency, the slowest 5% of requests (lower is better):\n\n" + table(summ, "p95_s", "p95")
-    if vram:
+        s += "\np95 latency, the slowest 5% of requests (lower is better):\n\n" + table(summ, "p95_s", "p95") + note
+    if att:
+        src = (vram or yes)["runs"][0]
+        v = src.get("vram_mib_peak") or src.get("vram_mib_after_warmup")
+        s += "\n### GPU memory (VRAM)\n\n"
+        if v:
+            s += "Measured with `nvidia-smi` for the engine's process (and its child processes), highest value seen during the test:\n\n| Engine | VRAM |\n|---|---|\n| %s | %s MiB |\n" % (engine_name(yes), format(v, ","))
+        else:
+            s += "Not measured: the run had no `--vram-pid` (or `nvidia-smi` did not list the engine's process).\n"
+    elif vram:
         runs = sorted(vram["runs"], key=lambda r: r["slots"])
         s += "\n### GPU memory (VRAM)\n\nMeasured with `nvidia-smi` on the test server after the warm-up request (context %d tokens per slot):\n\n" % runs[0]["context_per_slot"]
         s += "| Slots | VRAM of the engine | Per extra slot |\n|---|---|---|\n"
@@ -167,8 +233,8 @@ def model_page(model_dir, pages):
     first = next(iter(next(iter(pages.values())).values()))[0]
     s = "# %s\n\n<!-- generated by dispatcher/tools/bench_page.py: do not edit by hand -->\n\n" % first["model"]
     s += "Slot benchmarks of this model, one page per GPU with a chapter for each quantization and inference engine. The tests are described in [../tests.md](../tests.md).\n\n"
-    slots = sorted({sl for qs in pages.values() for y, _, _ in qs.values() for sl in runs_by_slots(y)})
-    s += "| GPU | Memory | Quantization | Engine | Test (requests/s, most clients) | " + " | ".join("%d slot%s" % (x, "" if x == 1 else "s") for x in slots) + " | Page |\n|---|---|---|---|---|" + "---|" * len(slots) + "---|\n"
+    slots = slot_columns({sl for qs in pages.values() for y, _, _ in qs.values() for sl in runs_by_slots(y)})
+    s += "| GPU | Memory | Quantization | Engine | Test (requests/s, most clients) | " + " | ".join(slot_label(x) for x in slots) + " | Page |\n|---|---|---|---|---|" + "---|" * len(slots) + "---|\n"
     for gslug, qs in pages.items():
         for (quant, eng), (yes, summ, _) in sorted(qs.items()):
             for label, rep in (("yes/no checks", yes), ("summaries", summ)):
@@ -194,8 +260,8 @@ def rows(model_slug, pages, prefix):
 
 
 def index_table(all_rows, with_link):
-    slots = sorted({s for r in all_rows for s in r[7]})
-    head = "| Model | Quantization | Engine | GPU (memory) | Test, most clients, requests/s | " + " | ".join("%d slot%s" % (s, "" if s == 1 else "s") for s in slots) + (" | Page |" if with_link else " |") + "\n"
+    slots = slot_columns({s for r in all_rows for s in r[7]})
+    head = "| Model | Quantization | Engine | GPU (memory) | Test, most clients, requests/s | " + " | ".join(slot_label(s) for s in slots) + (" | Page |" if with_link else " |") + "\n"
     head += "|---|---|---|---|---|" + "---|" * len(slots) + ("---|" if with_link else "") + "\n"
     body = ""
     for model, quant, eng, gpu, mem, label, top, vals, link in all_rows:

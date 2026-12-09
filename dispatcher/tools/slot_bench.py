@@ -11,6 +11,18 @@ JSON line per slot count. The prompts are chunks of text files under --root (abo
 --mode summary a summary of about 150 words per chunk, answer up to 300 tokens (decode-bound, like local_summarize)
 --run-as USER  start the engine through `sudo -n -u USER` (when the engine files belong to another user); the engine's folder is added to
                LD_LIBRARY_PATH. The context of the test server is 8,192 tokens per slot. Standard library only.
+
+ATTACH mode: test ANOTHER engine (vLLM, SGLang, TensorRT-LLM, any server that speaks the OpenAI chat-completions API). The script then starts
+and stops nothing: you start the engine yourself and give its address. It sweeps --clients only, because such engines batch requests
+continuously and have no fixed slot count; the engine decides its own concurrency (say how you set it in --settings).
+
+    python3 -I dispatcher/tools/slot_bench.py --attach http://127.0.0.1:8000 --request-model MODEL_NAME_THE_SERVER_EXPECTS \
+      --engine-name vLLM --engine-version 0.x.y --settings "max-num-seqs 32" --quantization Q4_K_M --model-name MyModel \
+      --root . --mode yesno --clients 1,2,4,8 --api-key-file key.txt --out result-yesno.json
+
+For numbers that can be compared, start the engine with its PREFIX CACHING OFF: the script sends no llama.cpp `cache_prompt` field in attach
+mode (the report says "prompt_cache": "engine default"). --vram-pid PID adds the GPU memory of that process (and its child processes) from
+nvidia-smi; without it the report has no VRAM. The attach address, the key and every path stay out of the report.
 """
 import argparse
 import glob
@@ -30,8 +42,9 @@ QUESTIONS = ("Does this text contain a hard-coded password, API key or token?", 
              "Does this text swallow an exception silently?", "Does this text contain a shell command with sudo?")
 
 
-def hardware(engine, run_as=""):
-    """GPU model, memory and driver, and the engine's version line: what makes results comparable. No host name, user name, path or address."""
+def hardware(engine, run_as="", version=None):
+    """GPU model, memory and driver, and the engine's version line: what makes results comparable. No host name, user name, path or address.
+    version: a text given by the user (attach mode): the engine is not run then."""
     info = {}
     try:
         out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader"], capture_output=True, text=True, timeout=15).stdout
@@ -39,6 +52,9 @@ def hardware(engine, run_as=""):
         info.update({"gpu": name, "gpu_memory": mem, "driver": drv})
     except Exception:
         info["gpu"] = "unknown (nvidia-smi not available)"
+    if version is not None:
+        info["engine_version"] = version[:120] or "unknown"
+        return info
     try:
         lib = os.path.dirname(os.path.abspath(engine)) + ":/usr/local/cuda/lib64"
         cmd = (["sudo", "-n", "-u", run_as, "env", "LD_LIBRARY_PATH=" + lib] if run_as else []) + [engine, "--version"]
@@ -70,6 +86,38 @@ def vram_of_port(port):
         return None
 
 
+def vram_of_pid(pid):
+    """GPU memory in MiB of this process and its child processes (vLLM and SGLang run one worker process per GPU), or None."""
+    try:
+        parents = {}
+        for d in os.listdir("/proc"):
+            if d.isdigit():
+                try:
+                    with open("/proc/%s/stat" % d) as f:
+                        parents[int(d)] = int(f.read().rsplit(")", 1)[1].split()[1])
+                except (OSError, ValueError, IndexError):
+                    pass
+
+        def mine(p):
+            for _ in range(64):
+                if p == pid:
+                    return True
+                p = parents.get(p, 0)
+                if p <= 1:
+                    return False
+            return False
+        out = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"], capture_output=True,
+                             text=True, timeout=15).stdout
+        total = 0
+        for line in out.splitlines():
+            p, mem = [x.strip() for x in line.split(",")]
+            if mine(int(p)):
+                total += int(mem)
+        return total or None
+    except Exception:
+        return None
+
+
 def guess_quant(path):
     """The quantization named in a GGUF file name (Q1_0, PQ2_0, Q4_K_M, IQ3_XS, BF16 ...), or "unknown"."""
     m = re.search(r"(?<![A-Za-z0-9])((?:[IP]?Q\d(?:_[A-Z0-9]+)*)|BF16|F16|F32)(?![A-Za-z0-9])", os.path.basename(path), re.I)
@@ -85,17 +133,27 @@ def load_text(root):
     return text
 
 
-def request(url, prompt, max_tokens, cache_prompt=True):
-    body = json.dumps({"model": "bench", "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0,
-                       "cache_prompt": cache_prompt}).encode()
+def request(url, prompt, max_tokens, cache_prompt=True, model="bench", key=""):
+    """One chat completion. cache_prompt None: the field is not sent (attach mode: it is llama.cpp specific). key: Bearer key, never printed."""
+    fields = {"model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0}
+    if cache_prompt is not None:
+        fields["cache_prompt"] = cache_prompt
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = "Bearer " + key
     t0 = time.time()
-    with urllib.request.urlopen(urllib.request.Request(url, body, {"Content-Type": "application/json"}), timeout=300) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, json.dumps(fields).encode(), headers), timeout=300) as r:
         d = json.load(r)
-    return time.time() - t0, d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
+    try:
+        return time.time() - t0, d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
+    except (KeyError, TypeError):
+        raise RuntimeError("the answer has no usage.prompt_tokens / usage.completion_tokens")
 
 
-def run(url, text, mode, case, clients, per, shared):
-    lat, toks, outs, lock = [], [], [], threading.Lock()
+def run(target, text, mode, case, clients, per, shared):
+    """target: {"url", "model", "key", "cache": True/False, or None to send no cache_prompt field}."""
+    url = target["url"]
+    lat, toks, outs, errors, lock = [], [], [], [], threading.Lock()
     max_tokens = 4 if mode == "yesno" else 300
 
     def chunk(rng):
@@ -111,7 +169,12 @@ def run(url, text, mode, case, clients, per, shared):
             if not shared:
                 c = chunk(rng)
             ask = QUESTIONS[k % len(QUESTIONS)] + " Answer YES or NO." if mode == "yesno" else "Summarize the text above in about 150 words."
-            dt, pt, ct = request(url, c + "\n\n" + ask, max_tokens, cache_prompt=shared)
+            try:
+                dt, pt, ct = request(url, c + "\n\n" + ask, max_tokens, None if target["cache"] is None else shared, target["model"], target["key"])
+            except Exception as e:
+                with lock:
+                    errors.append("%s: %s" % (type(e).__name__, e))
+                return
             with lock:
                 lat.append(dt)
                 toks.append(pt)
@@ -124,6 +187,8 @@ def run(url, text, mode, case, clients, per, shared):
     for t in threads:
         t.join()
     wall = time.time() - t0
+    if errors:
+        sys.exit("a request failed (%d of %d clients): %s" % (len(errors), clients, errors[0]))
     lat.sort()
     n = len(lat)
     return {"requests": n, "wall_s": round(wall, 1), "req_per_s": round(n / wall, 2), "p50_s": round(lat[n // 2], 2),
@@ -131,30 +196,105 @@ def run(url, text, mode, case, clients, per, shared):
             "avg_answer_tokens": int(statistics.mean(outs)), "answer_tok_per_s_total": round(sum(outs) / wall)}
 
 
+def sweep(target, text, a, result, vram):
+    """Run every --clients case against target, add the numbers to result; vram() gives the engine's GPU memory in MiB or None."""
+    peak = result["vram_mib_after_warmup"]
+    for case, c in enumerate(int(x) for x in a.clients.split(",")):
+        result["clients_%d" % c] = run(target, text, a.mode, case, c, a.per, a.shared_prefix)
+        peak = max(peak or 0, vram() or 0) or None
+    result["vram_mib_peak"] = peak
+
+
+def attach_main(a, text):
+    """Attach mode: the engine is already running, we only send load to it. Nothing is started or stopped."""
+    missing = [o for o, v in (("--request-model", a.request_model), ("--engine-name", a.engine_name), ("--quantization", a.quantization)) if not v]
+    if missing:
+        sys.exit("attach mode needs " + ", ".join(missing))
+    for opt, v in (("--engine", a.engine), ("--model", a.model), ("--run-as", a.run_as), ("--slots", a.slots)):
+        if v:
+            sys.exit("%s does not work with --attach (the engine is not started; its own concurrency is not set here)" % opt)
+    if not re.match(r"https?://[^/\s]+", a.attach):
+        sys.exit("--attach needs a base URL such as http://127.0.0.1:8000")
+    base = a.attach.rstrip("/")
+    url = base + ("/chat/completions" if base.endswith("/v1") else "/v1/chat/completions")
+    model_name = a.model_name
+    if not model_name:
+        if a.request_model.startswith(("/", "~", ".")) or "\\" in a.request_model:
+            sys.exit("--request-model looks like a path: give --model-name, so no path reaches the report")
+        model_name = a.request_model
+    key = ""
+    if a.api_key_file:
+        with open(a.api_key_file) as f:
+            key = f.read().strip()
+    labels = [a.engine_name, a.engine_version, a.settings, a.quantization, model_name]
+    for needle in (base, re.sub(r"^https?://", "", base), key):
+        if needle and any(needle in x for x in labels):
+            sys.exit("a label (engine name, version, settings, model name) holds the attach address or the key: the report must not")
+    target = {"url": url, "model": a.request_model, "key": key, "cache": None}
+    try:
+        request(url, text[:9000] + "\nWarm up. Answer in one line.", 8, None, a.request_model, key)
+    except Exception as e:
+        sys.exit("the warm-up request failed: %s: %s" % (type(e).__name__, e))
+    vram = (lambda: vram_of_pid(a.vram_pid)) if a.vram_pid else (lambda: None)
+    result = {"slots": None, "settings": a.settings, "attached": True, "mode": a.mode, "shared_prefix": a.shared_prefix, "prompt_cache": "engine default",
+              "vram_mib_after_warmup": vram()}
+    sweep(target, text, a, result, vram)
+    print(json.dumps(result), flush=True)
+    report = {"format": 1, "hardware": hardware("", version=a.engine_version), "model": model_name, "quantization": a.quantization, "engine": a.engine_name,
+              "mode": a.mode, "shared_prefix": a.shared_prefix, "attached": True, "settings": a.settings, "prompt_cache": "engine default", "runs": [result]}
+    return report
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--engine", required=True, help="path of llama-server")
-    ap.add_argument("--model", required=True, help="GGUF model file")
+    ap.add_argument("--engine", default="", help="path of llama-server (required unless --attach)")
+    ap.add_argument("--model", default="", help="GGUF model file (required unless --attach)")
     ap.add_argument("--root", default=".", help="folder whose text files make the prompts (default: current folder)")
     ap.add_argument("--mode", choices=("yesno", "summary"), default="yesno")
-    ap.add_argument("--slots", default="1,2,4", help="slot counts to test, comma separated (default 1,2,4)")
+    ap.add_argument("--slots", default="", help="slot counts to test, comma separated (default 1,2,4; not with --attach)")
     ap.add_argument("--clients", default="8,1", help="numbers of concurrent clients to test, comma separated (default 8,1)")
     ap.add_argument("--per", type=int, default=6, help="requests per client (default 6)")
     ap.add_argument("--port", type=int, default=8095, help="spare port for the test server (default 8095; never the dispatcher's or the model's)")
     ap.add_argument("--run-as", default="", help="start the engine as this user through sudo -n")
-    ap.add_argument("--quantization", default="", help="quantization of the model for the report, for example Q1_0 (default: found in the file name)")
-    ap.add_argument("--engine-name", default="llama.cpp", help="inference engine for the report, for example \"llama.cpp (PrismML build)\" (default llama.cpp; this script starts llama-server)")
-    ap.add_argument("--model-name", default="", help="name of the model for the report, for example Bonsai-8B-Q1_0 (default: the file name)")
+    ap.add_argument("--quantization", default="", help="quantization of the model for the report, for example Q1_0 (default: found in the file name; required with --attach)")
+    ap.add_argument("--engine-name", default="", help="inference engine for the report, for example \"llama.cpp (PrismML build)\" (default llama.cpp; required with --attach, for example vLLM)")
+    ap.add_argument("--model-name", default="", help="name of the model for the report, for example Bonsai-8B-Q1_0 (default: the file name; with --attach: the --request-model)")
     ap.add_argument("--out", default="", help="also write the whole result as one JSON file (for docs/benchmarks/README.md, section Send your result)")
-    ap.add_argument("--shared-prefix", action="store_true", help="each client keeps one chunk and only changes the question (prompt cache on, like local_checklist); without it every request has a new chunk and the prompt cache is off")
+    ap.add_argument("--shared-prefix", action="store_true", help="each client keeps one chunk and only changes the question (prompt cache on, like local_checklist); without it every request has a new chunk and the prompt cache is off (with --attach: only the prompts change, the engine's caching is its own)")
+    g = ap.add_argument_group("attach mode (an engine you started yourself: vLLM, SGLang, TensorRT-LLM, any OpenAI-compatible server)")
+    g.add_argument("--attach", default="", metavar="BASE_URL", help="base URL of the running server, for example http://127.0.0.1:8000. Nothing is started or stopped. The address is NOT copied into the report")
+    g.add_argument("--request-model", default="", help="the model name the server expects in the request (required with --attach)")
+    g.add_argument("--api-key-file", default="", help="file with the Bearer key, read when the script runs, never printed or written to the report")
+    g.add_argument("--engine-version", default="", help="engine version, free text, for the report (for example 0.11.0)")
+    g.add_argument("--settings", default="", help="the engine's own concurrency settings as you ran it, copied into the report (for example \"max-num-seqs 32\"). Start the engine with prefix caching OFF for comparable numbers")
+    g.add_argument("--vram-pid", type=int, default=0, help="PID of the engine process: its GPU memory (and its child processes') is read from nvidia-smi; without it the report has no VRAM")
     a = ap.parse_args()
     text = load_text(a.root)
+    if a.attach:
+        report = attach_main(a, text)
+    else:
+        if not (a.engine and a.model):
+            ap.error("--engine and --model are required (or use --attach to test a server that is already running)")
+        for opt, v in (("--request-model", a.request_model), ("--api-key-file", a.api_key_file), ("--engine-version", a.engine_version),
+                       ("--settings", a.settings), ("--vram-pid", a.vram_pid)):
+            if v:
+                ap.error("%s needs --attach" % opt)
+        report = bench_llama_server(a, text)
+    if a.out:
+        with open(a.out, "w") as f:
+            json.dump(report, f, indent=2)
+            f.write("\n")
+        print("wrote " + a.out + " (GPU, memory, driver, engine version, model name and the numbers: no host name, user name or path)")
+
+
+def bench_llama_server(a, text):
+    """The default mode: start our own llama-server once per slot count and test it."""
     url = "http://127.0.0.1:%d/v1/chat/completions" % a.port
     engine_dir = os.path.dirname(os.path.abspath(a.engine))
     report = {"format": 1, "hardware": hardware(a.engine, a.run_as), "model": a.model_name or os.path.splitext(os.path.basename(a.model))[0], "quantization": a.quantization or guess_quant(a.model),
-              "engine": a.engine_name, "mode": a.mode,
+              "engine": a.engine_name or "llama.cpp", "mode": a.mode,
               "shared_prefix": a.shared_prefix, "runs": []}
-    for slots in [int(x) for x in a.slots.split(",")]:
+    for slots in [int(x) for x in (a.slots or "1,2,4").split(",")]:
         env_part = ["env", "LD_LIBRARY_PATH=%s:/usr/local/cuda/lib64" % engine_dir, "CUDA_VISIBLE_DEVICES=0"]
         cmd = (["sudo", "-n", "-u", a.run_as] + env_part if a.run_as else []) + [a.engine, "-m", a.model, "--host", "127.0.0.1", "--port", str(a.port),
                "-c", str(8192 * slots), "-np", str(slots), "-ngl", "99", "-t", "4", "--jinja", "--no-webui"]
@@ -172,12 +312,7 @@ def main():
             request(url, text[:9000] + "\nWarm up. Answer in one line.", 8, cache_prompt=False)
             result = {"slots": slots, "mode": a.mode, "shared_prefix": a.shared_prefix, "context_per_slot": 8192,
                       "vram_mib_after_warmup": vram_of_port(a.port)}
-            peak = result["vram_mib_after_warmup"]
-            for case, c in enumerate(int(x) for x in a.clients.split(",")):
-                result["clients_%d" % c] = run(url, text, a.mode, case, c, a.per, a.shared_prefix)
-                now = vram_of_port(a.port)
-                peak = max(peak or 0, now or 0) or None
-            result["vram_mib_peak"] = peak
+            sweep({"url": url, "model": "bench", "key": "", "cache": True}, text, a, result, lambda: vram_of_port(a.port))
             print(json.dumps(result), flush=True)
             report["runs"].append(result)
         finally:
@@ -192,11 +327,7 @@ def main():
                 proc.wait(timeout=30)
             except subprocess.TimeoutExpired:
                 proc.kill()
-    if a.out:
-        with open(a.out, "w") as f:
-            json.dump(report, f, indent=2)
-            f.write("\n")
-        print("wrote " + a.out + " (GPU, memory, driver, engine version, model name and the numbers: no host name, user name or path)")
+    return report
 
 
 if __name__ == "__main__":
