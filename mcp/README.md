@@ -122,7 +122,7 @@ and `local_status` says so in `config.config_notes`. `key_file` from the file mu
 | `LOCALWORKER_NODE` | `command -v node` | Only for the reminder hook: the node binary to use when `node` is not on the hook's `PATH` (a version manager) |
 | `LOCALWORKER_ROOTS` | none | Extra directories files may be read from, colon separated (the session directory is always allowed) |
 | `LOCALWORKER_CONFIG` | `~/.config/localworker/config.json` | Path of the shared config file |
-| `LOCALWORKER_CONCURRENCY` | `1` | Requests in flight per session. The model serves one request at a time (single slot) and about 30 sessions queue behind it, so more parallelism per session only lengthens the queue |
+| `LOCALWORKER_CONCURRENCY` | `1` | Requests in flight per session. The model serves one request at a time (single slot) and many sessions queue behind it, so more parallelism per session only lengthens the queue |
 | `LOCALWORKER_CTX_CHARS` | `40000` | Chunk size in characters (about 12k tokens: the server needs at least that much context per slot; `local_status` warns). **CPU-only worker: use `12000`** (about 3.5k tokens), see "Sizing llama-server" below |
 | `LOCALWORKER_TIMEOUT_S` | `300` | Per-request timeout. It covers the wait in the queue in front of the single slot; a request that times out is retried once, then reported as not processed (worker busy), not as an error |
 | `LOCALWORKER_DEADLINE_S` | `600` | Deadline per tool call, then the rest is reported as not processed (`LOCALWORKER_TOTAL_TIMEOUT_S` is the old name and still read) |
@@ -146,11 +146,11 @@ flowchart LR
     R -.-> D
 ```
 
-Typical setup: the model processes ONE request at a time (`llama-server -np 1`). Up to about 30 agent sessions use it
+Typical setup: the model processes ONE request at a time (`llama-server -np 1`). Many agent sessions use it
 at once, each with its own MCP server process, so requests queue in front of the slot.
 
 - **One request per session**: `LOCALWORKER_CONCURRENCY=1`, no parallelism inside a session. Each session has at most one
-  request in the queue, so the queue holds at most about 30 requests and a session with many items cannot crowd out the
+  request in the queue, so the queue holds at most one request per session and a session with many items cannot crowd out the
   others. Even a session set to 4 only gets 4 of every 33 turns (tested).
 - **Long waits are normal**: the per-request timeout (300 s) covers the queue wait. Whatever the deadline
   (`LOCALWORKER_DEADLINE_S`, default 10 min) does not allow comes back as partial results with `not_processed`

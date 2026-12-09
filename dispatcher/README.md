@@ -1,7 +1,7 @@
 # LLM request dispatcher
 
 A small asyncio service that sits in front of local inference-engine models (llama.cpp's `llama-server` in the reference setup) and lets **one request at a time** reach each model.
-About 30 agent sessions (for example through the localworker MCP server) send OpenAI-style requests to one address; the dispatcher routes
+Many agent sessions (for example through the localworker MCP server) send OpenAI-style requests to one address; the dispatcher routes
 them by the `model` field to the queue of that model (one queue per model; the example has one, LIGHT), orders them fairly, and answers each caller.
 
 ```mermaid

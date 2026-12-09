@@ -83,7 +83,7 @@ function makeConfig(env) {
     model: str('LOCALWORKER_MODEL', 'model', ''),
     keyFile,
     roots, rootsDropped, deny, configNotes: notes,
-    concurrency: intEnv(env, 'LOCALWORKER_CONCURRENCY', 1, 1, 32),   // per session: the model serves ONE request at a time (single slot) and ~30 sessions queue behind it
+    concurrency: intEnv(env, 'LOCALWORKER_CONCURRENCY', 1, 1, 32),   // per session: the model serves ONE request at a time (single slot) and many sessions queue behind it
     clientId: String(env.CLAUDE_SESSION_ID || `pid-${process.pid}`).replace(/[^A-Za-z0-9._:-]/g, '_').slice(0, 64),
     ctxChars: intEnv(env, 'LOCALWORKER_CTX_CHARS', cfgCtx, 1000, 2000000),
     timeoutMs: intEnv(env, 'LOCALWORKER_TIMEOUT_S', 300, 1, 3600) * 1000,   // covers the wait in the queue in front of the single slot
