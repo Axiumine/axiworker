@@ -17,7 +17,7 @@ Axiumine, axiworker, llm, llama.cpp, queue, dispatcher, prometheus, node_exporte
 
 ## Description (README, Markdown)
 
-A small local model (one request at a time; reference engine llama.cpp) does the cheap, high-volume work of many coding-agent sessions. [Axiworker](https://github.com/Axiumine/axiworker) puts a fair queue, the dispatcher, in front of it. This dashboard answers the first question an operator has: **how long do sessions wait?** It also shows whether the model is saturated, what goes wrong, how fast the model is, and whether the exporter is alive.
+A small local model (a few requests at a time, one by default; reference engine llama.cpp) does the cheap, high-volume work of many coding-agent sessions. [Axiworker](https://github.com/Axiumine/axiworker) puts a fair queue, the dispatcher, in front of it. This dashboard answers the first question an operator has: **how long do sessions wait?** It also shows whether the model is saturated, what goes wrong, how fast the model is, and whether the exporter is alive.
 
 **What it shows** (52 panels, seven rows)
 

@@ -133,7 +133,7 @@ process.stdin.on('data', (chunk) => {
   }
 });
 let closing = false;
-function shutdown() {   // session closed: free the single slot at once, then leave
+function shutdown() {   // session closed: free the slot at once, then leave
   if (closing) return; closing = true;
   for (const c of calls.values()) c.cancel();
   const t0 = Date.now(); const iv = setInterval(() => { if (inflight === 0 || Date.now() - t0 > 2000) { clearInterval(iv); ctx.close(); process.exit(0); } }, 25);

@@ -83,10 +83,10 @@ function makeConfig(env) {
     model: str('LOCALWORKER_MODEL', 'model', ''),
     keyFile,
     roots, rootsDropped, deny, configNotes: notes,
-    concurrency: intEnv(env, 'LOCALWORKER_CONCURRENCY', 1, 1, 32),   // per session: the model serves ONE request at a time (single slot) and many sessions queue behind it
+    concurrency: intEnv(env, 'LOCALWORKER_CONCURRENCY', 1, 1, 32),   // per session: the model has a few slots (one by default) and many sessions queue behind them
     clientId: String(env.CLAUDE_SESSION_ID || `pid-${process.pid}`).replace(/[^A-Za-z0-9._:-]/g, '_').slice(0, 64),
     ctxChars: intEnv(env, 'LOCALWORKER_CTX_CHARS', cfgCtx, 1000, 2000000),
-    timeoutMs: intEnv(env, 'LOCALWORKER_TIMEOUT_S', 300, 1, 3600) * 1000,   // covers the wait in the queue in front of the single slot
+    timeoutMs: intEnv(env, 'LOCALWORKER_TIMEOUT_S', 300, 1, 3600) * 1000,   // covers the wait in the queue in front of the slots
     deadlineMs: intEnv(env, 'LOCALWORKER_DEADLINE_S', intEnv(env, 'LOCALWORKER_TOTAL_TIMEOUT_S', 600, 5, 36000), 5, 36000) * 1000,   // per tool call; the rest is reported as not processed
     backoffBaseMs: 500, backoffCapMs: 5000,       // busy server: jittered exponential backoff
     downAfterMs: intEnv(env, 'LOCALWORKER_DOWN_AFTER_S', 45, 1, 3600) * 1000,   // refused/unreachable for this long mid-run = worker is gone, not busy
@@ -632,7 +632,7 @@ function createContext(cfg, opts) {
     close: () => sockets.destroy(),
   };
 }
-// A tool call (one MCP request): jobs register here so a cancel or a closed session stops every request at once and frees the single slot.
+// A tool call (one MCP request): jobs register here so a cancel or a closed session stops every request at once and frees the slot.
 function makeCall() {
   const call = { cancelled: false, jobs: new Set(), cancel() { call.cancelled = true; for (const j of [...call.jobs]) j.cancel(); } };
   return call;

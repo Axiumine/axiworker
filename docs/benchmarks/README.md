@@ -5,32 +5,31 @@ We want the same tests on other GPUs, so the numbers can be compared. See "Send 
 
 | Benchmark | Question | Result on the reference machine |
 |---|---|---|
-| [Slots for yes/no checks](slots-yes-no.md) | Do 2 or 4 slots serve more checks per second? | No: 1.83, 1.80, 1.78 requests/s (1, 2, 4 slots) |
-| [Slots for long answers](slots-long-answers.md) | Do 2 or 4 slots serve more summaries per second? | Somewhat: 0.99, 1.17, 1.35 requests/s with 4 clients (+36% at 4 slots) |
+| [Slots for yes/no checks](slots-yes-no.md) | Do 2, 3 or 4 slots serve more checks per second? | No: about 1.8 requests/s at every slot count, and a slower tail with more slots |
+| [Slots for long answers](slots-long-answers.md) | Do 2, 3 or 4 slots serve more summaries per second? | A little: 0.84, 0.94, 1.00, 1.03 requests/s with 8 clients (+19 to 23% at 3 to 4 slots) |
 
-Reference machine: NVIDIA RTX PRO 4000 Blackwell (24 GB), llama.cpp b12303 (PrismML build), Bonsai-8B Q1_0.
+Reference machine: NVIDIA RTX PRO 4000 Blackwell (24 GB), llama.cpp b12303 (PrismML build), Bonsai-8B Q1_0. The default is 1 slot (`MODEL_PARALLEL=1`).
 
 ## Results from other machines
 
-| GPU (memory) | Engine | Model | Test | 1 slot | 2 slots | 4 slots | By |
-|---|---|---|---|---|---|---|---|
-| RTX PRO 4000 Blackwell (24 GB) | llama.cpp b12303 | Bonsai-8B Q1_0 | yes/no, 8 clients, requests/s | 1.83 | 1.80 | 1.78 | the maintainers |
-| RTX PRO 4000 Blackwell (24 GB) | llama.cpp b12303 | Bonsai-8B Q1_0 | summaries, 4 clients, requests/s | 0.99 | 1.17 | 1.35 | the maintainers |
-| RTX PRO 4000 Blackwell (24 GB) | llama.cpp b12303 | Bonsai-8B Q1_0 | summaries, 8 clients, requests/s | 0.89 | 0.95 | 1.05 | the maintainers |
+| GPU (memory) | Engine | Model | Test (8 clients, requests/s) | 1 slot | 2 slots | 3 slots | 4 slots | By |
+|---|---|---|---|---|---|---|---|---|
+| RTX PRO 4000 Blackwell (24 GB) | llama.cpp b12303 | Bonsai-8B Q1_0 | yes/no checks | 1.80 | 1.78 | 1.77 | 1.79 | the maintainers |
+| RTX PRO 4000 Blackwell (24 GB) | llama.cpp b12303 | Bonsai-8B Q1_0 | summaries | 0.84 | 0.94 | 1.00 | 1.03 | the maintainers |
 
 The files behind the table are in [`data/`](data/). A row is added when a result passes the checks below.
 
 ## Send your result
 
-You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script starts its own server on a spare port (default 8095), so your running worker is not touched. It takes a few minutes per test.
+You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script starts its own server on a spare port (default 8095), so your running worker is not touched. It takes about 10 minutes per test.
 
 1. Get the repository and run the two tests (replace the paths):
 
    ```
    python3 -I dispatcher/tools/slot_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --root . \
-     --mode yesno --slots 1,2,4 --clients 8,1 --per 6 --out result-yesno.json
+     --mode yesno --slots 1,2,3,4 --clients 1,2,3,4,5,6,7,8 --per 6 --out result-yesno.json
    python3 -I dispatcher/tools/slot_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --root . \
-     --mode summary --slots 1,2,4 --clients 8,4,1 --per 4 --out result-summary.json
+     --mode summary --slots 1,2,3,4 --clients 1,2,3,4,5,6,7,8 --per 4 --out result-summary.json
    ```
 
    If the engine files belong to another user, add `--run-as thatuser` (the script then starts the engine through `sudo -n -u thatuser`).

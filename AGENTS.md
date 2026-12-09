@@ -27,7 +27,7 @@ flowchart LR
 - Changes that a user, an operator or Grafana can see (metrics, config keys, tables, units, dashboards, tool output) update `CHANGELOG.md` in the same commit.
 
 ## Invariants that must not break
-- **One request in the model at a time**, per model (`-np 1`); concurrency is handled by the dispatcher queue, never by more slots.
+- **The dispatcher decides how many requests are in the model**: `parallel` per queue (`MODEL_PARALLEL`, default 1) and it must equal `llama-server -np`. The model never gets more concurrent requests than slots; everything else waits in the dispatcher's fair queue.
 - **The model stays on the GPU.** No silent CPU fallback; the unit refuses to start without a GPU.
 - **Metadata only.** Logs, metrics, spool and database rows hold ids, times and counts, never prompts, answers, keys or tokens.
 - **Secrets never in the repository or in output.** Keys are read from files at run time (systemd `LoadCredential=`), never printed.

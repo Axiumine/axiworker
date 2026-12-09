@@ -24,7 +24,7 @@ ENGINE_KEY_FILE=/etc/axiworker/engine.key
 # Context of each slot, in tokens. The unit starts llama-server with -c MODEL_CONTEXT x MODEL_PARALLEL. default 16384
 #MODEL_CONTEXT=16384
 # Requests the model serves at the same time (llama-server -np), 1 to 16. The dispatcher gets the same number (queues.LIGHT.parallel).
-# 1 = one at a time (default). 3 or 4 serve long answers (summaries) 20 to 40 % faster; short yes/no checks gain nothing (see
+# 1 = one at a time (default). 3 or 4 serve long answers (summaries) about 17 to 29 % faster; short yes/no checks gain nothing (see
 # docs/benchmarks). More slots need more GPU memory (the context grows with them). Changing it needs the installer WITHOUT --skip-gpu
 # (the unit's -np), and --update-limits (or --replace-config) for an existing dispatcher config.json. default 1
 #MODEL_PARALLEL=1

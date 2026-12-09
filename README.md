@@ -28,7 +28,7 @@ sequenceDiagram
     participant E as Inference engine (GPU)
     A->>M: local_checklist: files + yes/no questions
     M->>D: requests, X-Client-Id = session
-    D->>E: one request at a time, fair per session
+    D->>E: up to N requests at once (default 1), fair per session
     E-->>D: YES / NO per check
     D-->>M: answers
     M-->>A: only the flagged and unsure items
@@ -40,8 +40,8 @@ sequenceDiagram
 ```mermaid
 flowchart TD
     A["Agent sessions"] -->|"MCP tools, X-Client-Id = session"| M["MCP client (mcp/)"]
-    M -->|"HTTP"| D["Dispatcher :8090<br/>one request at a time, fair per session,<br/>priorities, deadlines"]
-    D -->|"1 slot"| E["Inference engine :8091<br/>the model stays on the GPU"]
+    M -->|"HTTP"| D["Dispatcher :8090<br/>at most N requests in the model (default 1),<br/>fair per session, priorities, deadlines"]
+    D -->|"N slots (default 1)"| E["Inference engine :8091<br/>the model stays on the GPU"]
     D -. "/metrics" .-> X["Exporter, every 15 s<br/>node_exporter textfile"]
     E -. "/metrics, /slots" .-> X
     X --> P[("Prometheus")]
@@ -55,7 +55,7 @@ flowchart TD
 | Part | Folder | What it does |
 |---|---|---|
 | MCP client | [`mcp/`](mcp/) | MCP server (`local_checklist`, `local_classify`, `local_summarize`, `local_status`). Plain Node, no dependencies. One `X-Client-Id` per session. |
-| Dispatcher | [`dispatcher/`](dispatcher/) | The queue in front of the model: one request at a time, fair per session, priorities, deadlines, Prometheus metrics, optional PostgreSQL log. Python. |
+| Dispatcher | [`dispatcher/`](dispatcher/) | The queue in front of the model: N requests at once (default 1), fair per session, priorities, deadlines, Prometheus metrics, optional PostgreSQL log. Python. |
 | Model unit and installer | [`deploy/`](deploy/) | systemd units kept on the GPU (no silent CPU fallback), a config file, and an installer with probe and rollback. |
 | Exporter | [`exporter/`](exporter/) | Writes engine and dispatcher metrics to a node_exporter textfile every 15 s: no extra port, no extra scrape job. |
 | Dashboards | [`grafana/`](grafana/) | Two dashboards and their generators, a clean-room test, deploy script. |
@@ -64,12 +64,12 @@ flowchart TD
 
 ## Benchmarks
 
-| GPU | Test | 1 slot | 2 slots | 4 slots |
-|---|---|---|---|---|
-| RTX PRO 4000 Blackwell (24 GB), Bonsai-8B Q1_0 | yes/no checks, 8 clients, requests/s | 1.83 | 1.80 | 1.78 |
-| RTX PRO 4000 Blackwell (24 GB), Bonsai-8B Q1_0 | summaries, 4 clients, requests/s | 0.99 | 1.17 | 1.35 |
+| GPU | Test, 8 clients, requests/s | 1 slot | 2 slots | 3 slots | 4 slots |
+|---|---|---|---|---|---|
+| RTX PRO 4000 Blackwell (24 GB), Bonsai-8B Q1_0 | yes/no checks | 1.80 | 1.78 | 1.77 | 1.79 |
+| RTX PRO 4000 Blackwell (24 GB), Bonsai-8B Q1_0 | summaries (long answers) | 0.84 | 0.94 | 1.00 | 1.03 |
 
-One page per benchmark, with setup, method and how to repeat it: [docs/benchmarks](docs/benchmarks/). Run the test on your GPU and send the result: you are named in the credits below if you agree.
+Slots are optional (`MODEL_PARALLEL`, default 1): they help long answers a little and not yes/no checks. One page per benchmark, with setup, method and how to repeat it: [docs/benchmarks](docs/benchmarks/). Run the test on your GPU and send the result: you are named in the credits below if you agree.
 
 ### Benchmark credits
 
@@ -112,7 +112,7 @@ The audit log behind the second dashboard is described end to end in [docs/audit
 
 ## Development
 
-All work lands on `dev` by pull request; `staging` and `main` change only by promotion. Tests, branch flow and the invariants that must not break (one request in the model at a time, the model stays on the GPU, metadata only in logs and rows, secrets never printed) are in [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+All work lands on `dev` by pull request; `staging` and `main` change only by promotion. Tests, branch flow and the invariants that must not break (the dispatcher keeps as many requests in the model as it has slots, the model stays on the GPU, metadata only in logs and rows, secrets never printed) are in [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Security
 

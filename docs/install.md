@@ -10,7 +10,7 @@ and changes nothing else. Plan for about 30 minutes, most of it building llama.c
 | Requirement | Notes |
 |---|---|
 | Linux with systemd 247 or newer, and `sudo` | The installer creates two system users, three units and one timer. |
-| NVIDIA GPU and driver | `nvidia-smi -L` must list the card. The measured model needs about 4 GB of VRAM (16k context, one slot). The worker never runs on the CPU: the unit refuses to start without a GPU. |
+| NVIDIA GPU and driver | `nvidia-smi -L` must list the card. The measured model needs about 4 GB of VRAM (16k context, one slot by default). The worker never runs on the CPU: the unit refuses to start without a GPU. |
 | llama.cpp built with CUDA | Gives `llama-server`. Build steps below. The CUDA toolkit is needed only to build it. |
 | A GGUF model file | Any model llama.cpp can load. The setup measured in `docs/runbook.md` runs Bonsai-8B in the 1-bit `Q1_0` format with PrismML's llama.cpp build b12303; that quantization needs a build that supports it. |
 | `python3` | The system `/usr/bin/python3` (Debian and Ubuntu: `apt install python3`; the dispatcher itself needs only the standard library). The dispatcher and the installer use it; a Python from a version manager does not work for the units. |

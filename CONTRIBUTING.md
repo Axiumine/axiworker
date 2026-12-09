@@ -40,7 +40,7 @@ A change that adds or changes behaviour needs a test, and a line in `CHANGELOG.m
 - Python: standard library only unless the folder already uses a package; `python3 -I` clean; no `shell=True`.
 - Node (MCP client): no dependencies.
 - Shell: `set -euo pipefail`, shellcheck clean, no fixed site-specific paths (configuration instead).
-- Invariants that must not break are listed in `AGENTS.md`: one request in the model at a time, the model stays on the GPU, metadata only in logs, metrics and rows, secrets never printed.
+- Invariants that must not break are listed in `AGENTS.md`: the dispatcher never sends the model more requests than it has slots (`MODEL_PARALLEL`, default 1), the model stays on the GPU, metadata only in logs, metrics and rows, secrets never printed.
 
 ## License
 By contributing you agree that your contribution is licensed under AGPL-3.0 (see [LICENSE](LICENSE)).

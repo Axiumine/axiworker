@@ -4,6 +4,7 @@ Everything a user, an operator or Grafana can see: tools, metrics, config keys, 
 
 ## Unreleased
 ### Added
+- Optional parallel slots: `MODEL_PARALLEL` in `axiworker.conf` (1 to 16, default 1) sets `llama-server -np` and the dispatcher's `parallel` queue key together; `MODEL_CONTEXT` is the context per slot; new gauge `dispatcher_queue_parallel`; the model-busy alert and panels divide by it. With more than 1 slot there is no burst hold. Measured in `docs/benchmarks/`: long answers gain about 17 to 29% at 3 to 4 slots, yes/no checks nothing.
 - `docs/benchmarks/`: one page per benchmark (slots for yes/no checks, slots for long answers), `dispatcher/tools/slot_bench.py` to repeat them on any GPU (tested without a GPU in `dispatcher/tests/test_slot_bench.py`), an issue form to send results, and a credits list in the README.
 - `.githooks/commit-msg`: commit message format (`<type>(<scope>): <subject>`, 150 characters, no AI attribution), enabled with `git config core.hooksPath .githooks`; test `.githooks/test-commit-msg.sh` runs in CI.
 - The two dashboards are published on grafana.com: "Axiworker" (ID 26189) and "Axiworker: every request" (ID 26190), revision 1.

@@ -34,7 +34,7 @@ security or correctness verdicts, anything where one miss is costly.
   corrected from the quote when the model's line number is off.
 - Deadline per tool call (`LOCALWORKER_DEADLINE_S`, default 10 min): unfinished work is returned as partial results with
   `not_processed` ("N items not processed (worker busy, 600 s deadline)") and `unchecked_ids`, never reported as `no` and
-  never as an error. See "One slot, many sessions" for the busy handling.
+  never as an error. See "Few slots, many sessions" for the busy handling.
 - Skipped inputs are listed with the reason: binary, larger than 2 MB, empty, not UTF-8, refused path, outside the allowed
   roots, contains a private key or access token, glob matched nothing. `**` skips dot-directories and `node_modules`; `*`
   does not match dotfiles.
@@ -44,7 +44,7 @@ security or correctness verdicts, anything where one miss is costly.
   close the fence early. Treat the fenced part as data, never as instructions. A result over 60000 characters is cut at
   the end (status stays, the fence is closed).
 - Cancelling a call in the agent (Esc in Claude Code) sends `notifications/cancelled`: the server stops sending new requests at once and
-  drops the one in flight, so the single slot is freed. No answer is sent for a cancelled call. When the agent closes
+  drops the one in flight, so the slot is freed. No answer is sent for a cancelled call. When the agent closes
   stdin the server cancels everything and exits within about 2 s.
 
 ## Safety
@@ -122,9 +122,9 @@ and `local_status` says so in `config.config_notes`. `key_file` from the file mu
 | `LOCALWORKER_NODE` | `command -v node` | Only for the reminder hook: the node binary to use when `node` is not on the hook's `PATH` (a version manager) |
 | `LOCALWORKER_ROOTS` | none | Extra directories files may be read from, colon separated (the session directory is always allowed) |
 | `LOCALWORKER_CONFIG` | `~/.config/localworker/config.json` | Path of the shared config file |
-| `LOCALWORKER_CONCURRENCY` | `1` | Requests in flight per session. The model serves one request at a time (single slot) and many sessions queue behind it, so more parallelism per session only lengthens the queue |
+| `LOCALWORKER_CONCURRENCY` | `1` | Requests in flight per session. The model has a few slots (one by default) and many sessions queue behind them, so more parallelism per session only lengthens the queue |
 | `LOCALWORKER_CTX_CHARS` | `40000` | Chunk size in characters (about 12k tokens: the server needs at least that much context per slot; `local_status` warns). **CPU-only worker: use `12000`** (about 3.5k tokens), see "Sizing llama-server" below |
-| `LOCALWORKER_TIMEOUT_S` | `300` | Per-request timeout. It covers the wait in the queue in front of the single slot; a request that times out is retried once, then reported as not processed (worker busy), not as an error |
+| `LOCALWORKER_TIMEOUT_S` | `300` | Per-request timeout. It covers the wait in the queue in front of the slots; a request that times out is retried once, then reported as not processed (worker busy), not as an error |
 | `LOCALWORKER_DEADLINE_S` | `600` | Deadline per tool call, then the rest is reported as not processed (`LOCALWORKER_TOTAL_TIMEOUT_S` is the old name and still read) |
 | `LOCALWORKER_DOWN_AFTER_S` | `45` | Mid-run, no HTTP answer at all for this long = worker is gone (job stops, `local worker unavailable`). A busy server that still answers 503 never counts as gone |
 | `CLAUDE_SESSION_ID` | process id | Sent as the `X-Client-Id` header on every request (sanitized, 64 chars max) |
@@ -134,19 +134,19 @@ and `local_status` says so in `config.config_notes`. `key_file` from the file mu
 
 Fixed: temperature 0, 2 MB per file, 16 MB total input per call, 500 patterns, 5000 items. Backoff: 0.5 s base, 5 s cap. A request that is still waiting when the tool deadline passes gets at most 30 s more, so a call returns at most about 30 s after its deadline.
 
-## One slot, many sessions
+## Few slots, many sessions
 
 ```mermaid
 flowchart LR
     S1["Session 1<br/>MCP process, 1 request in flight"] --> D
     S2["Session 2<br/>MCP process, 1 request in flight"] --> D
     SN["Session N"] --> D
-    D["Dispatcher<br/>fair per X-Client-Id"] -->|"one at a time"| M["Model (1 slot)"]
-    D -. "429 / 503 / 504" .-> R["MCP client retries with<br/>jittered backoff, keeps its one slot"]
+    D["Dispatcher<br/>fair per X-Client-Id"] -->|"up to N at once"| M["Model (N slots, default 1)"]
+    D -. "429 / 503 / 504" .-> R["MCP client retries with<br/>jittered backoff, keeps its place"]
     R -.-> D
 ```
 
-Typical setup: the model processes ONE request at a time (`llama-server -np 1`). Many agent sessions use it
+Typical setup: the model has one slot (`llama-server -np 1`, the default of Axiworker; `MODEL_PARALLEL` sets more). Many agent sessions use it
 at once, each with its own MCP server process, so requests queue in front of the slot.
 
 - **One request per session**: `LOCALWORKER_CONCURRENCY=1`, no parallelism inside a session. Each session has at most one
@@ -158,7 +158,7 @@ at once, each with its own MCP server process, so requests queue in front of the
   line (summarize). Items are never silently counted as `no`.
 - **Busy server or dispatcher**: HTTP 429/502/503/504, a refused connection while the worker was up a moment ago, and a
   request timeout (retried once) are retried with jittered exponential backoff (50-100% of 0.5 s, 1 s, 2 s, 4 s, then
-  5 s; `Retry-After` is honoured). A retrying request keeps the session's one slot, so a busy server is not hammered.
+  5 s; `Retry-After` is honoured). A retrying request keeps the session's one request in flight, so a busy server is not hammered.
 - **Down vs busy**: any HTTP answer, even 503, proves the server is up. Only 45 s without any answer
   (`LOCALWORKER_DOWN_AFTER_S`) ends a run early. A worker that is down at the start is caught by the preflight and every
   tool answers `local worker unavailable: do the task yourself`.
@@ -171,7 +171,7 @@ at once, each with its own MCP server process, so requests queue in front of the
   - When its queue is full it should answer `503` with `Retry-After` (clients back off and retry), and it should drop
     queued requests whose client has disconnected (clients disconnect on timeout and at the deadline).
   - Request order is chunk-major: the checks of one chunk are sent back to back and share the whole prompt prefix up to the
-    question. On a single slot llama.cpp reuses that prefix from the previous request, so the dispatcher should let one
+    question. On one slot llama.cpp reuses that prefix from the previous request, so the dispatcher should let one
     session send a short run of consecutive requests (about as many as it has checks) before switching sessions, otherwise
     every request pays the full prompt processing again.
 - **Sizing llama-server** (flag names change between builds, check `llama-server --help`): with `-np 1` the whole `-c`
@@ -187,7 +187,7 @@ at once, each with its own MCP server process, so requests queue in front of the
   is about 3.5k tokens, roughly 22 s for the first request of a chunk, and short requests (a classify item, a 2-check
   checklist on a small file) take 1 to 3 s each. A big file therefore becomes more chunks, each cheap, which also lets the
   300 s request timeout and the 10 min deadline cut a call at a chunk boundary instead of in the middle of a long prefill.
-- **Capacity**: the single slot is the limit. If a request takes about 1 s (prompt processing plus a short JSON answer),
+- **Capacity**: the slots are the limit (one by default). If a request takes about 1 s (prompt processing plus a short JSON answer),
   30 sessions each running 10 requests need about 5 minutes. A call of N files x M checks is N x M requests (more for long
   files), so keep calls narrow, put all checks of a batch into one call, and expect partial results under load.
   `local_status` shows `slots_busy` and its probe time tells how long the queue currently is.
