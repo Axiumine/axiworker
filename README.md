@@ -67,10 +67,16 @@ flowchart TD
 Requests per second with the most clients tested, by model, quantization, inference engine and GPU (higher is better):
 
 <!-- bench-table:start -->
-| Model | Quantization | Engine | GPU (memory) | Test, most clients, requests/s | 1 slot | 2 slots | 3 slots | 4 slots |
-|---|---|---|---|---|---|---|---|---|
-| Bonsai-8B | Q1_0 | llama.cpp (PrismML build) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.80 | 1.78 | 1.77 | 1.79 |
-| Bonsai-8B | Q1_0 | llama.cpp (PrismML build) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.84 | 0.94 | 1.00 | 1.03 |
+| Model | Quantization | Engine | GPU (memory) | Test, most clients, requests/s | 1 slot | 2 slots | 3 slots | 4 slots | engine default |
+|---|---|---|---|---|---|---|---|---|---|
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12303) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.80 | 1.78 | 1.77 | 1.79 |  |
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12303) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.84 | 0.94 | 1.00 | 1.03 |  |
+| Qwen3-4B-Instruct-2507 | BF16 | SGLang | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients |  |  |  |  | 3.85 |
+| Qwen3-4B-Instruct-2507 | BF16 | SGLang | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients |  |  |  |  | 0.54 |
+| Qwen3-4B-Instruct-2507 | BF16 | vLLM | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients |  |  |  |  | 3.93 |
+| Qwen3-4B-Instruct-2507 | BF16 | vLLM | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients |  |  |  |  | 1.31 |
+| Qwen3-4B-Instruct-2507 | F16 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 2.26 | 2.42 | 2.37 | 2.32 |  |
+| Qwen3-4B-Instruct-2507 | F16 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.28 | 0.47 | 0.62 | 0.72 |  |
 <!-- bench-table:end -->
 
 Slots are optional (`MODEL_PARALLEL`, default 1): they help long answers a little and not yes/no checks. The results are one folder per model and one page per GPU, with a chapter for every quantization and inference engine; the tests and the method are in [docs/benchmarks](docs/benchmarks/). Run the test on your GPU and send the result: you are named in the credits below if you agree.

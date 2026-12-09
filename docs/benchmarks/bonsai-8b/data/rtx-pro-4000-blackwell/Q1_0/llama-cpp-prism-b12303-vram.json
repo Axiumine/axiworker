@@ -36,5 +36,5 @@
     }
   ],
   "quantization": "Q1_0",
-  "engine": "llama.cpp (PrismML build)"
+  "engine": "llama.cpp (PrismML build 12303)"
 }

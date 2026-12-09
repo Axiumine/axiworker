@@ -14,10 +14,16 @@ We want the same tests on other GPUs, models and quantizations, so the numbers c
 Requests per second with the most clients tested (higher is better). The default of Axiworker is 1 slot.
 
 <!-- bench-table:start -->
-| Model | Quantization | Engine | GPU (memory) | Test, most clients, requests/s | 1 slot | 2 slots | 3 slots | 4 slots | Page |
-|---|---|---|---|---|---|---|---|---|---|
-| Bonsai-8B | Q1_0 | llama.cpp (PrismML build) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.80 | 1.78 | 1.77 | 1.79 | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build) |
-| Bonsai-8B | Q1_0 | llama.cpp (PrismML build) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.84 | 0.94 | 1.00 | 1.03 | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build) |
+| Model | Quantization | Engine | GPU (memory) | Test, most clients, requests/s | 1 slot | 2 slots | 3 slots | 4 slots | engine default | Page |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12303) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.80 | 1.78 | 1.77 | 1.79 |  | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12303) |
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12303) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.84 | 0.94 | 1.00 | 1.03 |  | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12303) |
+| Qwen3-4B-Instruct-2507 | BF16 | SGLang | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients |  |  |  |  | 3.85 | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#bf16-sglang) |
+| Qwen3-4B-Instruct-2507 | BF16 | SGLang | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients |  |  |  |  | 0.54 | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#bf16-sglang) |
+| Qwen3-4B-Instruct-2507 | BF16 | vLLM | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients |  |  |  |  | 3.93 | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#bf16-vllm) |
+| Qwen3-4B-Instruct-2507 | BF16 | vLLM | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients |  |  |  |  | 1.31 | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#bf16-vllm) |
+| Qwen3-4B-Instruct-2507 | F16 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 2.26 | 2.42 | 2.37 | 2.32 |  | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#f16-llamacpp-prismml-build-12335) |
+| Qwen3-4B-Instruct-2507 | F16 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.28 | 0.47 | 0.62 | 0.72 |  | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#f16-llamacpp-prismml-build-12335) |
 <!-- bench-table:end -->
 
 Models: [bonsai-8b](bonsai-8b/README.md). A row is added when a result passes the checks below.
