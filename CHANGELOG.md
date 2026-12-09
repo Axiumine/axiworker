@@ -5,7 +5,7 @@ Everything a user, an operator or Grafana can see: tools, metrics, config keys, 
 ## Unreleased
 ### Added
 - `.githooks/commit-msg`: commit message format (`<type>(<scope>): <subject>`, 150 characters, no AI attribution), enabled with `git config core.hooksPath .githooks`; test `.githooks/test-commit-msg.sh` runs in CI.
-- The two dashboards are ready for grafana.com ("Local worker" and "Local worker: every request"); they are not published yet.
+- The two dashboards are published on grafana.com: "Axiworker" (ID 26189) and "Axiworker: every request" (ID 26190), revision 1.
 - `dispatcher/tools/repo_audit_load.py`: gentle, useful load for the queue (simulated `batch:` sessions, one request in flight each, a pause between requests) that audits the tracked files of a repository with yes/no questions and writes a report of file, line range and answer. For demos, screenshots and soak tests.
 - `CONTRIBUTING.md` and `docs/best-practices.md` (OpenSSF Best Practices evidence list).
 - Public baseline: AGPL-3.0 license, security policy, CodeQL and OpenSSF Scorecard workflows, Dependabot for GitHub Actions, CODEOWNERS, pull request template.

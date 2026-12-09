@@ -3,6 +3,8 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Axiumine/axiworker/badge)](https://scorecard.dev/viewer/?uri=github.com/Axiumine/axiworker)
 [![CodeQL](https://github.com/Axiumine/axiworker/actions/workflows/codeql.yml/badge.svg)](https://github.com/Axiumine/axiworker/actions/workflows/codeql.yml)
 [![CI](https://github.com/Axiumine/axiworker/actions/workflows/ci.yml/badge.svg)](https://github.com/Axiumine/axiworker/actions/workflows/ci.yml)
+[![Grafana Dashboard: Axiworker](https://img.shields.io/badge/Grafana-26189-orange?logo=grafana)](https://grafana.com/grafana/dashboards/26189)
+[![Grafana Dashboard: every request](https://img.shields.io/badge/Grafana-26190-orange?logo=grafana)](https://grafana.com/grafana/dashboards/26190)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-2563eb.svg)](LICENSE)
 
 ![The Axiworker dashboard: queue wait, load and problems over five minutes](screenshots/local-worker/1.png)
@@ -84,12 +86,12 @@ Step by step on a clean machine (NVIDIA driver, llama.cpp built with CUDA, a GGU
 
 ## Dashboards
 
-Import the JSON in Grafana (Dashboards, New, Import: [`grafana/dashboards/library/`](grafana/dashboards/library/)), or deploy from this repository with [`grafana/deploy/deploy-grafana.sh`](grafana/deploy/).
+Import by ID in Grafana (Dashboards, New, Import), import the JSON from [`grafana/dashboards/library/`](grafana/dashboards/library/), or deploy from this repository with [`grafana/deploy/deploy-grafana.sh`](grafana/deploy/).
 
-| Dashboard | Source | JSON | Screenshots |
+| Dashboard | Source | Import | Screenshots |
 |---|---|---|---|
-| **Axiworker**: queue wait, load, problems, model, GPU, health | Prometheus | [localworker.json](grafana/dashboards/library/localworker.json) | [screenshots/local-worker](screenshots/local-worker/) |
-| **Axiworker: every request**: wait, delivery and speed of each request | PostgreSQL | [localworker-requests.json](grafana/dashboards/library/localworker-requests.json) | [screenshots/every-request](screenshots/every-request/) |
+| **Axiworker**: queue wait, load, problems, model, GPU, health | Prometheus | [26189](https://grafana.com/grafana/dashboards/26189), [JSON](grafana/dashboards/library/localworker.json) | [screenshots/local-worker](screenshots/local-worker/) |
+| **Axiworker: every request**: wait, delivery and speed of each request | PostgreSQL | [26190](https://grafana.com/grafana/dashboards/26190), [JSON](grafana/dashboards/library/localworker-requests.json) | [screenshots/every-request](screenshots/every-request/) |
 
 The audit log behind the second dashboard is described end to end in [docs/audit.md](docs/audit.md). Publishing notes: [docs/grafana-com.md](docs/grafana-com.md).
 
