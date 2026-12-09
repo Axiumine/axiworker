@@ -43,7 +43,7 @@ class H(BaseHTTPRequestHandler):
             time.sleep(0.02)
             with lock:
                 peak[0] -= 1
-                log.write(json.dumps({"p": prompt, "max": body["max_tokens"], "peak": peak[1]}) + "\n"); log.flush()
+                log.write(json.dumps({"p": prompt, "max": body["max_tokens"], "peak": peak[1], "cache": body.get("cache_prompt")}) + "\n"); log.flush()
         out = min(body["max_tokens"], 50)
         data = json.dumps({"usage": {"prompt_tokens": len(prompt) // 4, "completion_tokens": out}}).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(data)
@@ -123,6 +123,20 @@ class SlotBenchTest(unittest.TestCase):
         self.assertEqual(key(first), key(second))
         self.assertEqual(len(first), 1 + 12 + 4)   # warm-up, then 3x4 and 1x4
 
+    def test_distinct_mode_never_repeats_a_prompt_and_turns_the_engine_cache_off(self):
+        _, prompts, _ = self.bench("--slots", "1,2", "--mode", "summary")
+        real = [p for p in prompts if "Warm up" not in p["p"]]
+        self.assertEqual(len(real), 2 * (12 + 4))
+        # the same chunk may not be sent twice in one slot count: the prompt cache of a later run could not be told apart from a faster engine
+        for start in (0, 16):
+            chunks = [p["p"].split("\n\n")[0] for p in real[start:start + 16]]
+            self.assertEqual(len(set(chunks)), len(chunks))
+        self.assertTrue(all(p["cache"] is False for p in real))
+
+    def test_shared_prefix_mode_keeps_the_engine_cache_on(self):
+        _, prompts, _ = self.bench("--slots", "1", "--shared-prefix")
+        self.assertTrue(all(p["cache"] is True for p in prompts if "Warm up" not in p["p"]))
+
     def test_slots_limit_the_requests_in_the_engine_at_once(self):
         _, prompts, _ = self.bench("--slots", "1")
         self.assertEqual(max(p["peak"] for p in prompts), 1)
@@ -132,8 +146,7 @@ class SlotBenchTest(unittest.TestCase):
     def test_a_shared_prefix_keeps_one_chunk_per_client(self):
         _, prompts, _ = self.bench("--slots", "1", "--shared-prefix")
         chunks = {p["p"].split("\n\n")[0] for p in prompts if "Warm up" not in p["p"]}
-        self.assertLessEqual(len(chunks), 3 + 0)   # one per client of the 3-client run, the 1-client run reuses client 0's seed
-        self.assertGreaterEqual(len(chunks), 1)
+        self.assertEqual(len(chunks), 3 + 1)   # one chunk per client: 3 clients in the first case, 1 in the second, each its own seed
 
 
 if __name__ == "__main__":

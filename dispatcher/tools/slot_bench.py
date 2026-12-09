@@ -56,15 +56,16 @@ def load_text(root):
     return text
 
 
-def request(url, prompt, max_tokens):
-    body = json.dumps({"model": "bench", "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0}).encode()
+def request(url, prompt, max_tokens, cache_prompt=True):
+    body = json.dumps({"model": "bench", "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0,
+                       "cache_prompt": cache_prompt}).encode()
     t0 = time.time()
     with urllib.request.urlopen(urllib.request.Request(url, body, {"Content-Type": "application/json"}), timeout=300) as r:
         d = json.load(r)
     return time.time() - t0, d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
 
 
-def run(url, text, mode, clients, per, shared):
+def run(url, text, mode, case, clients, per, shared):
     lat, toks, outs, lock = [], [], [], threading.Lock()
     max_tokens = 4 if mode == "yesno" else 300
 
@@ -73,13 +74,15 @@ def run(url, text, mode, clients, per, shared):
         return text[s:s + 9000]
 
     def worker(i):
-        rng = random.Random(1000 + i)
+        # one seed per (case, client): no two requests of a whole benchmark share a chunk, so the engine's prompt cache cannot make a
+        # later run faster, and every invocation sends the very same prompts
+        rng = random.Random(1000 * (case + 1) + i)
         c = chunk(rng)
         for k in range(per):
             if not shared:
                 c = chunk(rng)
             ask = QUESTIONS[k % len(QUESTIONS)] + " Answer YES or NO." if mode == "yesno" else "Summarize the text above in about 150 words."
-            dt, pt, ct = request(url, c + "\n\n" + ask, max_tokens)
+            dt, pt, ct = request(url, c + "\n\n" + ask, max_tokens, cache_prompt=shared)
             with lock:
                 lat.append(dt)
                 toks.append(pt)
@@ -112,7 +115,7 @@ def main():
     ap.add_argument("--run-as", default="", help="start the engine as this user through sudo -n")
     ap.add_argument("--model-name", default="", help="name of the model for the report, for example Bonsai-8B-Q1_0 (default: the file name)")
     ap.add_argument("--out", default="", help="also write the whole result as one JSON file (for docs/benchmarks.md, section Send your result)")
-    ap.add_argument("--shared-prefix", action="store_true", help="each client keeps one chunk and only changes the question (prompt cache hits)")
+    ap.add_argument("--shared-prefix", action="store_true", help="each client keeps one chunk and only changes the question (prompt cache on, like local_checklist); without it every request has a new chunk and the prompt cache is off")
     a = ap.parse_args()
     text = load_text(a.root)
     url = "http://127.0.0.1:%d/v1/chat/completions" % a.port
@@ -134,10 +137,10 @@ def main():
                     time.sleep(1)
             else:
                 sys.exit("the test server did not start (slots %d)" % slots)
-            request(url, text[:9000] + "\nWarm up. Answer in one line.", 8)
+            request(url, text[:9000] + "\nWarm up. Answer in one line.", 8, cache_prompt=False)
             result = {"slots": slots, "mode": a.mode, "shared_prefix": a.shared_prefix}
-            for c in [int(x) for x in a.clients.split(",")]:
-                result["clients_%d" % c] = run(url, text, a.mode, c, a.per, a.shared_prefix)
+            for case, c in enumerate(int(x) for x in a.clients.split(",")):
+                result["clients_%d" % c] = run(url, text, a.mode, case, c, a.per, a.shared_prefix)
             print(json.dumps(result), flush=True)
             report["runs"].append(result)
         finally:
