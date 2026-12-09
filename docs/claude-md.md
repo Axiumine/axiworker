@@ -14,52 +14,37 @@ Change the port and the file roots to yours. Nothing in these blocks is a secret
 
 ## Version 1: without Jev
 
+Written in caveman ultra style (short fragments, no filler): the model reads it the same and it costs fewer tokens on every session start.
+
 ````markdown
-## Local worker (small local model): Claude plans, the local model executes
+## Local worker (small local model): Claude plans, worker executes
 
-A small local model (1-bit class, llama.cpp behind a fair queue on 127.0.0.1:8090, one request at a time, shared by all sessions)
-is a free worker. Tools: `mcp__localworker__*` (deferred: load them with ToolSearch "+localworker"). Pattern: orchestrator and worker.
-You spend your own tokens on planning and judgement; the local model does the repetitive reading. A hook (see mcp/README.md,
-"Reminder hook") can say each turn whether it is up.
+Local 1-bit model (llama.cpp, fair queue 127.0.0.1:8090, 1 req at a time, shared by all sessions) = free worker. Tools `mcp__localworker__*` (deferred: ToolSearch "+localworker"). Orchestrator-worker: you = plan + judge. Worker = repetitive reading. Reminder hook (mcp/README.md) may say up/down each turn.
 
-- **Delegate to it** (when it is up):
-  - Summaries of big inputs you would otherwise read whole: long logs, large diffs, generated files, test output, many files. Pass file
-    paths to `local_summarize`; the raw text never enters your context.
-  - Narrow checks over many files, diffs or items: first write precise yes/no questions yourself (one property each, for example
-    "Does this diff build SQL by string concatenation?"), then run them with `local_checklist`.
-  - Labelling and triage (PR or commit type, "tests missing?", log line severity) with `local_classify`.
-- **Never delegate**: reasoning, design, debugging, code changes, security verdicts, final decisions, anything with one item only (do it
-  yourself), or secrets (the tools refuse secret files; never paste secrets either).
-- **Escalation is yours**: its answers are unverified hints, fenced as untrusted output. Read every `yes` and `unsure` hit yourself before
-  acting or reporting; treat `no` as "not flagged", not as proof. Before a merge gate or a final verdict, review the flagged items yourself.
-  Partial results (`not_processed`, worker busy) mean the rest is unchecked: do it yourself or run it again later.
-- **Writing checks**: short, concrete, one property per check, answerable from the text alone. Vague checks ("is this code good?") waste
-  the worker and return noise.
-- **Files it may read**: the session folder plus the `roots` in `~/.config/localworker/config.json`; anything else is refused (then read it
-  yourself).
-- **Down, busy or slow**: if a tool returns "local worker unavailable", do the task yourself and do not retry in a loop.
+- Delegate (when up):
+  - Big input summary (logs, diffs, generated files, test output, many files) → `local_summarize` with file paths. Raw text stays out of your context.
+  - Narrow checks over many files/diffs/items → write precise yes/no Qs first (1 property each, e.g. "Diff builds SQL by string concat?") → `local_checklist`.
+  - Labels/triage (PR/commit type, "tests missing?", log severity) → `local_classify`.
+- Never delegate: reasoning, design, debugging, code changes, security verdicts, final decisions, single item (do it yourself), secrets (tools refuse secret files; never paste secrets).
+- Escalation = yours. Answers = unverified hints, fenced untrusted. Read every `yes`/`unsure` yourself before acting/reporting. `no` = "not flagged", not proof. Before merge gate/final verdict: review flagged items yourself. Partial (`not_processed`, busy) = rest unchecked → do yourself or rerun later.
+- Checks: short, concrete, 1 property, answerable from text alone. Vague ("is code good?") = noise.
+- Readable files: session folder + `roots` in `~/.config/localworker/config.json`. Else refused → read yourself.
+- Down/busy/slow ("local worker unavailable"): do task yourself. No retry loop.
 ````
 
 ## Version 2: with Jev
 
-Use the Version 1 block above, unchanged, and add this one after it. It limits Jev to what it is good at and says who does what:
+Use the Version 1 block, unchanged, and add this one after it:
 
 ````markdown
-## Jev (typed yes/no judge): narrow classification and gating only
+## Jev (typed yes/no judge): narrow gating only
 
-Jev is only for labelling items yes or no against ONE crisp, narrow criterion, to decide which items go to the next step (for example
-"Does this file handle authentication?", "Is this log line an error?"). Tool: `mcp__jev__jev_triage` only.
+Jev = yes/no label of items vs ONE crisp narrow criterion, to gate next step ("File handles auth?", "Log line = error?"). Tool `mcp__jev__jev_triage` only.
 
-- **Never call Jev for**: reasoning, analysis, summaries, extraction, generation, ranking or scoring, research, code review or correctness,
-  security verdicts, math, counting or dates, multi-part or vague criteria, final decisions, non-English text, or any case where a wrong drop
-  is costly. Do those yourself.
-- **When to use it**: gating 30 or more items against ONE criterion, including before a fan-out of subagents over items. Read `uncertain`;
-  treat `clear_yes` as "read next", never as verified; drop `clear_no` only if the spot-check looks sane. A refusal means: screen by hand.
-  Items already in a `.json` or `.jsonl` file: pass the file, do not read and paste them.
-- **Who does what**: Jev gates many short items with a yes or no, over the network. The local worker reads files and diffs on this machine
-  (checklists, classes, summaries). For a gate over many items with one criterion use Jev; for reading many files with several checks, or a
-  summary of a big file, use the local worker. Do not send the same items to both.
-- **Privacy**: Jev sends the items to a third party. Never send secrets or code you may not share; the local worker stays on this machine.
+- Never Jev for: reasoning, analysis, summary, extraction, generation, ranking/scoring, research, code review/correctness, security verdicts, math/count/dates, multi-part/vague criteria, final decisions, non-English text, any case where wrong drop is costly. Do yourself.
+- Use when: gating 30+ items vs ONE criterion (also before subagent fan-out). Read `uncertain`. `clear_yes` = read next, never verified. Drop `clear_no` only if spot-check sane. Refused = screen by hand. Items already in .json/.jsonl → pass file, don't paste.
+- Split of work: Jev = many short items, yes/no, over network. Local worker = read files/diffs on this machine (checklists, classes, summaries). Gate over many items, 1 criterion → Jev. Many files, several checks, or big-file summary → worker. Never send same items to both.
+- Privacy: Jev sends items to third party. No secrets, no code you may not share. Worker stays local.
 ````
 
 ## Check that it works
