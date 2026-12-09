@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""LLM request dispatcher: a queue in front of llama-server models (one request in flight per model).
+"""LLM request dispatcher: a queue in front of llama-server models (`parallel` requests in flight per model, default 1).
 
     /usr/bin/python3 dispatcher.py /path/to/config.json [--check-config]
 
@@ -171,7 +171,7 @@ class QueueRt:
                         burst_max_requests=c.burst_max_requests, burst_max_seconds=c.burst_max_seconds,
                         burst_overdue_factor=c.burst_overdue_factor, burst_grace_s=c.burst_grace_s,
                         burst_follow_window_s=c.burst_follow_window_s,
-                        initial_service_s=cfg.initial_service_s,
+                        initial_service_s=cfg.initial_service_s, parallel=cfg.parallel,
                         client_max_queue=cfg.client_max_queue, key_max_queue=cfg.key_max_queue)
         self.sched = QueueScheduler(cfg.name, policy, loop.time, loop.call_later, hook=self._hook)
 
@@ -500,7 +500,7 @@ class Dispatcher:
     async def _h_health(self, conn):
         qs = {}
         for name, q in self.queues.items():
-            qs[name] = {"upstream": q.upstream.health, "queued": q.sched.queued(), "in_flight": 1 if q.sched.in_flight else 0}
+            qs[name] = {"upstream": q.upstream.health, "queued": q.sched.queued(), "in_flight": q.sched.in_flight_count(), "parallel": q.cfg.parallel}
         ok = sum(1 for v in qs.values() if v["upstream"] in ("ok", "unknown"))
         status = "ok" if ok == len(qs) else ("degraded" if ok else "error")
         await self._json(conn, 503 if status == "error" else 200, {"status": status, "queues": qs})
@@ -531,14 +531,15 @@ class Dispatcher:
     def _render_metrics(self):
         g = {}
         now_gauges = {k: [] for k in ("dispatcher_queue_length", "dispatcher_queue_oldest_wait_seconds", "dispatcher_in_flight",
-                                      "dispatcher_service_estimate_seconds", "dispatcher_upstream_up")}
+                                      "dispatcher_service_estimate_seconds", "dispatcher_upstream_up", "dispatcher_queue_parallel")}
         for name, q in self.queues.items():
             s = q.sched
             for c in CLASSES:
                 lab = (("queue", name), ("priority", str(c)))
                 now_gauges["dispatcher_queue_length"].append((lab, s.queued(c)))
                 now_gauges["dispatcher_queue_oldest_wait_seconds"].append((lab, s.oldest_wait(c)))
-            now_gauges["dispatcher_in_flight"].append(((("queue", name),), 1 if s.in_flight else 0))
+            now_gauges["dispatcher_in_flight"].append(((("queue", name),), s.in_flight_count()))
+            now_gauges["dispatcher_queue_parallel"].append(((("queue", name),), q.cfg.parallel))
             now_gauges["dispatcher_service_estimate_seconds"].append(((("queue", name),), s.service_estimate()))
             now_gauges["dispatcher_upstream_up"].append(((("queue", name),), 1 if q.upstream.health == "ok" else 0))
         g.update(now_gauges)
