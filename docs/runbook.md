@@ -93,6 +93,20 @@ All answers were 200. On the CPU one check takes about 27 s, which is why the GP
 9 minutes, past the 300 s deadline of an interactive call (the dispatcher answers 504 and the MCP client reports the items as not
 processed).
 
+## Why one slot (measured 2026-12-09)
+
+Does a second slot (`llama-server -np 2` or `-np 4`) serve more requests? Test: a side server on the same GPU, 8 clients at once, each sending 6 requests of about 2,400 tokens with a yes/no question and `max_tokens` 4, context 8,192 per slot, temperature 0.
+
+| Slots | Distinct prompts: requests/s | p50 | p95 | Same prefix per client: requests/s |
+|---|---|---|---|---|
+| 1 | 1.83 | 4.35 s | 4.58 s | 4.89 |
+| 2 | 1.80 | 4.40 s | 5.03 s | 4.88 |
+| 4 | 1.78 | 4.00 s | 7.76 s | 4.87 |
+
+More slots gave the same throughput and a worse tail at 4 slots. The work is prefill: reading the long prompt takes almost all the time, the answer is a few tokens, and prefill already keeps the GPU busy, so parallel slots only share it. One slot also keeps the prompt cache for the next request of a session and gives each request the whole context. So the dispatcher keeps one request in the model.
+
+Not tested: workloads with long answers (decode-bound), where several slots may help, and other GPUs or models. If you run one, the way to try it is the same: start a second server with `-np N` and a context of N times the context you need, and send concurrent requests. One run per setting, so differences of a few percent are noise.
+
 ## GPU budget (24 GB card, as measured)
 The worker takes **3.7 GB** (weights 1.16 GB + 16k KV cache + buffers). Size anything else that shares the card around it (a larger
 model with a q8 KV cache, 16k context or a smaller quantization); benchmark runs next to the worker include its 3.7 GB in their VRAM
