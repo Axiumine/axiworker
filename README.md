@@ -58,7 +58,7 @@ flowchart TD
 | Exporter | [`exporter/`](exporter/) | Writes engine and dispatcher metrics to a node_exporter textfile every 15 s: no extra port, no extra scrape job. |
 | Dashboards | [`grafana/`](grafana/) | Two dashboards and their generators, a clean-room test, deploy script. |
 | Alerts | [`prometheus/`](prometheus/), [`docs/alerts.md`](docs/alerts.md) | Seven alert rules with promtool tests, and a page that explains each one. |
-| Docs | [`docs/`](docs/) | Install, runbook, alerts, audit log, quality gates, grafana.com publishing. |
+| Docs | [`docs/`](docs/) | Install, runbook, alerts, [the prompt for your CLAUDE.md](docs/claude-md.md), audit log, quality gates, grafana.com publishing. |
 
 ## Numbers
 

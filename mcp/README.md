@@ -204,6 +204,8 @@ claude mcp add --scope user localworker -- "$(command -v node)" "$HOME/.claude/h
 Settings do not go on this command line: write them to `~/.config/localworker/config.json` (see Config), for example
 `{"url": "http://127.0.0.1:11434/v1", "model": "qwen2.5-coder:7b"}` for Ollama.
 
+The lines to add to your agent's instructions (`CLAUDE.md`), with and without a Jev section: [docs/claude-md.md](../docs/claude-md.md).
+
 ### Reminder hook (optional)
 
 `reminder` is a UserPromptSubmit hook: a small bash wrapper that runs `reminder.cjs`. If the worker answers
