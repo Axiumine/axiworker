@@ -41,6 +41,16 @@ You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script star
 
 What makes a result comparable: the same script version, the same test, the model and engine named in the issue, a quiet machine, and the numbers as the script wrote them. We do not edit the numbers; we may ask you to run again if a value looks off (for example a GPU that was also used by something else).
 
-## Check the script without a GPU
+## Check the script
 
-`python3 -I -m unittest dispatcher/tests/test_slot_bench.py` runs the script end to end against a fake engine: exact counts of requests and tokens, the same prompts in every run, slots that limit the requests in the engine, and a report with nothing about the machine in it.
+Two tests, both in `dispatcher/tests/`:
+
+- `test_slot_bench.py` runs everywhere, with no GPU: it drives the script end to end against a fake engine. Exact counts of requests and tokens, the same prompts in every run, no prompt repeated within a run, the engine cache off, slots that limit the requests in the engine, the VRAM reading, and a report with nothing about the machine in it.
+- `test_slot_bench_gpu.py` runs on a real GPU, with a real engine and model, and is skipped unless you point it at them. It checks what only a real engine can show: the answers come back and are counted, the engine really sits on the GPU, a second slot costs memory, and the report is complete. It takes about two minutes and does not assert speeds.
+
+  ```
+  SLOT_BENCH_ENGINE=/path/to/llama-server SLOT_BENCH_MODEL=/path/to/model.gguf [SLOT_BENCH_RUN_AS=user] \
+    python3 -I -m unittest dispatcher/tests/test_slot_bench_gpu.py
+  ```
+
+  It passed on the reference machine (RTX PRO 4000 Blackwell, Bonsai-8B Q1_0, llama.cpp build 12303) on 2026-12-09.

@@ -71,6 +71,19 @@ Raw numbers: [`data/rtx-pro-4000-blackwell-summary.json`](data/rtx-pro-4000-blac
 
 `MODEL_PARALLEL` in `axiworker.conf` sets the number of slots (`llama-server -np`) and the number of requests the dispatcher keeps in the model; the default is 1. On this GPU a summary-heavy load gains about 20% at 3 slots; a load of checklists and classes gains nothing and gets a slower tail. With more than 1 slot each slot has its own context (`MODEL_CONTEXT`) and the dispatcher no longer holds a slot for one session's burst (the burst reuses the prompt cache of one slot). Keep 1 unless your work is mostly long answers.
 
+## GPU memory (VRAM) per slot count
+
+Measured with `nvidia-smi` on the test server (Bonsai-8B Q1_0, context 8,192 tokens per slot, all layers on the GPU), after the warm-up request and again after the load (the peak was within 10 MiB):
+
+| Slots | VRAM of the engine | Per extra slot |
+|---|---|---|
+| 1 | 2,542 MiB | |
+| 2 | 3,694 MiB | +1,152 MiB |
+| 3 | 4,846 MiB | +1,152 MiB |
+| 4 | 5,998 MiB | +1,152 MiB |
+
+Each slot costs about 1.15 GB for its 8,192-token context (the KV cache); the weights and buffers cost about 1.4 GB once. With the dispatcher's `MODEL_CONTEXT` of 16,384 per slot the per-slot cost is about twice that. Raw numbers: [`data/rtx-pro-4000-blackwell-vram.json`](data/rtx-pro-4000-blackwell-vram.json).
+
 ## An earlier run that looked different, and why it was wrong
 
 A first version of the script reused the same prompts in several runs, so the engine's prompt cache made later runs faster, more so with more slots (it showed up to +37%). The script now sends unique prompts and turns the cache off; this page holds only the clean numbers.
@@ -86,4 +99,4 @@ python3 -I dispatcher/tools/slot_bench.py --engine /path/to/llama-server --model
   --mode summary --slots 1,2,3,4 --clients 1,2,3,4,5,6,7,8 --per 4 --out result-summary.json
 ```
 
-The script is tested without a GPU (`dispatcher/tests/test_slot_bench.py`).
+The script has two tests: `dispatcher/tests/test_slot_bench.py` runs everywhere (a fake engine, exact numbers), and `dispatcher/tests/test_slot_bench_gpu.py` runs on a real GPU when you set `SLOT_BENCH_ENGINE` and `SLOT_BENCH_MODEL` (see "Check the script" in the [index](README.md)).

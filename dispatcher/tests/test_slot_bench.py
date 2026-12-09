@@ -24,6 +24,7 @@ if "--version" in args:
     print("version: 0 (fake)")
     sys.exit(0)
 port = int(args[args.index("--port") + 1])
+open(args[args.index("-m") + 1] + ".pid", "w").write(str(__import__("os").getpid()))
 slots = int(args[args.index("-np") + 1])
 log = open(args[args.index("-m") + 1] + ".prompts", "a")
 sem = threading.Semaphore(slots)
@@ -67,7 +68,12 @@ class SlotBenchTest(unittest.TestCase):
         with open(self.engine, "w") as f:
             f.write(FAKE_ENGINE)
         os.chmod(self.engine, 0o755)
+        self.bin = os.path.join(d, "bin")
+        os.makedirs(self.bin)
         self.model = os.path.join(d, "model.gguf")
+        with open(os.path.join(self.bin, "nvidia-smi"), "w") as f:   # a fake: reports the fake engine's pid with 1000 MiB per slot given in the file
+            f.write("#!/bin/sh\ncase \"$*\" in *compute-apps*) echo \"$(cat %s.pid), 1234\";; *) echo 'Fake GPU, 8192 MiB, 1.0';; esac\n" % self.model)
+        os.chmod(os.path.join(self.bin, "nvidia-smi"), 0o755)
         open(self.model, "w").close()
         self.root = os.path.join(d, "text")
         os.makedirs(self.root)
@@ -82,7 +88,7 @@ class SlotBenchTest(unittest.TestCase):
                 os.remove(f)
         cmd = [sys.executable, "-I", SCRIPT, "--engine", self.engine, "--model", self.model, "--root", self.root, "--port", str(free_port()),
                "--clients", "3,1", "--per", "4", "--out", out] + list(extra)
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=dict(os.environ, PATH=self.bin + os.pathsep + os.environ.get("PATH", "")))
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         with open(out) as f:
             report = json.load(f)
@@ -103,6 +109,15 @@ class SlotBenchTest(unittest.TestCase):
             self.assertEqual(run["clients_3"]["avg_answer_tokens"], 4)   # yes/no: max_tokens 4
             self.assertGreater(run["clients_3"]["req_per_s"], 0)
         self.assertEqual(len(stdout.strip().splitlines()), 3)   # one JSON line per slot count and the "wrote" line
+
+    def test_the_report_has_the_vram_of_the_engine(self):
+        report, _, _ = self.bench("--slots", "1,2")
+        for run in report["runs"]:
+            self.assertEqual(run["vram_mib_after_warmup"], 1234)
+            self.assertEqual(run["vram_mib_peak"], 1234)
+            self.assertEqual(run["context_per_slot"], 8192)
+        self.assertEqual(report["hardware"]["gpu"], "Fake GPU")
+        self.assertIn("fake", report["hardware"]["engine_version"])
 
     def test_the_report_holds_nothing_about_the_machine(self):
         report, _, _ = self.bench("--slots", "1")

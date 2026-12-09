@@ -68,4 +68,4 @@ python3 -I dispatcher/tools/slot_bench.py --engine /path/to/llama-server --model
   --mode yesno --slots 1,2,3,4 --clients 1,2,3,4,5,6,7,8 --per 6 --out result-yesno.json
 ```
 
-The script is tested without a GPU (`dispatcher/tests/test_slot_bench.py`).
+The script has two tests: `dispatcher/tests/test_slot_bench.py` runs everywhere (a fake engine, exact numbers), and `dispatcher/tests/test_slot_bench_gpu.py` runs on a real GPU when you set `SLOT_BENCH_ENGINE` and `SLOT_BENCH_MODEL` (see "Check the script" in the [index](README.md)).
