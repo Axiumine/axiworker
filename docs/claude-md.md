@@ -7,8 +7,8 @@ of the two blocks below into your user-level `~/.claude/CLAUDE.md` (it then hold
 Pick the block that matches your setup:
 
 - **Without Jev**: the worker is the only helper model your agent has.
-- **With Jev**: you also run a separate yes/no gating tool such as Jev (a typed yes/no judge). The second block keeps the two apart, so the
-  agent does not hand the same work to both.
+- **With Jev**: you also run a separate yes/no gating tool such as Jev (a typed yes/no judge). One extra line keeps the two apart, so the
+  agent does not hand the same work to both. Jev's own instructions stay where you keep them: this page does not repeat them.
 
 Change the port and the file roots to yours. Nothing in these blocks is a secret.
 
@@ -34,17 +34,10 @@ Local 1-bit model (llama.cpp, fair queue 127.0.0.1:8090, 1 req at a time, shared
 
 ## Version 2: with Jev
 
-Use the Version 1 block, unchanged, and add this one after it:
+Same block as Version 1, with one more line at the end of the list. It keeps the two helpers apart:
 
 ````markdown
-## Jev (typed yes/no judge): narrow gating only
-
-Jev = yes/no label of items vs ONE crisp narrow criterion, to gate next step ("File handles auth?", "Log line = error?"). Tool `mcp__jev__jev_triage` only.
-
-- Never Jev for: reasoning, analysis, summary, extraction, generation, ranking/scoring, research, code review/correctness, security verdicts, math/count/dates, multi-part/vague criteria, final decisions, non-English text, any case where wrong drop is costly. Do yourself.
-- Use when: gating 30+ items vs ONE criterion (also before subagent fan-out). Read `uncertain`. `clear_yes` = read next, never verified. Drop `clear_no` only if spot-check sane. Refused = screen by hand. Items already in .json/.jsonl → pass file, don't paste.
-- Split of work: Jev = many short items, yes/no, over network. Local worker = read files/diffs on this machine (checklists, classes, summaries). Gate over many items, 1 criterion → Jev. Many files, several checks, or big-file summary → worker. Never send same items to both.
-- Privacy: Jev sends items to third party. No secrets, no code you may not share. Worker stays local.
+- Jev (separate yes/no gating tool, 30+ items vs 1 criterion) keeps its own narrow scope. Not for worker jobs. Never send same items to both.
 ````
 
 ## Check that it works
