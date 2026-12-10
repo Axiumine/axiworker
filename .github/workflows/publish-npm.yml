@@ -1,8 +1,8 @@
 name: Publish npm package
 
 # Publishes mcp/ as the npm package "axiworker" when a GitHub release is published (releases are tagged on main only).
-# Needs the repository secret NPM_TOKEN (an npm granular access token with publish rights on the package, or switch to npm trusted
-# publishing and delete the token). The tag must be v<version of mcp/package.json>.
+# The workflow only STAGES the version (npm stage publish): the owner approves it with 2FA (npm stage approve) and only then it goes public.
+# Needs the secret NPM_TOKEN (a stage-only npm token is enough; it cannot publish by itself). The tag must be v<version of mcp/package.json>.
 on:
   release:
     types: [published]
@@ -41,7 +41,10 @@ jobs:
         env:
           AXIWORKER_LIVE: "0"
         run: npm test
-      - name: Publish
+      - name: Stage for publishing (the owner approves with 2FA)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --provenance --access public
+        run: |
+          npm install -g npm@12
+          npm stage publish --provenance --access public
+          npm stage list axiworker
