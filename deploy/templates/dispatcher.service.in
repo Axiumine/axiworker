@@ -1,10 +1,10 @@
-# Queue unit, rendered from deploy/templates/dispatcher.service.in by install-localworker.sh (values come from axiworker.conf).
+# Queue unit, rendered from deploy/templates/dispatcher.service.in by install-axiworker.sh (values come from axiworker.conf).
 # Installed as /etc/systemd/system/dispatcher.service. LIGHT queue only (audit log in PostgreSQL only when AUDIT=yes): a plain queue in front of the model on
 # 127.0.0.1:@QUEUE_PORT@. Layout: code in @DISPATCHER_DIR@, config and key copies in @DISPATCHER_CONF_DIR@ (root:@SERVICE_USER@),
 # state in /var/lib/@STATE_NAME@. The full example (audit database, more than one queue) is dispatcher/dispatcher.service with dispatcher/config.example.json.
 [Unit]
-Description=LLM request dispatcher, LIGHT queue only (queue in front of the local worker model, 127.0.0.1:@QUEUE_PORT@)
-After=network-online.target localworker-llm.service
+Description=LLM request dispatcher, LIGHT queue only (queue in front of the Axiworker model, 127.0.0.1:@QUEUE_PORT@)
+After=network-online.target axiworker-llm.service
 
 [Service]
 Type=simple

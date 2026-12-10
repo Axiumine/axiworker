@@ -26,10 +26,10 @@ Run the tests for the area you changed (the list is in `AGENTS.md`, section "Tes
 | Area | Command |
 |---|---|
 | Dispatcher | `python3 -I -m unittest discover -s dispatcher/tests` |
-| Exporter | `python3 -I exporter/test_localworker_exporter.py` |
-| MCP client | `node mcp/test.cjs` |
+| Exporter | `python3 -I exporter/test_axiworker_exporter.py` |
+| Client (MCP server and CLI) | `node mcp/test.cjs` and `node mcp/test-cli.cjs` |
 | Installer | `bash deploy/test-installer.sh` and `python3 -I deploy/test_axiworker_config.py` |
-| Rules | `promtool check rules prometheus/rules/localworker.yml` and `promtool test rules prometheus/test/localworker.test.yml` |
+| Rules | `promtool check rules prometheus/rules/axiworker.yml` and `promtool test rules prometheus/test/axiworker.test.yml` |
 | Dashboards | regenerate with the scripts in `grafana/`; `python3 -I grafana/tools/validate_dashboards.py` |
 | Scripts | `python3 -I -m unittest discover -s scripts/tests` |
 | Shell | `shellcheck` on every `*.sh` |
@@ -40,7 +40,7 @@ A change that adds or changes behaviour needs a test, and a line in `CHANGELOG.m
 - Python: standard library only unless the folder already uses a package; `python3 -I` clean; no `shell=True`.
 - Node (MCP client): no dependencies.
 - Shell: `set -euo pipefail`, shellcheck clean, no fixed site-specific paths (configuration instead).
-- Invariants that must not break are listed in `AGENTS.md`: one request in the model at a time, the model stays on the GPU, metadata only in logs, metrics and rows, secrets never printed.
+- Invariants that must not break are listed in `AGENTS.md`: the dispatcher never sends the model more requests than it has slots (`MODEL_PARALLEL`, default 1), the model stays on the GPU, metadata only in logs, metrics and rows, secrets never printed.
 
 ## License
 By contributing you agree that your contribution is licensed under AGPL-3.0 (see [LICENSE](LICENSE)).

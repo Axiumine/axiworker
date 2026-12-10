@@ -1,7 +1,7 @@
 """One upstream llama-server: client, key, and a cache of its health, /v1/models, /props and /slots (polled in the background).
 
 The cache is what the dispatcher answers the health endpoints from, so a client's preflight never waits behind the
-queue (or behind the model's one request in flight).
+queue (or behind the model's requests in flight).
 """
 
 from __future__ import annotations

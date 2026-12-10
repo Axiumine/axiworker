@@ -22,8 +22,9 @@ PANEL_NAMES = {"stat": "Stat", "timeseries": "Time series", "heatmap": "Heatmap"
 class Opts:
     """What the command line said. `ds` is the datasource reference to put in every panel and variable."""
 
-    def __init__(self, library, uid, out, ds, ds_input, gpu=True):
+    def __init__(self, library, uid, out, ds, ds_input, gpu=True, engine="llamacpp"):
         self.library, self.uid, self.out, self.ds, self.ds_input, self.gpu = library, uid, out, ds, ds_input, gpu
+        self.engine = engine
 
 
 def uid_arg(value):
@@ -32,8 +33,9 @@ def uid_arg(value):
     return value
 
 
-def options(doc, file_name, uid_flag, uid_default, ds_type, ds_input, with_gpu=False, argv=None):
-    """Parse the command line. `file_name` is the dashboard file (without .json); `ds_input` the library input name."""
+def options(doc, file_name, uid_flag, uid_default, ds_type, ds_input, with_gpu=False, argv=None, engine_file=None):
+    """Parse the command line. `file_name` is the dashboard file (without .json); `ds_input` the library input name.
+    `engine_file`: the generator has a second form for engines other than llama.cpp (--engine normalized) and writes it to this file."""
     ap = argparse.ArgumentParser(description=(doc or "").strip().splitlines()[0], formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog="Default output: dashboards/%s.json; with --library: dashboards/library/%s.json." % (file_name, file_name))
     ap.add_argument(uid_flag, dest="uid", type=uid_arg, default=uid_default, metavar="UID",
@@ -44,10 +46,18 @@ def options(doc, file_name, uid_flag, uid_default, ds_type, ds_input, with_gpu=F
     if with_gpu:
         ap.add_argument("--no-gpu", action="store_true",
                         help="leave out the panels that need the NVIDIA DCGM exporter (GPU memory, utilisation, power, temperature)")
+    if engine_file:
+        ap.add_argument("--engine", choices=("llamacpp", "normalized"), default="llamacpp",
+                        help="llamacpp (default): the dashboard for llama.cpp, from the axiworker_llamacpp_* series, written to %s.json; "
+                             "normalized: the dashboard for other engines (vLLM, SGLang, ...), from the engine-independent "
+                             "axiworker_engine_* series, written to %s.json" % (file_name, engine_file))
     a = ap.parse_args(argv)
+    engine = getattr(a, "engine", "llamacpp")
+    if engine == "normalized":
+        file_name = engine_file
     out = a.out or os.path.join(HERE, "dashboards", *(("library",) if a.library else ()), file_name + ".json")
     ds = {"type": ds_type, "uid": "${%s}" % ds_input if a.library else a.uid}
-    return Opts(a.library, a.uid, out, ds, ds_input, gpu=not getattr(a, "no_gpu", False))
+    return Opts(a.library, a.uid, out, ds, ds_input, gpu=not getattr(a, "no_gpu", False), engine=engine)
 
 
 def finish(d, opts, panels, plugin_name):

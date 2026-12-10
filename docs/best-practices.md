@@ -32,7 +32,7 @@ Status words: **Met** = evidence exists in the repository today; **Todo** = need
 ## Quality
 | Criterion | Answer | Evidence |
 |---|---|---|
-| Working build system | Met | no compile step; install with `deploy/install-localworker.sh` (`docs/install.md`) |
+| Working build system | Met | no compile step; install with `deploy/install-axiworker.sh` (`docs/install.md`) |
 | Automated test suite, standard invocation | Met | `AGENTS.md` "Tests"; CI workflow `.github/workflows/ci.yml` |
 | Tests added with new functionality (policy and evidence) | Met | `CONTRIBUTING.md` ("needs a test"); the test files per folder |
 | Compiler warnings / linters | Met | `shellcheck` on all shell files, `promtool check`, CodeQL |

@@ -1,17 +1,17 @@
 # LLM request dispatcher
 
-A small asyncio service that sits in front of local inference-engine models (llama.cpp's `llama-server` in the reference setup) and lets **one request at a time** reach each model.
-About 30 agent sessions (for example through the localworker MCP server) send OpenAI-style requests to one address; the dispatcher routes
+A small asyncio service that sits in front of local inference-engine models (llama.cpp's `llama-server` in the reference setup) and lets **a fixed number of requests** reach each model: **one at a time** by default, or `parallel` at once (see "Parallel slots").
+Many agent sessions (for example through the axiworker MCP server) send OpenAI-style requests to one address; the dispatcher routes
 them by the `model` field to the queue of that model (one queue per model; the example has one, LIGHT), orders them fairly, and answers each caller.
 
 ```mermaid
 flowchart TD
     A["Agent sessions<br/>(any client, X-Client-Id = session)"] --> D
     D["Dispatcher 127.0.0.1:8090<br/>auth, routing by model, queues, metrics"]
-    D -->|"queue LIGHT<br/>one in flight"| L["Inference engine :8091<br/>small model, 1 slot"]
+    D -->|"queue LIGHT<br/>parallel requests in flight (default 1)"| L["Inference engine :8091<br/>small model, -np = parallel (default 1)"]
 ```
 
-> **Engines.** The queue speaks plain OpenAI-style HTTP and does not care which agent sends the requests. The reference engine is llama.cpp's `llama-server` (tested, `-np 1`): the health cache uses its `/health`, `/props` and `/slots`, and the per-request speed columns use its `timings` (or the OpenAI `usage` when `timings` is missing, see "Request log"). Other engines are not tested here; where an engine lacks those endpoints, expect the health cache and the speed columns to be empty or wrong until it is adapted.
+> **Engines.** The queue speaks plain OpenAI-style HTTP and does not care which agent sends the requests. The reference engine is llama.cpp's `llama-server` (tested, `-np 1` by default; `-np N` with `queues.<NAME>.parallel` = N): the health cache uses its `/health`, `/props` and `/slots`, and the per-request speed columns use its `timings` (or the OpenAI `usage` when `timings` is missing, see "Request log"). Other engines are not tested here; where an engine lacks those endpoints, expect the health cache and the speed columns to be empty or wrong until it is adapted.
 
 No broker: the queues live in the process (every request is synchronous, so a
 restart only drops the waiting requests; callers see a closed connection and retry).
@@ -86,9 +86,10 @@ flowchart TD
 |---|---|
 | Classes | 1 interactive (agent sessions), 2 automated jobs, 3 batch. Class 1 first; class 2 gets at least 1 turn in `class2_every` (default 4) while classes 1 and 2 both wait; class 3 only when 1 and 2 are empty |
 | Fairness | inside a class the client served least recently goes first (ties by arrival), so a client with 100 queued requests gets one turn, then every other waiting client gets one. A client that was never served takes its place at its arrival, as if it had just been served: it goes behind the clients that were served earlier and are already waiting, so a new `X-Client-Id` on every request buys nothing |
-| Burst | the client that has the slot keeps it for up to `max_requests` (4) consecutive requests or `max_seconds` (10 s), because requests over the same file chunk share the prompt prefix (llama.cpp prompt cache) |
-| Burst cut | a burst ends early when a higher class is due (including the class 2 turn), or another client of the same class waited longer than `overdue_factor` x (waiting clients) x (average service time) |
-| Grace hold | a session sends one request at a time, so its next request only arrives after the answer. If a client was seen sending a request within `follow_window_s` of its previous answer, and somebody else waits, the slot stays reserved for it for `grace_s` (0.25 s). One-shot clients never make the slot idle. `grace_s: 0` turns it off |
+| Parallel slots | `queues.<NAME>.parallel` = N (1 to 16, default 1, must equal `llama-server -np`): up to N requests run at once, one connection to the model each. Each time a slot frees, the next request is chosen with the rules of this table (classes, fairness, deadlines) until all N slots are busy. A request that ends (answered, aborted, caller gone) frees only its own slot. With N above 1 there are **no bursts and no grace hold** (they exist to reuse the prompt cache of the one slot); with 1 everything below is exactly as before. `Retry-After` is the service-time estimate divided by N |
+| Burst (parallel 1) | the client that has the slot keeps it for up to `max_requests` (4) consecutive requests or `max_seconds` (10 s), because requests over the same file chunk share the prompt prefix (llama.cpp prompt cache) |
+| Burst cut (parallel 1) | a burst ends early when a higher class is due (including the class 2 turn), or another client of the same class waited longer than `overdue_factor` x (waiting clients) x (average service time) |
+| Grace hold (parallel 1) | a session sends one request at a time, so its next request only arrives after the answer. If a client was seen sending a request within `follow_window_s` of its previous answer, and somebody else waits, the slot stays reserved for it for `grace_s` (0.25 s). One-shot clients never make the slot idle. `grace_s: 0` turns it off |
 | Deadline | counted from the arrival of the request. Queued: dropped and answered 504, it never reaches the model. Running: the model request is aborted and the caller gets 504 (a stream already started is cut: its 200 was sent). Both are audit events. `upstream_timeout_s` still bounds the time at the model |
 | Admission | `max_queue` waiting requests per queue (default 200), optional `class_max_queue` (the example keeps class 3 to 100), `client_max_queue` (32 waiting requests of one client id) and `key_max_queue` (150 waiting requests of all callers of one key file): 429 + `Retry-After` = 2 x average service time, 1-30 s. Reasons in the metrics: `queue_full`, `class_limit`, `client_limit`, `key_limit` |
 | Connections per key | at most `limits.max_connections_per_key` (96) POST requests of one key file are in flight at once, counted from the end of the headers (the body being read included) to the end of the answer; the next one gets 429 + `Retry-After: 2` (`dispatcher_key_connection_limit_total`). So a key file can never use more than 96 of the 1024 `max_connections`, whatever its queue caps allow, and a flood of automated jobs cannot push the agent sessions to 503. Cancels and the cached GETs are not counted: a flooded key can still cancel. Keep (number of key files) x 96 below `max_connections` (a warning at start says when it is not) |
@@ -100,7 +101,7 @@ Who gets the slot next, in short:
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 25, "rankSpacing": 22, "padding": 6}}}%%
 flowchart TD
-    FREE["Slot is free"] --> BURST{"Burst running?"}
+    FREE["A slot is free"] --> BURST{"Burst running?<br/>(only with parallel 1)"}
     BURST -->|"yes, nobody more urgent"| SAME["Same client again<br/>(prompt cache reused)"]
     BURST -->|"no, or cut"| CLS{"Class due?"}
     CLS -->|"1 waits"| C1["Class 1 interactive<br/>(class 2 gets every class2_every-th turn)"]
@@ -116,7 +117,7 @@ flowchart TD
 | `POST /v1/chat/completions`, `/v1/completions` (also without `/v1`) | key | queued, streaming or not |
 | `GET /v1/models`, `/models` | key | every model alias of every queue (`data[].queue` names the queue); aliases are listed in config order, and clients without a configured model take the first one |
 | `GET /props`, `/slots` | key | cached llama-server state of the default queue, or `?model=<alias>` / `?queue=<NAME>`; header `X-Dispatcher-Cache-Age-S`. `/props` gets a `dispatcher` object added |
-| `GET /health`, `/v1/health` | none | `{"status": ok/degraded/error, "queues": {name: {upstream, queued, in_flight}}}`; 503 only when every upstream is down |
+| `GET /health`, `/v1/health` | none | `{"status": ok/degraded/error, "queues": {name: {upstream, queued, in_flight, parallel}}}`; 503 only when every upstream is down |
 | `GET /metrics` | key | Prometheus text (give Prometheus a `bearer_token_file`) |
 | `DELETE /v1/requests/<id>` | key | cancel a waiting or running request (see "Cancel API"); 200 `{"id", "cancelled": true, "stage"}`, 404 for an unknown or foreign id. There is no listing of requests |
 
@@ -171,8 +172,9 @@ JSON, validated strictly at start: unknown keys, wrong types and out-of-range va
 | `queues.<NAME>.max_queue`, `class_max_queue` | 200, none | admission limits |
 | `queues.<NAME>.client_max_queue`, `key_max_queue` | 32, 150 | waiting requests of one client id / of one key file in this queue |
 | `queues.<NAME>.max_tokens` | 4096 | answer length cap (see "Answer length") |
-| `queues.<NAME>.upstream_timeout_s` | 900 | longest a request may hold the slot |
-| `queues.<NAME>.initial_service_s` | 5 | service-time guess until the first answer (feeds the overdue rule and `Retry-After`) |
+| `queues.<NAME>.parallel` | 1 | requests in flight to the model at once, 1 to 16; must equal the engine's `-np` (the installer's `MODEL_PARALLEL` sets both). The engine's context (`-c`) is shared by its slots: size it as slots x context per slot |
+| `queues.<NAME>.upstream_timeout_s` | 900 | longest a request may hold its slot |
+| `queues.<NAME>.initial_service_s` | 5 | service-time guess (per request) until the first answer (feeds the overdue rule and `Retry-After`, which is divided by `parallel`) |
 | `queues.<NAME>.yaml_repair` | false | deprecated: accepted and ignored (a warning at start when `true`), so that an older config still loads |
 | `default_queue` | none | for requests without a model, and for `/props`, `/slots` |
 | `priority.*` | see example | `default_class`, `client_prefix`, `deadline_s`, `max_deadline_s`, `class2_every` |
@@ -193,7 +195,8 @@ The token and speed metrics (`dispatcher_*_tokens_*`, `dispatcher_*_tokens_per_s
 |---|---|---|
 | `dispatcher_queue_length` | gauge | queue, priority |
 | `dispatcher_queue_oldest_wait_seconds` | gauge | queue, priority |
-| `dispatcher_in_flight` | gauge | queue |
+| `dispatcher_in_flight` | gauge | queue (requests at the model now, 0 to `parallel`) |
+| `dispatcher_queue_parallel` | gauge | queue (the configured `parallel`; the busy share of the model is `rate(dispatcher_service_seconds_sum[5m])` divided by it) |
 | `dispatcher_queue_wait_seconds` | histogram | queue, priority |
 | `dispatcher_service_seconds` | histogram | queue |
 | `dispatcher_request_total_seconds` | histogram | queue; wait in the queue + time at the model = what the caller saw, of every request that was given the slot (buckets of `dispatcher_queue_wait_seconds`: 0.1 ... 1800 s) |
@@ -402,7 +405,7 @@ Findings of the security review (2 red, 10 yellow, 5 green) and what was done; e
    the dispatcher polls its upstreams. **Check the journal for `SIGSYS` (a killed process, status 31/SYS) on the first start**: `SystemCallFilter=@system-service` is not tested on every system; if the service dies that way, `journalctl -u dispatcher` and `systemd-analyze syscall-filter` say which call to allow. Make the root-owned `/etc/axiworker/dispatcher/dispatcher-pg.pass` with `tools/pg_secret.py <path>` (as root) and run the `ALTER ROLE llm_dispatcher PASSWORD '<verifier>'` it prints, so the password
    lives only in that root-owned file and arrives through `LoadCredential=`; if the password was created under another user or in an earlier layout, this **rotates** it: delete the old file afterwards. `db.example.com` is not resolvable under the unit's address filter: either `/etc/hosts` resolves it or `audit.host` is the address
    (`192.0.2.10` in the example; `verify-ca` does not check the name).
-2. Local worker: `LOCALWORKER_URL=http://127.0.0.1:8090/v1` and a key file named `claude` in its `key_file` (a name from the example config, any name works). It already sends `X-Client-Id` (the
+2. Axiworker: `AXIWORKER_URL=http://127.0.0.1:8090/v1` and a key file named `claude` in its `key_file` (a name from the example config, any name works). It already sends `X-Client-Id` (the
    agent session id), so every session is one fair-share client. `ids[0]` of `/v1/models` is the light model.
 3. Reverse proxy (optional, for callers on the network): the dispatcher itself listens on 127.0.0.1 only. A proxy in front must overwrite
    `X-Client-Id` and remove `X-Priority` for every network client, so that a caller cannot choose its own identity or class (the class then
@@ -435,7 +438,7 @@ Findings of the security review (2 red, 10 yellow, 5 green) and what was done; e
 - Request log: `ran_ms` is the time the slot was held, so it includes writing the answer to a slow caller; the speeds are the model's own numbers
   (`timings`), taken from the end of the answer: a request cut before its last chunk (deadline, cancel, caller gone) has no token counts or speeds, and
   neither has an answer from a llama-server that sends no `timings` and no `usage`. `completion_tokens` of a streamed request is the model's count, unlike
-  the audit `tokens_out` (events relayed). With several parallel slots in the model the speeds would be per slot; the dispatcher keeps one at a time.
+  the audit `tokens_out` (events relayed). With `parallel` above 1 the speeds are per slot (each request is timed by the engine on its own slot), so the sum over slots is higher than any one of them.
 - Fairness counts requests, not tokens: a client sending huge prompts gets the same number of turns as one sending small ones.
 - A caller that half-closes its sending side after the request (`shutdown(SHUT_WR)`) is treated as gone and its request is dropped.
 - Requests that reach the upstream while it is loading its model get its 503 (relayed with `Retry-After`).

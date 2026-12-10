@@ -43,6 +43,7 @@ class QueueCfg:
     client_max_queue: int = 32       # queued requests of one client id (X-Client-Id) in this queue
     key_max_queue: int = 150         # queued requests of all callers using one key file in this queue
     max_tokens: int = 4096           # answer length a request may ask for; more is clamped (and a missing value is set to it)
+    parallel: int = 1                # requests in flight to the model at once; must equal llama-server -np (1 = one at a time)
 
 
 @dataclass
@@ -148,7 +149,7 @@ def _str(d, key, default, where, allow_empty=True):
 
 def _queue(name, d, where):
     _keys(d, {"upstream", "upstream_key_file", "upstream_model", "models", "max_queue", "class_max_queue", "upstream_timeout_s",
-              "connect_timeout_s", "initial_service_s", "yaml_repair", "client_max_queue", "key_max_queue", "max_tokens"}, where)
+              "connect_timeout_s", "initial_service_s", "yaml_repair", "client_max_queue", "key_max_queue", "max_tokens", "parallel"}, where)
     url = urlsplit(_str(d, "upstream", None, where, allow_empty=False) if "upstream" in d else "")
     if url.scheme != "http" or not url.hostname or url.port is None or url.path not in ("", "/") or url.query or url.username or url.password:
         raise ConfigError(f"{where}.upstream must look like http://127.0.0.1:8080 (http, host, port, no path)")
@@ -184,7 +185,8 @@ def _queue(name, d, where):
         initial_service_s=_num(d, "initial_service_s", 5, 0.01, 3600, where),
         client_max_queue=_num(d, "client_max_queue", 32, 1, 100000, where, integer=True),
         key_max_queue=_num(d, "key_max_queue", 150, 1, 100000, where, integer=True),
-        max_tokens=_num(d, "max_tokens", 4096, 1, 1 << 20, where, integer=True))
+        max_tokens=_num(d, "max_tokens", 4096, 1, 1 << 20, where, integer=True),
+        parallel=_num(d, "parallel", 1, 1, 16, where, integer=True))
 
 
 def _audit(d):

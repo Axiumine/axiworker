@@ -1,0 +1,41 @@
+# CONSTRUCTED FROM THE DOCUMENTATION, NOT CAPTURED FROM A LIVE vLLM.
+# Metric names: https://github.com/vllm-project/vllm/blob/main/vllm/v1/metrics/loggers.py and
+# https://docs.vllm.ai/en/latest/design/metrics.html ; the numbers are invented. Two engine indexes (data parallel) show the summing.
+# HELP vllm:num_requests_running Number of requests in model execution batches.
+# TYPE vllm:num_requests_running gauge
+vllm:num_requests_running{engine="0",model_name="test-model"} 2.0
+vllm:num_requests_running{engine="1",model_name="test-model"} 1.0
+# HELP vllm:num_requests_waiting Number of requests waiting to be processed.
+# TYPE vllm:num_requests_waiting gauge
+vllm:num_requests_waiting{engine="0",model_name="test-model"} 3.0
+vllm:num_requests_waiting{engine="1",model_name="test-model"} 0.0
+# HELP vllm:kv_cache_usage_perc KV-cache usage. 1 means 100 percent usage.
+# TYPE vllm:kv_cache_usage_perc gauge
+vllm:kv_cache_usage_perc{engine="0",model_name="test-model"} 0.25
+vllm:kv_cache_usage_perc{engine="1",model_name="test-model"} 0.5
+# HELP vllm:prompt_tokens_total Number of prefill tokens processed.
+# TYPE vllm:prompt_tokens_total counter
+vllm:prompt_tokens_total{engine="0",model_name="test-model"} 1000.0
+vllm:prompt_tokens_total{engine="1",model_name="test-model"} 234.0
+# HELP vllm:generation_tokens_total Number of generation tokens processed.
+# TYPE vllm:generation_tokens_total counter
+vllm:generation_tokens_total{engine="0",model_name="test-model"} 500.0
+vllm:generation_tokens_total{engine="1",model_name="test-model"} 100.0
+# HELP vllm:e2e_request_latency_seconds Histogram of e2e request latency in seconds.
+# TYPE vllm:e2e_request_latency_seconds histogram
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="1.0",model_name="test-model"} 3.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="5.0",model_name="test-model"} 8.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="+Inf",model_name="test-model"} 10.0
+vllm:e2e_request_latency_seconds_sum{engine="0",model_name="test-model"} 25.5
+vllm:e2e_request_latency_seconds_count{engine="0",model_name="test-model"} 10.0
+vllm:e2e_request_latency_seconds_bucket{engine="1",le="1.0",model_name="test-model"} 1.0
+vllm:e2e_request_latency_seconds_bucket{engine="1",le="5.0",model_name="test-model"} 2.0
+vllm:e2e_request_latency_seconds_bucket{engine="1",le="+Inf",model_name="test-model"} 2.0
+vllm:e2e_request_latency_seconds_sum{engine="1",model_name="test-model"} 4.5
+vllm:e2e_request_latency_seconds_count{engine="1",model_name="test-model"} 2.0
+# HELP vllm:time_to_first_token_seconds Histogram of time to first token in seconds.
+# TYPE vllm:time_to_first_token_seconds histogram
+vllm:time_to_first_token_seconds_bucket{engine="0",le="0.5",model_name="test-model"} 9.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="+Inf",model_name="test-model"} 10.0
+vllm:time_to_first_token_seconds_sum{engine="0",model_name="test-model"} 3.2
+vllm:time_to_first_token_seconds_count{engine="0",model_name="test-model"} 10.0

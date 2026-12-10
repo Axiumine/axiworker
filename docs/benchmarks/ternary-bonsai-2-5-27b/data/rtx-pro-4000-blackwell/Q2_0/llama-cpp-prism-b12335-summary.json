@@ -1,0 +1,114 @@
+{
+ "format": 1,
+ "hardware": {
+  "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+  "gpu_memory": "24467 MiB",
+  "driver": "620.70.10",
+  "engine_version": "version: 0.7.0-dev (build 12335, commit 2a9effa08)"
+ },
+ "model": "Ternary-Bonsai-2.5-27B",
+ "quantization": "Q2_0",
+ "engine": "llama.cpp (PrismML build 12335)",
+ "mode": "summary",
+ "shared_prefix": false,
+ "runs": [
+  {
+   "slots": 1,
+   "mode": "summary",
+   "shared_prefix": false,
+   "context_per_slot": 8192,
+   "vram_mib_after_warmup": 8166,
+   "clients_1": {
+    "requests": 3,
+    "wall_s": 20.3,
+    "req_per_s": 0.15,
+    "p50_s": 6.8,
+    "p95_s": 6.8,
+    "avg_prompt_tokens": 2338,
+    "avg_answer_tokens": 300,
+    "answer_tok_per_s_total": 44
+   },
+   "clients_2": {
+    "requests": 6,
+    "wall_s": 41.5,
+    "req_per_s": 0.14,
+    "p50_s": 13.76,
+    "p95_s": 13.86,
+    "avg_prompt_tokens": 2525,
+    "avg_answer_tokens": 300,
+    "answer_tok_per_s_total": 43
+   },
+   "clients_4": {
+    "requests": 12,
+    "wall_s": 82.6,
+    "req_per_s": 0.15,
+    "p50_s": 27.14,
+    "p95_s": 28.3,
+    "avg_prompt_tokens": 2545,
+    "avg_answer_tokens": 300,
+    "answer_tok_per_s_total": 44
+   },
+   "clients_8": {
+    "requests": 24,
+    "wall_s": 174.0,
+    "req_per_s": 0.14,
+    "p50_s": 58.01,
+    "p95_s": 59.26,
+    "avg_prompt_tokens": 2522,
+    "avg_answer_tokens": 300,
+    "answer_tok_per_s_total": 41
+   },
+   "vram_mib_peak": 8176
+  },
+  {
+   "slots": 2,
+   "mode": "summary",
+   "shared_prefix": false,
+   "context_per_slot": 8192,
+   "vram_mib_after_warmup": 8828,
+   "clients_1": {
+    "requests": 3,
+    "wall_s": 21.7,
+    "req_per_s": 0.14,
+    "p50_s": 7.26,
+    "p95_s": 7.26,
+    "avg_prompt_tokens": 2338,
+    "avg_answer_tokens": 300,
+    "answer_tok_per_s_total": 41
+   },
+   "clients_2": {
+    "requests": 6,
+    "wall_s": 30.4,
+    "req_per_s": 0.2,
+    "p50_s": 10.13,
+    "p95_s": 10.21,
+    "avg_prompt_tokens": 2525,
+    "avg_answer_tokens": 300,
+    "answer_tok_per_s_total": 59
+   },
+   "clients_4": {
+    "requests": 12,
+    "wall_s": 62.5,
+    "req_per_s": 0.19,
+    "p50_s": 20.48,
+    "p95_s": 21.74,
+    "avg_prompt_tokens": 2545,
+    "avg_answer_tokens": 300,
+    "answer_tok_per_s_total": 58
+   },
+   "clients_8": {
+    "requests": 24,
+    "wall_s": 124.1,
+    "req_per_s": 0.19,
+    "p50_s": 41.13,
+    "p95_s": 42.56,
+    "avg_prompt_tokens": 2522,
+    "avg_answer_tokens": 300,
+    "answer_tok_per_s_total": 58
+   },
+   "vram_mib_peak": 8866
+  }
+ ],
+ "date": "2026-12-09",
+ "note": "summaries, 3 requests per client, max_tokens 300; unique prompts per client and run, engine prompt cache off; one run per setting"
+}

@@ -468,6 +468,214 @@ class TestFuzz(unittest.TestCase):
                             run = 0
 
 
+class TestParallel(unittest.TestCase):
+    """`parallel` = N slots: up to N tickets run at once, same fairness, no burst hold when N > 1."""
+
+    @staticmethod
+    def running(s):
+        return sorted(s.names[id(t)] for t in s.sched.running)
+
+    @staticmethod
+    def end(s, name, dur=1.0, ok=True):
+        s.ft.advance(dur)
+        return s.sched.finish(s.tickets[name], ok)
+
+    def test_default_is_one_slot_and_in_flight_view_matches(self):
+        s = Sim()
+        self.assertEqual(s.sched.policy.parallel, 1)
+        self.assertEqual(s.sched.in_flight_count(), 0)
+        self.assertIsNone(s.sched.in_flight)
+        a = s.submit("A")
+        s.submit("B")
+        self.assertEqual(s.sched.in_flight, s.tickets[a])
+        self.assertEqual(s.sched.in_flight_count(), 1)
+
+    def test_two_slots_run_two_requests_at_once(self):
+        s = Sim(parallel=2, burst_grace_s=0)
+        for c in "ABC":
+            s.submit(c, name=c)
+        self.assertEqual(self.running(s), ["A", "B"])
+        self.assertEqual(s.sched.in_flight_count(), 2)
+        self.assertEqual(s.sched.queued(), 1)
+        self.assertEqual(s.tickets["C"].state, QUEUED)
+        self.end(s, "A")
+        self.assertEqual(self.running(s), ["B", "C"])         # releasing starts the next one at once
+        self.assertEqual(s.sched.queued(), 0)
+
+    def test_never_more_than_parallel_and_all_slots_fill_when_enough_wait(self):
+        for n in (1, 2, 3, 5):
+            s = Sim(parallel=n, burst_grace_s=0)
+            for i in range(12):
+                s.submit(f"c{i}", name=f"T{i}")
+                self.assertEqual(s.sched.in_flight_count(), min(n, i + 1))
+            while s.sched.running:
+                self.assertLessEqual(len(s.sched.running), n)
+                self.assertEqual(len(s.sched.running), min(n, len(s.sched.running) + s.sched.queued()))
+                self.end(s, s.names[id(s.sched.running[0])])
+            self.assertEqual(len(s.order), 12)
+
+    def test_fairness_across_clients_with_two_slots(self):
+        s = Sim(parallel=2, burst_grace_s=0)
+        s.submit("A", name="A1")
+        s.submit("B", name="B1")
+        for i in (2, 3, 4):
+            s.submit("A", name=f"A{i}")
+        for i in (2, 3, 4):
+            s.submit("B", name=f"B{i}")
+        self.assertEqual(s.order, ["A1", "B1"])
+        for done in ("A1", "B1", "A2", "B2", "A3", "B3"):
+            self.end(s, done)
+        self.assertEqual(s.order, ["A1", "B1", "A2", "B2", "A3", "B3", "A4", "B4"])        # strict alternation, as with one slot
+
+    def test_a_client_cannot_take_both_slots_while_another_waits(self):
+        s = Sim(parallel=2, burst_grace_s=0)
+        s.submit("A", name="A1")
+        s.submit("B", name="B1")                       # B arrives while A runs: it takes the second slot, not A's next request
+        s.submit("A", name="A2")
+        s.submit("A", name="A3")
+        self.assertEqual(s.order, ["A1", "B1"])
+        self.end(s, "B1")
+        self.assertEqual(s.order[-1], "A2")            # nobody else waits: A may use the free slot
+        s.submit("B", name="B2")
+        self.end(s, "A1")
+        self.assertEqual(s.order[-1], "B2")            # B was served less recently than A: B before A3
+
+    def test_priority_classes_and_class_2_turn_rule_with_two_slots(self):
+        s = Sim(parallel=2, burst_grace_s=0)
+        s.submit("Z1", name="Z1")
+        s.submit("Z2", name="Z2")
+        [s.submit(f"p{i}", 1, name=f"P{i}") for i in range(1, 9)]
+        s.submit("q1", 2, name="Q1")
+        s.submit("t1", 3, name="T1")
+        for name in ("Z1", "Z2"):
+            self.end(s, name, 0.1)
+        s.drain(1.0)
+        self.assertEqual(s.order[2:6], ["P1", "P2", "P3", "Q1"])    # class 2 gets its turn after three class-1 grants
+        self.assertEqual(s.order[-1], "T1")                        # class 3 last
+        self.assertEqual(len(s.order), 12)
+
+    def test_no_burst_hold_with_parallel_above_one(self):
+        s = Sim(parallel=2, burst_max_requests=4, burst_grace_s=0.25, burst_follow_window_s=2.0)
+        s.submit("A", name="A1")
+        s.submit("B", name="B1")
+        s.submit("A", name="A2")
+        self.end(s, "A1", 0.1)                                     # A follows up soon after its answers: still no grace hold
+        s.submit("A", name="A3")
+        self.end(s, "A2", 0.1)
+        s.submit("C", name="C1")
+        self.end(s, "B1", 0.1)
+        self.assertIsNone(s.sched.burst)
+        self.assertEqual(s.burst_reasons(), [])
+        self.assertEqual([e for e, _ in s.hooks if e.startswith("burst")], [])
+        self.assertEqual(s.sched.in_flight_count(), 2)             # no slot idles while somebody waits
+
+    def test_slot_is_not_held_for_a_follow_up_with_two_slots(self):
+        s = Sim(parallel=2, burst_grace_s=0.25, burst_follow_window_s=2.0)
+        s.submit("A", name="A1")
+        s.submit("B", name="B1")
+        self.end(s, "A1", 0.1)
+        s.submit("A", name="A2")                                   # A is now a follower
+        s.submit("C", name="C1")
+        self.end(s, "A2", 0.1)
+        s.submit("A", name="A3")
+        self.end(s, "B1", 0.1)                                     # one slot freed with C and A waiting
+        self.assertEqual(s.sched.in_flight_count(), 2)
+
+    def test_one_slot_keeps_the_burst_and_the_grace_hold(self):
+        s = Sim(parallel=1, burst_max_requests=4, burst_overdue_factor=1000, burst_grace_s=0.25, burst_follow_window_s=2.0)
+        s.submit("A", name="A1")
+        s.submit("B", name="B1")
+        s.complete()
+        s.submit("A", name="A2")
+        s.complete()
+        s.submit("B", name="B2")
+        s.complete()                                               # A2 done, B2 waits, A follows: the slot is held
+        self.assertIsNone(s.sched.in_flight)
+        self.assertEqual(s.sched.in_flight_count(), 0)
+        s.ft.advance(0.1)
+        s.submit("A", name="A3")
+        self.assertEqual(s.sched.in_flight, s.tickets["A3"])
+        self.assertIsNotNone(s.sched.burst)
+
+    def test_ending_one_running_ticket_frees_only_its_own_slot(self):
+        s = Sim(parallel=3, burst_grace_s=0)
+        for c in "ABCDE":
+            s.submit(c, name=c)
+        self.assertEqual(self.running(s), ["A", "B", "C"])
+        self.end(s, "B", ok=False)                                 # aborted by the caller
+        self.assertEqual(self.running(s), ["A", "C", "D"])
+        self.assertEqual(s.tickets["B"].state, DONE)
+        self.assertEqual(s.sched.queued(), 1)
+        self.assertEqual(s.sched.in_flight_count(), 3)
+
+    def test_deadline_of_a_waiting_ticket_does_not_touch_running_slots(self):
+        s = Sim(parallel=2, burst_grace_s=0)
+        s.submit("A", name="A", deadline=1)                        # runs: its deadline no longer applies
+        s.submit("B", name="B", deadline=1)
+        s.submit("C", name="C", deadline=5)
+        s.submit("D", name="D", deadline=50)
+        s.ft.advance(6)
+        self.assertEqual(self.running(s), ["A", "B"])
+        self.assertIn(("C", "expired"), s.events)
+        self.assertEqual(s.tickets["C"].state, DROPPED)
+        self.assertEqual(s.sched.in_flight_count(), 2)
+        self.end(s, "A")
+        self.assertEqual(self.running(s), ["B", "D"])
+
+    def test_queued_ticket_finished_early_leaves_slots_alone(self):
+        s = Sim(parallel=2, burst_grace_s=0)
+        for c in "ABC":
+            s.submit(c, name=c)
+        s.sched.finish(s.tickets["C"])                             # the caller hung up while it waited
+        self.assertEqual(self.running(s), ["A", "B"])
+        self.assertEqual(s.sched.queued(), 0)
+
+    def test_service_time_is_per_request_and_retry_after_shared_by_slots(self):
+        s = Sim(parallel=4, initial_service_s=20.0, burst_grace_s=0)
+        self.assertEqual(s.sched.service_estimate(), 20.0)
+        self.assertEqual(s.sched.retry_after(), 10)                # 2 x 20 s / 4 slots
+        s1 = Sim(parallel=1, initial_service_s=20.0)
+        self.assertEqual(s1.sched.retry_after(), 30)               # capped, as before
+        s.submit("A", name="A")
+        s.submit("B", name="B")
+        self.assertEqual(self.end(s, "A", 3.0), 3.0)
+        self.assertEqual(self.end(s, "B", 2.0), 5.0)               # B started at t=0
+        self.assertAlmostEqual(s.sched.service_estimate(), 0.8 * 3.0 + 0.2 * 5.0, places=6)
+
+    def test_close_leaves_running_tickets_running(self):
+        s = Sim(parallel=2, burst_grace_s=0)
+        for c in "ABC":
+            s.submit(c, name=c)
+        s.sched.close()
+        self.assertIn(("C", "shutdown"), s.events)
+        self.assertEqual(self.running(s), ["A", "B"])
+        self.end(s, "A")
+        self.assertEqual(self.running(s), ["B"])                   # nothing new starts after close
+
+    def test_random_traffic_keeps_the_invariants_with_slots(self):
+        for parallel in (2, 3):
+            rnd = random.Random(parallel)
+            s = Sim(parallel=parallel, burst_grace_s=0.1)
+            for step in range(600):
+                op = rnd.random()
+                if op < 0.5:
+                    s.submit(f"c{rnd.randrange(5)}", rnd.choice((1, 1, 2, 3)), deadline=rnd.choice((3, 30, 1000)))
+                elif op < 0.8 and s.sched.running:
+                    t = rnd.choice(s.sched.running)
+                    s.ft.advance(rnd.random())
+                    s.sched.finish(t, ok=rnd.random() < 0.9)
+                else:
+                    s.ft.advance(rnd.random() * 2)
+                running = s.sched.running
+                self.assertLessEqual(len(running), parallel)
+                self.assertTrue(all(t.state == RUNNING for t in running))
+                self.assertEqual(len(running), min(parallel, len(running) + s.sched.queued()), f"idle slot with waiting tickets at step {step}")
+            self.assertEqual(sum(len(q) for c in CLASSES_ for q in s.sched.classes[c].values()), s.sched.queued())
+
+
+CLASSES_ = (1, 2, 3)
+
+
 class TestConfig(unittest.TestCase):
     def base(self):
         return {"auth": {"key_files": ["/k"]}, "queues": {"A": {"upstream": "http://127.0.0.1:8080", "models": ["a"]}}}
@@ -506,6 +714,18 @@ class TestConfig(unittest.TestCase):
             c = self.base()
             mutate(c)
             with self.assertRaises(ConfigError, msg=str(c)):
+                parse_config(c)
+
+    def test_parallel_key_default_range_and_type(self):
+        self.assertEqual(parse_config(self.base()).queues["A"].parallel, 1)
+        for v in (1, 2, 16):
+            c = self.base()
+            c["queues"]["A"]["parallel"] = v
+            self.assertEqual(parse_config(c).queues["A"].parallel, v)
+        for v in (0, 17, -1, 1.5, "2", True, None, float("nan")):
+            c = self.base()
+            c["queues"]["A"]["parallel"] = v
+            with self.assertRaises(ConfigError, msg=repr(v)):
                 parse_config(c)
 
     def test_comment_keys_are_allowed(self):

@@ -1,0 +1,20 @@
+# Grafana datasource provisioning: the Prometheus that scrapes the node_exporter textfile of the Axiworker.
+# Only needed when you do not already have a Prometheus datasource: the dashboard "Axiworker" (dashboards/axiworker.json) refers
+# to its datasource by uid, so either keep `uid` equal to the --prom-uid you generated the dashboard with (default
+# axiworker-prometheus), or generate the dashboard with the uid of the datasource you already have.
+#
+# Install: copy this file to Grafana's provisioning/datasources directory (/etc/grafana/provisioning/datasources/ on a package
+# install), replace the example URL, and restart grafana-server once.
+apiVersion: 1
+datasources:
+  - name: Prometheus (Axiworker)
+    uid: axiworker-prometheus
+    type: prometheus
+    access: proxy
+    orgId: 1
+    url: http://prometheus.example.com:9090
+    isDefault: false
+    editable: false
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s  # the exporter writes every 15 s
