@@ -2,6 +2,13 @@
 
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
+## 0.3.1 - 2026-12-10
+### Changed
+- The npm package is `@axiumine/axiworker` (was `axiworker`): the Axiumine token covers the organization scope, not a name outside it. Install with `npm install -g @axiumine/axiworker`; the commands keep their names. 0.3.0 was never published to npm.
+
+### Added
+- `docs/benchmarks/scoring.md`: how and why the models get a quality score from our own tests (checklist recall, classification, summary fact recall and invention rate); the scoring tool follows.
+
 ## 0.3.0 - 2026-12-10
 ### Changed
 - Breaking, one name everywhere: Axiworker. Metrics are `axiworker_*` (and the alerts `Axiworker*`), the units `axiworker-llm` and `axiworker-metrics`, the textfile `axiworker.prom`, the installer `install-axiworker.sh`, the exporter `exporter/axiworker_exporter.py`, the MCP server `axiworker` (tools `mcp__axiworker__local_checklist`, `local_classify`, `local_summarize`, `local_status`), the environment variables `AXIWORKER_*`, the client config `~/.config/axiworker/config.json`, the key file `/etc/axiworker/key`, the dashboard uids `axiworker`, `axiworker-requests` and `axiworker-engine`, and the dashboard, rules and provisioning file names. Reinstall with `deploy/install-axiworker.sh`; dashboards and alert rules are replaced by the new files.

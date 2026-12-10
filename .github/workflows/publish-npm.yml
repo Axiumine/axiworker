@@ -1,6 +1,6 @@
 name: Publish npm package
 
-# Publishes mcp/ as the npm package "axiworker" when a GitHub release is published (releases are tagged on main only).
+# Publishes mcp/ as the npm package "@axiumine/axiworker" when a GitHub release is published (releases are tagged on main only).
 # The workflow only STAGES the version (npm stage publish): the owner approves it with 2FA (npm stage approve) and only then it goes public.
 # Needs the secret NPM_TOKEN (a stage-only npm token is enough; it cannot publish by itself). The tag must be v<version of mcp/package.json>.
 on:
@@ -47,4 +47,4 @@ jobs:
         run: |
           npm install -g npm@12
           npm stage publish --provenance --access public
-          npm stage list axiworker
+          npm stage list @axiumine/axiworker
