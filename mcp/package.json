@@ -1,6 +1,6 @@
 {
-  "name": "axiworker",
-  "version": "0.3.0",
+  "name": "@axiumine/axiworker",
+  "version": "0.3.1",
   "description": "Command line and MCP server that hand narrow, high-volume reading work (yes/no checks, classification, summaries) to a small local LLM behind the Axiworker fair queue.",
   "license": "AGPL-3.0-only",
   "bin": {

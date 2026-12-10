@@ -7,6 +7,8 @@ docs/benchmarks/<model>/<gpu>.md                          the page of one GPU
 docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-*.json  the numbers behind it
 ```
 
+How good the answers are (not only how fast) and why we score with our own tests: [scoring.md](scoring.md).
+
 We want the same tests on other GPUs, models and quantizations, so the numbers can be compared. See "Send your result" below.
 
 ## Results
