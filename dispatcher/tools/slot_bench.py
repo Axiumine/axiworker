@@ -42,16 +42,37 @@ QUESTIONS = ("Does this text contain a hard-coded password, API key or token?", 
              "Does this text swallow an exception silently?", "Does this text contain a shell command with sudo?")
 
 
-def hardware(engine, run_as="", version=None):
+def cpu_info(threads):
+    """CPU model, thread count and RAM for a CPU-only engine (bitnet.cpp): stored in the same fields as a GPU, so the pages need no change."""
+    name = "unknown CPU"
+    try:
+        with open("/proc/cpuinfo") as f:
+            name = next((ln.split(":", 1)[1].strip() for ln in f if ln.startswith("model name")), name)
+    except OSError:
+        pass
+    mem = ""
+    try:
+        with open("/proc/meminfo") as f:
+            kb = int(next(ln for ln in f if ln.startswith("MemTotal")).split()[1])
+        mem = "%d GiB RAM" % round(kb / 1048576)
+    except (OSError, StopIteration, ValueError):
+        pass
+    return {"gpu": "%s (CPU, %d threads)" % (name, threads), "gpu_memory": mem or "system RAM", "driver": "-", "cpu_only": True}
+
+
+def hardware(engine, run_as="", version=None, cpu_threads=0):
     """GPU model, memory and driver, and the engine's version line: what makes results comparable. No host name, user name, path or address.
     version: a text given by the user (attach mode): the engine is not run then."""
     info = {}
-    try:
-        out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader"], capture_output=True, text=True, timeout=15).stdout
-        name, mem, drv = [x.strip() for x in out.splitlines()[0].split(",")]
-        info.update({"gpu": name, "gpu_memory": mem, "driver": drv})
-    except Exception:
-        info["gpu"] = "unknown (nvidia-smi not available)"
+    if cpu_threads:
+        info.update(cpu_info(cpu_threads))
+    else:
+        try:
+            out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader"], capture_output=True, text=True, timeout=15).stdout
+            name, mem, drv = [x.strip() for x in out.splitlines()[0].split(",")]
+            info.update({"gpu": name, "gpu_memory": mem, "driver": drv})
+        except Exception:
+            info["gpu"] = "unknown (nvidia-smi not available)"
     if version is not None:
         info["engine_version"] = version[:120] or "unknown"
         return info
@@ -150,15 +171,15 @@ def request(url, prompt, max_tokens, cache_prompt=True, model="bench", key=""):
         raise RuntimeError("the answer has no usage.prompt_tokens / usage.completion_tokens")
 
 
-def run(target, text, mode, case, clients, per, shared):
+def run(target, text, mode, case, clients, per, shared, chunk_chars=9000):
     """target: {"url", "model", "key", "cache": True/False, or None to send no cache_prompt field}."""
     url = target["url"]
     lat, toks, outs, errors, lock = [], [], [], [], threading.Lock()
     max_tokens = 4 if mode == "yesno" else 300
 
     def chunk(rng):
-        s = rng.randrange(0, len(text) - 9000)
-        return text[s:s + 9000]
+        s = rng.randrange(0, len(text) - chunk_chars)
+        return text[s:s + chunk_chars]
 
     def worker(i):
         # one seed per (case, client): no two requests of a whole benchmark share a chunk, so the engine's prompt cache cannot make a
@@ -200,7 +221,7 @@ def sweep(target, text, a, result, vram):
     """Run every --clients case against target, add the numbers to result; vram() gives the engine's GPU memory in MiB or None."""
     peak = result["vram_mib_after_warmup"]
     for case, c in enumerate(int(x) for x in a.clients.split(",")):
-        result["clients_%d" % c] = run(target, text, a.mode, case, c, a.per, a.shared_prefix)
+        result["clients_%d" % c] = run(target, text, a.mode, case, c, a.per, a.shared_prefix, a.chunk_chars)
         peak = max(peak or 0, vram() or 0) or None
     result["vram_mib_peak"] = peak
 
@@ -232,7 +253,7 @@ def attach_main(a, text):
             sys.exit("a label (engine name, version, settings, model name) holds the attach address or the key: the report must not")
     target = {"url": url, "model": a.request_model, "key": key, "cache": None}
     try:
-        request(url, text[:9000] + "\nWarm up. Answer in one line.", 8, None, a.request_model, key)
+        request(url, text[:a.chunk_chars] + "\nWarm up. Answer in one line.", 8, None, a.request_model, key)
     except Exception as e:
         sys.exit("the warm-up request failed: %s: %s" % (type(e).__name__, e))
     vram = (lambda: vram_of_pid(a.vram_pid)) if a.vram_pid else (lambda: None)
@@ -253,9 +274,11 @@ def main():
     ap.add_argument("--mode", choices=("yesno", "summary"), default="yesno")
     ap.add_argument("--slots", default="", help="slot counts to test, comma separated (default 1,2,4; not with --attach)")
     ap.add_argument("--clients", default="8,1", help="numbers of concurrent clients to test, comma separated (default 8,1)")
+    ap.add_argument("--chunk-chars", type=int, default=9000, help="characters of text in each prompt (default 9000, about 3,000 tokens). Use less for a model whose context is short, for example 5000 for BitNet b1.58 2B4T (4,096 tokens)")
     ap.add_argument("--per", type=int, default=6, help="requests per client (default 6)")
     ap.add_argument("--port", type=int, default=8095, help="spare port for the test server (default 8095; never the dispatcher's or the model's)")
     ap.add_argument("--run-as", default="", help="start the engine as this user through sudo -n")
+    ap.add_argument("--cpu", type=int, default=0, metavar="THREADS", help="the engine runs on the CPU only (for example bitnet.cpp): start it with -ngl 0 and this many threads, and put the CPU model (not a GPU) in the report")
     ap.add_argument("--quantization", default="", help="quantization of the model for the report, for example Q1_0 (default: found in the file name; required with --attach)")
     ap.add_argument("--engine-name", default="", help="inference engine for the report, for example \"llama.cpp (PrismML build)\" (default llama.cpp; required with --attach, for example vLLM)")
     ap.add_argument("--model-name", default="", help="name of the model for the report, for example Bonsai-8B-Q1_0 (default: the file name; with --attach: the --request-model)")
@@ -291,13 +314,13 @@ def bench_llama_server(a, text):
     """The default mode: start our own llama-server once per slot count and test it."""
     url = "http://127.0.0.1:%d/v1/chat/completions" % a.port
     engine_dir = os.path.dirname(os.path.abspath(a.engine))
-    report = {"format": 1, "hardware": hardware(a.engine, a.run_as), "model": a.model_name or os.path.splitext(os.path.basename(a.model))[0], "quantization": a.quantization or guess_quant(a.model),
+    report = {"format": 1, "hardware": hardware(a.engine, a.run_as, cpu_threads=a.cpu), "model": a.model_name or os.path.splitext(os.path.basename(a.model))[0], "quantization": a.quantization or guess_quant(a.model),
               "engine": a.engine_name or "llama.cpp", "mode": a.mode,
               "shared_prefix": a.shared_prefix, "runs": []}
     for slots in [int(x) for x in (a.slots or "1,2,4").split(",")]:
-        env_part = ["env", "LD_LIBRARY_PATH=%s:/usr/local/cuda/lib64" % engine_dir, "CUDA_VISIBLE_DEVICES=0"]
+        env_part = ["env", "LD_LIBRARY_PATH=%s:/usr/local/cuda/lib64" % engine_dir] + ([] if a.cpu else ["CUDA_VISIBLE_DEVICES=0"])
         cmd = (["sudo", "-n", "-u", a.run_as] + env_part if a.run_as else []) + [a.engine, "-m", a.model, "--host", "127.0.0.1", "--port", str(a.port),
-               "-c", str(8192 * slots), "-np", str(slots), "-ngl", "99", "-t", "4", "--jinja", "--no-webui"]
+               "-c", str(8192 * slots), "-np", str(slots), "-ngl", "0" if a.cpu else "99", "-t", str(a.cpu or 4), "--jinja", "--no-webui"]
         env = os.environ if a.run_as else dict(os.environ, LD_LIBRARY_PATH=engine_dir + ":/usr/local/cuda/lib64")
         proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
         try:
@@ -309,7 +332,7 @@ def bench_llama_server(a, text):
                     time.sleep(1)
             else:
                 sys.exit("the test server did not start (slots %d)" % slots)
-            request(url, text[:9000] + "\nWarm up. Answer in one line.", 8, cache_prompt=False)
+            request(url, text[:a.chunk_chars] + "\nWarm up. Answer in one line.", 8, cache_prompt=False)
             result = {"slots": slots, "mode": a.mode, "shared_prefix": a.shared_prefix, "context_per_slot": 8192,
                       "vram_mib_after_warmup": vram_of_port(a.port)}
             sweep({"url": url, "model": "bench", "key": "", "cache": True}, text, a, result, lambda: vram_of_port(a.port))

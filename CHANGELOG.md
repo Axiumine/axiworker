@@ -2,6 +2,10 @@
 
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
+## Unreleased
+### Added
+- `dispatcher/tools/slot_bench.py --cpu THREADS` benchmarks a CPU-only engine such as bitnet.cpp: the engine starts with `-ngl 0 -t THREADS`, no GPU is selected, and the report names the CPU and the RAM instead of the GPU. `--chunk-chars N` (default 9000) sets the size of the text chunks, for models with a small context (use 5000 for a 4096-token model). The worker itself still needs a GPU.
+
 ## 0.3.1 - 2026-12-10
 ### Changed
 - The npm package is `@axiumine/axiworker` (was `axiworker`): the Axiumine token covers the organization scope, not a name outside it. Install with `npm install -g @axiumine/axiworker`; the commands keep their names. 0.3.0 was never published to npm.
