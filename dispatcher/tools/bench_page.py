@@ -11,6 +11,10 @@ Layout (one folder per model, one page per GPU, one chapter per quantization, th
     docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-yesno.json    slot_bench.py --mode yesno --quantization <quant> --engine-name <engine> --out ... (required)
     docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-summary.json  slot_bench.py --mode summary ... (optional)
     docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-vram.json     slot_bench.py ... --clients 1 --per 1 (optional: VRAM per slot count)
+    docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-quality.json  quality_bench.py --out ... (optional: how good the answers are, see scoring.md)
+
+A chapter needs the yes/no file or the quality file. With only the quality file it is a chapter with the quality scores alone (a model scored on an
+engine build that has no speed run). The index README gets a second table, of the quality scores, between its quality markers when it has them.
 
 A result of an engine that was started by the contributor and attached by URL (slot_bench.py --attach: vLLM, SGLang ...) has "slots": null in its
 runs: it is shown as ONE column called "engine default" (the engine decides its own concurrency), with its "settings" text under the tables.
@@ -33,6 +37,7 @@ import re
 import sys
 
 START, END = "<!-- bench-table:start -->", "<!-- bench-table:end -->"
+QSTART, QEND = "<!-- quality-table:start -->", "<!-- quality-table:end -->"
 
 
 def load(path):
@@ -108,17 +113,26 @@ def gains(report, min_clients):
 
 
 def pages_of(model_dir):
-    """{gpu_slug: {(quant, engine_slug): (yesno, summary or None, vram or None)}} of one model folder."""
+    """{gpu_slug: {(quant, engine_slug): (yesno or None, summary or None, vram or None, quality or None)}} of one model folder. A chapter has the
+    yes/no file, the quality file or both."""
     out = {}
-    for f in sorted(glob.glob(os.path.join(model_dir, "data", "*", "*", "*-yesno.json"))):
+    found = [(f, "yesno") for f in glob.glob(os.path.join(model_dir, "data", "*", "*", "*-yesno.json"))]
+    found += [(f, "quality") for f in glob.glob(os.path.join(model_dir, "data", "*", "*", "*-quality.json"))]
+    for f, kind in sorted(found):
         quant_dir = os.path.dirname(f)
         gpu, quant = os.path.basename(os.path.dirname(quant_dir)), os.path.basename(quant_dir)
-        eng = os.path.basename(f)[:-len("-yesno.json")]
+        eng = os.path.basename(f)[:-len("-%s.json" % kind)]
+        if (quant, eng) in out.get(gpu, {}):
+            continue
         base = os.path.join(quant_dir, eng)
-        summ = load(base + "-summary.json") if os.path.exists(base + "-summary.json") else None
-        vram = load(base + "-vram.json") if os.path.exists(base + "-vram.json") else None
-        out.setdefault(gpu, {})[(quant, eng)] = (load(f), summ, vram)
+        yes, summ, vram, qual = (load(base + "-%s.json" % k) if os.path.exists(base + "-%s.json" % k) else None for k in ("yesno", "summary", "vram", "quality"))
+        out.setdefault(gpu, {})[(quant, eng)] = (yes, summ if yes else None, vram if yes else None, qual)
     return out
+
+
+def head(yes, qual):
+    """The report that names the chapter: the yes/no run, or the quality run of a chapter without speed data."""
+    return yes or qual
 
 
 def engine_name(report):
@@ -172,13 +186,91 @@ def headline(yes, summ):
     return "\n".join(lines) + "\n"
 
 
-def chapter(slug, key, yes, summ, vram):
+def pct(v):
+    return "n/a" if v is None else "%.1f%%" % (100 * v)
+
+
+def of(a, b):
+    return "%d of %d" % (a, b)
+
+
+def quality_cells(q):
+    """The six numbers of the short quality tables: recall and precision of yes, classify accuracy, facts kept, inventions, not found."""
+    c, k, s, n = (q.get(m) for m in ("checklist", "classify", "summarize", "notfound"))
+    return [pct(c["recall_yes"]) if c else "-", pct(c["precision_yes"]) if c else "-", pct(k["accuracy"]) if k else "-", pct(s["fact_recall"]) if s else "-",
+            pct(s["invention_rate"]) if s else "-", pct(n["not_found_recall"]) if n else "-"]
+
+
+QUALITY_HEAD = "Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found"
+
+
+def quality_line(q):
+    v = quality_cells(q)
+    return ("- **Quality (dataset %s):** recall of `yes` %s, precision of `yes` %s, right label %s, planted facts kept %s, invented %s, "
+            "said \"not found\" when it was not there %s.\n" % ((cell(q["dataset"]),) + tuple(v)))
+
+
+def buckets(table, order=None):
+    keys = [k for k in (order or sorted(table)) if k in table]
+    return ", ".join("%s %s (%s)" % (k, pct(table[k]["mistake_rate"]), of(table[k]["mistakes"], table[k]["questions"])) for k in keys)
+
+
+def quality_section(q):
+    """The quality scores of one model, from a report of quality_bench.py: one row per measure, with the counts behind it."""
+    c, k, sm, n = (q.get(m) for m in ("checklist", "classify", "summarize", "notfound"))
+    s = "\n### Quality\n\nHow good the answers are, not how fast: dataset %s of `dispatcher/tools/quality_bench.py`, run on %s. " % (cell(q["dataset"]), cell(q.get("date", "")))
+    s += "What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.\n\n"
+    s += "| Job | Measure | Score |\n|---|---|---|\n"
+    if c:
+        s += "| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | %s (%s) |\n" % (pct(c["recall_yes"]), of(c["caught"], c["expected_yes"]))
+        s += "| Checklist | precision of `yes`: the flags that were right | %s (%s) |\n" % (pct(c["precision_yes"]), of(c["yes_right"], c["said_yes"]))
+        s += "| Checklist | `unsure` answers | %s (%s) |\n" % (pct(c["unsure_rate"]), of(c["answers"]["unsure"], c["questions"]))
+        if c["asked_twice"]:
+            s += "| Checklist | another answer when asked twice (lower is better) | %s (%s) |\n" % (pct(c["changed_rate"]), of(c["changed_when_asked_twice"], c["asked_twice"]))
+    if k:
+        s += "| Classify | right label | %s (%s) |\n" % (pct(k["accuracy"]), of(k["right"], k["items"]))
+    if sm:
+        s += "| Summarize | planted facts kept | %s (%s) |\n" % (pct(sm["fact_recall"]), of(sm["facts_kept"], sm["facts"]))
+        s += "| Summarize | names and numbers that are not in the source (lower is better) | %s (%s) |\n" % (pct(sm["invention_rate"]), of(sm["invented"], sm["named"]))
+        s += "| Summarize | within the word limit | %s |\n" % of(sm["within_word_limit"], sm["sources"])
+    if n:
+        s += "| Not found | said so when the text did not hold the answer | %s (%s) |\n" % (pct(n["not_found_recall"]), of(n["said_not_found"], n["absent"]))
+        s += "| Not found | right value when the text held it | %s (%s) |\n" % (pct(n["found_rate"]), of(n["found_right"], n["present"]))
+    if c:
+        s += "\nChecklist mistakes (a missed `yes`, or a `yes` that was wrong) by kind of text: %s; by length of the text: %s.\n" % (
+            buckets(c["mistakes_by_kind"]), buckets(c["mistakes_by_text_length"], ("under 3,000 characters", "3,000 to 6,000 characters", "over 6,000 characters")))
+        if c.get("no_with_evidence"):
+            s += "%s `no` answers came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).\n" % of(c["no_with_evidence"], c["answers"]["no"])
+    if k:
+        s += "\nRight labels by set: %s.\n" % ", ".join("%s %s (%s)" % (cell(name), pct(v["accuracy"]), of(v["right"], v["items"])) for name, v in sorted(k["per_set"].items()))
+    run = q.get("run", {})
+    failed = run.get("failed_requests") or {}
+    s += "\n%s requests, one at a time, temperature 0, answer format `%s`%s. " % (
+        format(run.get("requests", 0), ","), cell(run.get("answer_format", "")), ((", context %d tokens" % q["context"]) if q.get("context") else "") + engine_args(q))
+    s += ("Requests that failed: %s.\n" % ", ".join("%s %d" % (cell(kind), failed[kind]) for kind in sorted(failed))) if failed else "No request failed.\n"
+    if failed.get("empty"):
+        s += ("An empty answer is what a model that thinks first gives: its thoughts use up the answer tokens of the client. The worker would get the same, "
+              "so the scores above count it; see the chapter of this model with thinking off, when there is one.\n")
+    return s
+
+
+def chapter(slug, key, yes, summ, vram, qual=None):
     quant, eng = key
-    hw = yes["hardware"]
-    att = attached(yes)
-    ctx = yes["runs"][0].get("context_per_slot", 8192)
+    first = head(yes, qual)
+    hw = first["hardware"]
+    att = attached(yes) if yes else bool(qual.get("attached"))
     s = "## %s\n\n| | |\n|---|---|\n| Date | %s |\n| GPU | %s, %s, driver %s |\n| Inference engine | %s (%s) |\n| Model | %s, quantization %s |\n" % (
-        heading(quant, yes), yes.get("date", ""), hw["gpu"], hw["gpu_memory"], hw["driver"], engine_name(yes), hw["engine_version"], yes["model"], quant)
+        heading(quant, first), first.get("date", ""), hw["gpu"], hw.get("gpu_memory", ""), hw.get("driver", ""), engine_name(first), hw["engine_version"], first["model"], quant)
+    if yes is None:
+        if att:
+            s += "| Test server | an engine the contributor started and attached by URL (the script did not start it) |\n| Engine settings | %s |\n" % settings_of_quality(qual)
+        else:
+            s += "| Test server | a second `llama-server` on a spare port, one slot, context %d tokens%s |\n" % (qual.get("context", 4096), engine_args(qual))
+        s += "| Speed | not measured with this engine build: this chapter has the quality scores only |\n"
+        s += "\n### In short\n\n" + quality_line(qual) + quality_section(qual)
+        s += "\n### Raw data\n\n- [`data/%s/%s/%s-quality.json`](data/%s/%s/%s-quality.json)\n" % (slug, quant, eng, slug, quant, eng)
+        return s
+    ctx = yes["runs"][0].get("context_per_slot", 8192)
     if att:
         s += "| Test server | an engine the contributor started and attached by URL (the script did not start it); no slot count: the engine decides its own concurrency |\n"
         s += "| Engine settings | %s |\n| Prompt cache | %s |\n" % (settings_of(yes), cell(yes.get("prompt_cache", DEFAULT)))
@@ -187,7 +279,7 @@ def chapter(slug, key, yes, summ, vram):
     s += "| Yes/no run | %s |\n" % yes.get("note", "")
     if summ:
         s += "| Summary run | %s |\n" % summ.get("note", "")
-    s += "\n### In short\n\n" + headline(yes, summ)
+    s += "\n### In short\n\n" + headline(yes, summ) + (quality_line(qual) if qual else "")
     note = ("\nEngine settings as run: %s. Prefix caching and batching are the engine's own.\n" % settings_of(yes)) if att else ""
     s += "\n### Yes/no checks\n\nRequests per second (higher is better):\n\n" + table(yes, "req_per_s", "rps")
     s += "\np95 latency, the slowest 5% of requests (lower is better):\n\n" + table(yes, "p95_s", "p95") + note
@@ -212,45 +304,64 @@ def chapter(slug, key, yes, summ, vram):
             v = r["vram_mib_after_warmup"]
             s += "| %d | %s MiB | %s |\n" % (r["slots"], format(v, ","), "" if prev is None else "+%s MiB" % format(v - prev, ","))
             prev = v
+    if qual:
+        s += quality_section(qual)
     s += "\n### Raw data\n\n"
-    for kind, rep in (("yesno", yes), ("summary", summ), ("vram", vram)):
+    for kind, rep in (("yesno", yes), ("summary", summ), ("vram", vram), ("quality", qual)):
         if rep:
             s += "- [`data/%s/%s/%s-%s.json`](data/%s/%s/%s-%s.json)\n" % (slug, quant, eng, kind, slug, quant, eng, kind)
     return s
 
 
+def engine_args(q):
+    return (", started with `%s`" % cell(q["engine_args"])) if q.get("engine_args") else ""
+
+
+def settings_of_quality(q):
+    return cell(q.get("settings") or "not given")
+
+
 def gpu_page(slug, quants):
-    any_yes = next(iter(quants.values()))[0]
-    hw, model = any_yes["hardware"], any_yes["model"]
+    first = head(*[next(iter(quants.values()))[i] for i in (0, 3)])
+    hw, model = first["hardware"], first["model"]
+    names = {k: heading(k[0], head(quants[k][0], quants[k][3])) for k in quants}
     s = "# %s on %s\n\n<!-- generated by dispatcher/tools/bench_page.py from data/%s/: do not edit by hand -->\n\n" % (model, hw["gpu"], slug)
     s += "Quantizations and inference engines tested on this GPU: %s. What the tests are and how to read the tables: [tests.md](../tests.md).\n\n" % ", ".join(
-        "[%s](#%s)" % (heading(q, quants[(q, e)][0]), gh_anchor(heading(q, quants[(q, e)][0]))) for q, e in sorted(quants))
+        "[%s](#%s)" % (names[k], gh_anchor(names[k])) for k in sorted(quants))
     s += "\n".join(chapter(slug, k, *quants[k]) for k in sorted(quants))
     s += "\nOne run per setting: differences of a few percent are noise. [Send your result](../README.md#send-your-result) to add a GPU or a quantization.\n"
     return s
 
 
 def model_page(model_dir, pages):
-    first = next(iter(next(iter(pages.values())).values()))[0]
+    first = head(*[next(iter(next(iter(pages.values())).values()))[i] for i in (0, 3)])
     s = "# %s\n\n<!-- generated by dispatcher/tools/bench_page.py: do not edit by hand -->\n\n" % first["model"]
     s += "Slot benchmarks of this model, one page per GPU with a chapter for each quantization and inference engine. The tests are described in [../tests.md](../tests.md).\n\n"
-    slots = slot_columns({sl for qs in pages.values() for y, _, _ in qs.values() for sl in runs_by_slots(y)})
-    s += "| GPU | Memory | Quantization | Engine | Test (requests/s, most clients) | " + " | ".join(slot_label(x) for x in slots) + " | Page |\n|---|---|---|---|---|" + "---|" * len(slots) + "---|\n"
+    slots = slot_columns({sl for qs in pages.values() for y, _, _, _ in qs.values() if y for sl in runs_by_slots(y)})
+    if slots:
+        s += "| GPU | Memory | Quantization | Engine | Test (requests/s, most clients) | " + " | ".join(slot_label(x) for x in slots) + " | Page |\n|---|---|---|---|---|" + "---|" * len(slots) + "---|\n"
     for gslug, qs in pages.items():
-        for (quant, eng), (yes, summ, _) in sorted(qs.items()):
+        for (quant, eng), (yes, summ, _, _) in sorted(qs.items()):
             for label, rep in (("yes/no checks", yes), ("summaries", summ)):
                 if rep:
                     top = max(clients_of(rep))
                     runs = runs_by_slots(rep)
                     s += "| %s | %s | %s | %s | %s, %d clients | " % (yes["hardware"]["gpu"], yes["hardware"]["gpu_memory"], quant, engine_name(yes), label, top) + " | ".join(
                         "%.2f" % runs[x]["clients_%d" % top]["req_per_s"] if x in runs else "-" for x in slots) + " | [%s](%s.md#%s) |\n" % (gslug, gslug, gh_anchor(heading(quant, yes)))
+    scored = [(gslug, quant, q) for gslug, qs in pages.items() for (quant, eng), (_, _, _, q) in sorted(qs.items()) if q]
+    if scored:
+        s += "%sQuality of the answers (how the scores are made: [../scoring.md](../scoring.md)):\n\n" % ("\n" if slots else "")
+        s += "| GPU | Quantization | Engine | Dataset | " + QUALITY_HEAD + " | Page |\n|---|---|---|---|" + "---|" * 6 + "---|\n"
+        for gslug, quant, q in scored:
+            s += "| %s | %s | %s | %s | " % (q["hardware"]["gpu"], quant, engine_name(q), cell(q["dataset"])) + " | ".join(quality_cells(q)) + " | [%s](%s.md#%s) |\n" % (
+                gslug, gslug, gh_anchor(heading(quant, q)))
     return s
 
 
 def rows(model_slug, pages, prefix):
     out = []
     for gslug, qs in pages.items():
-        for (quant, eng), (yes, summ, _) in sorted(qs.items()):
+        for (quant, eng), (yes, summ, _, _) in sorted(qs.items()):
             for label, rep in (("yes/no checks", yes), ("summaries", summ)):
                 if rep:
                     top = max(clients_of(rep))
@@ -258,6 +369,23 @@ def rows(model_slug, pages, prefix):
                     out.append((yes["model"], quant, engine_name(yes), yes["hardware"]["gpu"], yes["hardware"]["gpu_memory"], label, top,
                                 {s: runs[s]["clients_%d" % top]["req_per_s"] for s in runs}, "%s%s/%s.md#%s" % (prefix, model_slug, gslug, gh_anchor(heading(quant, yes)))))
     return out
+
+
+def quality_rows(model_slug, pages):
+    """One row per scored chapter: (model, quant, engine, gpu, dataset, the six cells, link)."""
+    out = []
+    for gslug, qs in pages.items():
+        for (quant, eng), (_, _, _, q) in sorted(qs.items()):
+            if q:
+                out.append((q["model"], quant, engine_name(q), q["hardware"]["gpu"], cell(q["dataset"]), quality_cells(q), "%s/%s.md#%s" % (model_slug, gslug, gh_anchor(heading(quant, q)))))
+    return out
+
+
+def quality_table(all_rows):
+    s = "| Model | Quantization | Engine | GPU or CPU | Dataset | " + QUALITY_HEAD + " | Page |\n|---|---|---|---|---|" + "---|" * 6 + "---|\n"
+    for model, quant, eng, gpu, dataset, cells, link in all_rows:
+        s += "| %s | %s | %s | %s | %s | " % (model, quant, eng, gpu, dataset) + " | ".join(cells) + " | [page](%s) |\n" % link
+    return s
 
 
 def index_table(all_rows, with_link):
@@ -271,13 +399,21 @@ def index_table(all_rows, with_link):
     return head + body
 
 
-def replace_block(path, block):
+def replace_text(text, block, start, end):
+    a, b = text.index(start) + len(start), text.index(end)
+    return text[:a] + "\n" + block + text[b:]
+
+
+def replace_block(path, block, quality=None):
+    """The file with its table block rewritten; and its quality block too, when the file has the quality markers and there are scores."""
     with open(path, encoding="utf-8") as f:
         text = f.read()
     if START not in text or END not in text:
         raise SystemExit("%s has no %s ... %s block" % (path, START, END))
-    a, b = text.index(START) + len(START), text.index(END)
-    return text[:a] + "\n" + block + text[b:]
+    text = replace_text(text, block, START, END)
+    if quality is not None and QSTART in text and QEND in text:
+        text = replace_text(text, quality, QSTART, QEND)
+    return text
 
 
 def read_featured(root):
@@ -291,7 +427,7 @@ def read_featured(root):
 
 def build(root, readme):
     """{path: new content} of every generated file."""
-    files, all_rows, featured_rows = {}, [], []
+    files, all_rows, featured_rows, scores = {}, [], [], []
     featured = read_featured(root)
     for model_dir in sorted(d for d in glob.glob(os.path.join(root, "*")) if os.path.isdir(d)):
         pages = pages_of(model_dir)
@@ -302,10 +438,11 @@ def build(root, readme):
         for gslug, quants in pages.items():
             files[os.path.join(model_dir, gslug + ".md")] = gpu_page(gslug, quants)
         got = rows(slug, pages, "")
+        scores += quality_rows(slug, pages)
         all_rows += got
         if featured is None or slug in featured:
             featured_rows += got
-    files[os.path.join(root, "README.md")] = replace_block(os.path.join(root, "README.md"), index_table(all_rows, True))
+    files[os.path.join(root, "README.md")] = replace_block(os.path.join(root, "README.md"), index_table(all_rows, True), quality_table(scores) if scores else None)
     if readme:
         small = [(m, q, e, g, mem, lab, top, v, "docs/benchmarks/" + l) for m, q, e, g, mem, lab, top, v, l in featured_rows]
         files[readme] = replace_block(readme, index_table(small, False))

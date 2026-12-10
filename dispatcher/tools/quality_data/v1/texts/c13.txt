@@ -1,0 +1,27 @@
+"""Speed numbers of one finished request, read from the end of the llama-server answer. Numbers only: never text.
+
+llama-server reports, next to the answer, a `timings` object
+    {cache_n, prompt_n, prompt_ms, prompt_per_second, predicted_n, predicted_ms, predicted_per_second, ...}
+and a `usage` object {prompt_tokens, completion_tokens, prompt_tokens_details: {cached_tokens}}.
+A non-streamed answer carries both at the top level (at its end); a streamed answer carries `timings` in the last chunk with a
+`finish_reason` (and, with `stream_options.include_usage`, in a final chunk of its own that has `usage` as well).
+
+The caller never sees any of this being read: the dispatcher keeps the last TAIL_BYTES of the answer while it passes it on and calls
+`extract()` only after the answer has been delivered. Reading is bounded and never trusts the upstream:
+  * at most TAIL_BYTES are searched and at most OBJECT_BYTES of each object are parsed (the answer itself is never parsed);
+  * only ints and floats count (no bool, string, list); NaN, Infinity and values that overflow are dropped or clamped;
+  * every number is clamped to a sane range, so a hostile or broken answer cannot put absurd values into a counter or a row.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+
+TAIL_BYTES = 16 * 1024             # how much of the end of an answer is kept and searched
+OBJECT_BYTES = 4096                # the largest `timings` / `usage` object that is parsed
+MAX_CANDIDATES = 4                 # how many occurrences of the key (from the end) are tried
+MAX_TOKENS = 100_000_000
+MAX_MS = 1_000_000_000.0           # about 11 days
+MAX_TPS = 1_000_000.0

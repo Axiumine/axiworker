@@ -1,0 +1,57 @@
+[ -r "$RULES_FILE" ] || die "cannot read the rule file $RULES_FILE"
+
+install_here() {
+  local promtool target backup="" had_rule=0 stamp
+  promtool=$(command -v promtool) || die "promtool not found in PATH"
+  target="$RULES_DIR/axiworker.yml"
+  "$promtool" check rules "$RULES_FILE"
+  if [ "$DRY" = 1 ]; then
+    echo "dry run: would install $RULES_FILE as $target, check $CONFIG with promtool, then run: $RELOAD_CMD"
+    return 0
+  fi
+  [ -d "$RULES_DIR" ] || die "$RULES_DIR does not exist (set --rules-dir to the directory your rule_files entry reads)"
+  if [ -e "$target" ]; then
+    had_rule=1
+    backup=$(mktemp)
+    cp -p "$target" "$backup"
+    stamp=$(date +%Y%m%d)
+    [ -e "$target.bak-$stamp" ] || cp -p "$target" "$target.bak-$stamp"
+  fi
+  install -m 0644 "$RULES_FILE" "$target"
+  if "$promtool" check config "$CONFIG"; then
+    # RELOAD_CMD is a command line on purpose (for example "systemctl reload prometheus" or "rc-service prometheus reload")
+    # shellcheck disable=SC2086
+    $RELOAD_CMD
+    echo "DEPLOYED $target (prometheus.yml untouched)"
+  else
+    if [ "$had_rule" = 1 ]; then install -m 0644 "$backup" "$target"; else rm -f "$target"; fi
+    [ -z "$backup" ] || rm -f "$backup"
+    die "configuration check failed: nothing changed"
+  fi
+  [ -z "$backup" ] || rm -f "$backup"
+}
+
+chmod 777 "$STATE_DIR"
+
+if [ -z "$SSH_TARGET" ]; then
+  install_here
+  exit 0
+fi
+
+# Remote: copy this script and the rule file to a private directory on the target, run the script there as root, remove the directory.
+SSH=(ssh -p "$SSH_PORT")
+remote_dir=$("${SSH[@]}" "$SSH_TARGET" 'umask 077; mktemp -d')
+[ -n "$remote_dir" ] || die "cannot create a temporary directory on $SSH_TARGET"
+stage=$(mktemp -d)
+cleanup() {
+  rm -rf "${stage:?}"
+  "${SSH[@]}" "$SSH_TARGET" "rm -rf $(printf %q "$remote_dir")" || true
+}
+trap cleanup EXIT
+cp "$0" "$stage/install.sh"
+cp "$RULES_FILE" "$stage/axiworker.yml"
+tar -C "$stage" -cf - . | "${SSH[@]}" "$SSH_TARGET" "tar -C $(printf %q "$remote_dir") -xf -"
+cmd=$(printf '%q ' bash "$remote_dir/install.sh" --rules-file "$remote_dir/axiworker.yml" --rules-dir "$RULES_DIR" --config "$CONFIG" \
+  --reload-cmd "$RELOAD_CMD")
+[ "$DRY" = 0 ] || cmd+="--dry-run"
+"${SSH[@]}" -t "$SSH_TARGET" "$PRIV $cmd"

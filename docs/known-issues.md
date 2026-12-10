@@ -11,6 +11,12 @@
 - `mcp/test.cjs`: 75 of 75 pass (71 without a live worker, `AXIWORKER_LIVE=0`); the live tests need a reachable worker at the
   configured URL. `deploy/test-installer.sh` and `deploy/test_axiworker_config.py` cover the installer, `exporter/test_axiworker_exporter.py`
   the exporter.
+- **A model that thinks before it answers gives the worker empty answers.** The Ternary-Bonsai-2 models (2-4B, 2-9B, 2.5-27B) start
+  every answer with their thoughts. llama.cpp returns the thoughts apart from the answer, and they use up the answer tokens the client
+  allows (220 for a check), so the answer is empty and the client reports an error for every request. Measured with
+  `dispatcher/tools/quality_bench.py`: see the quality sections of these models in `docs/benchmarks/`. Start `llama-server` with
+  `--reasoning off` for such a model. The installer has no key for extra engine arguments yet: add the option to `ExecStart` of
+  `axiworker-llm` in a systemd drop-in. The speed runs of these models were made with thinking on, so the tokens they count are thoughts.
 - Sessions that were open before the clients step keep their old URL until they restart.
 - A folder that must never be read (for example a quarantine for untrusted code) is no longer built into the MCP client: list it under
   `deny` in `~/.config/axiworker/config.json` or in `AXIWORKER_DENY` (`mcp/README.md`).

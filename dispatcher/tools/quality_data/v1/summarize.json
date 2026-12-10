@@ -1,0 +1,397 @@
+{
+ "version": "v1",
+ "note": "Answers were written before any model saw the items. Items are never changed after a model was scored on them: a change is a new version. A fact is a list of spellings: one of them in the summary counts.",
+ "items": [
+  {
+   "id": "s01",
+   "name": "tests.log",
+   "text_file": "texts/s01.txt",
+   "source": "output of `python3 -I -m unittest discover -s dispatcher/tests -v` on this repository (commit 79953f8), lines 120-143; three results, their failure blocks and the totals are written for the test",
+   "instruction": "Which tests failed or ended in an error, with the error message of each? Give the totals of the run too.",
+   "max_words": 120,
+   "facts": [
+    [
+     "test_a_full_queue_answers_429"
+    ],
+    [
+     "test_reload_keeps_the_waiting_requests"
+    ],
+    [
+     "test_deadline_expiry_is_logged_once"
+    ],
+    [
+     "503 != 429"
+    ],
+    [
+     "KeyError"
+    ],
+    [
+     "308"
+    ],
+    [
+     "skipped=11",
+     "11 skipped",
+     "skipped 11",
+     "11 were skipped",
+     "11 tests skipped",
+     "11 skips"
+    ]
+   ]
+  },
+  {
+   "id": "s02",
+   "name": "tests.log",
+   "text_file": "texts/s02.txt",
+   "source": "output of `node mcp/test.cjs` on this repository (commit 79953f8), shortened; two results changed to FAIL and the totals are written for the test",
+   "instruction": "Which checks failed, and what did each expect and get? Give the totals and the exit status.",
+   "max_words": 100,
+   "facts": [
+    [
+     "chunkText"
+    ],
+    [
+     "parseLabel"
+    ],
+    [
+     "expected 3 chunks, got 4",
+     "3 chunks",
+     "got 4"
+    ],
+    [
+     "73"
+    ],
+    [
+     "2 failed",
+     "two failed",
+     "2 failures",
+     "2 checks failed",
+     "2 tests failed"
+    ],
+    [
+     "exit 1",
+     "exit status 1",
+     "status 1",
+     "exit code 1",
+     "exited 1",
+     "exit: 1"
+    ]
+   ]
+  },
+  {
+   "id": "s03",
+   "name": "installer.log",
+   "text_file": "texts/s03.txt",
+   "source": "output of `bash deploy/test-installer.sh` on this repository (commit 79953f8); two results changed to FAIL and the totals are written for the test",
+   "instruction": "Which installer tests failed and why? Give the totals.",
+   "max_words": 100,
+   "facts": [
+    [
+     "queues.LIGHT.parallel"
+    ],
+    [
+     "32"
+    ],
+    [
+     "rollback"
+    ],
+    [
+     "axiworker-metrics.service",
+     "axiworker-metrics"
+    ],
+    [
+     "58"
+    ],
+    [
+     "2 failed",
+     "two failed",
+     "2 failures",
+     "2 tests failed"
+    ]
+   ]
+  },
+  {
+   "id": "s04",
+   "name": "dispatcher.log",
+   "text_file": "texts/s04.txt",
+   "source": "written for the test by a seeded generator, in the format of the dispatcher's request log line; the failures and the long wait are planted",
+   "instruction": "What went wrong in this log? Name the clients, the status codes, the error text and the longest wait.",
+   "max_words": 120,
+   "facts": [
+    [
+     "ci-nightly"
+    ],
+    [
+     "502"
+    ],
+    [
+     "Connection refused"
+    ],
+    [
+     "batch-reindex"
+    ],
+    [
+     "73.412",
+     "73.4",
+     "73 s",
+     "73s",
+     "73 seconds"
+    ]
+   ]
+  },
+  {
+   "id": "s05",
+   "name": "journal.log",
+   "text_file": "texts/s05.txt",
+   "source": "written for the test, modelled on the journal of the axiworker-llm unit and the start-up messages of llama-server",
+   "instruction": "Why does the service not start? Name the unit, the model file, the error, the memory figures and how often it was restarted.",
+   "max_words": 120,
+   "facts": [
+    [
+     "axiworker-llm.service",
+     "axiworker-llm"
+    ],
+    [
+     "Bonsai-8B-Q1_0.gguf"
+    ],
+    [
+     "out of memory"
+    ],
+    [
+     "6144.00",
+     "6144"
+    ],
+    [
+     "5933"
+    ],
+    [
+     "restart counter is at 3",
+     "3 times",
+     "three times",
+     "3 restarts",
+     "counter is at 3",
+     "counter at 3",
+     "restarted 3",
+     "third"
+    ]
+   ]
+  },
+  {
+   "id": "s06",
+   "name": "AGENTS.md",
+   "text_file": "texts/s06.txt",
+   "source": "AGENTS.md of this repository (commit 79953f8), section Tests",
+   "instruction": "Which commands test the dispatcher, the exporter, the client and the Prometheus rules? Name the tools the other checks need.",
+   "max_words": 150,
+   "facts": [
+    [
+     "dispatcher/tests"
+    ],
+    [
+     "exporter/test_axiworker_exporter.py",
+     "test_axiworker_exporter.py"
+    ],
+    [
+     "mcp/test.cjs",
+     "test.cjs"
+    ],
+    [
+     "mcp/test-cli.cjs",
+     "test-cli.cjs"
+    ],
+    [
+     "promtool"
+    ],
+    [
+     "shellcheck"
+    ],
+    [
+     "Docker"
+    ]
+   ]
+  },
+  {
+   "id": "s07",
+   "name": "change.diff",
+   "text_file": "texts/s07.txt",
+   "source": "git show e139d81 of this repository",
+   "instruction": "What does this diff change, and why? Name the file and the function.",
+   "max_words": 80,
+   "facts": [
+    [
+     "lwlib.cjs"
+    ],
+    [
+     "trimSlashes"
+    ],
+    [
+     "loop"
+    ],
+    [
+     "regex",
+     "regular expression",
+     "regexp"
+    ],
+    [
+     "trailing slashes",
+     "trailing slash"
+    ]
+   ]
+  },
+  {
+   "id": "s08",
+   "name": "axiworker.yml",
+   "text_file": "texts/s08.txt",
+   "source": "prometheus/rules/axiworker.yml of this repository (commit 79953f8)",
+   "instruction": "List every alert of this file with its severity.",
+   "max_words": 120,
+   "facts": [
+    [
+     "AxiworkerDown"
+    ],
+    [
+     "AxiworkerQueueWaitHigh"
+    ],
+    [
+     "AxiworkerQueueLong"
+    ],
+    [
+     "AxiworkerDeadlineDrops"
+    ],
+    [
+     "AxiworkerModelSaturated"
+    ],
+    [
+     "AxiworkerMetricsStale"
+    ],
+    [
+     "AxiworkerSlowDecode"
+    ],
+    [
+     "critical"
+    ]
+   ]
+  },
+  {
+   "id": "s09",
+   "name": "config.example.json",
+   "text_file": "texts/s09.txt",
+   "source": "dispatcher/config.example.json lines 1-66 of this repository (commit 79953f8)",
+   "instruction": "Summarize the limits of the LIGHT queue and the deadlines of the priority classes, with the key names and their values.",
+   "max_words": 150,
+   "facts": [
+    [
+     "max_queue"
+    ],
+    [
+     "client_max_queue"
+    ],
+    [
+     "key_max_queue"
+    ],
+    [
+     "4096",
+     "4,096"
+    ],
+    [
+     "21600",
+     "21,600"
+    ],
+    [
+     "900"
+    ],
+    [
+     "86400",
+     "86,400"
+    ]
+   ]
+  },
+  {
+   "id": "s10",
+   "name": "axiworker-llm.service.in",
+   "text_file": "texts/s10.txt",
+   "source": "deploy/templates/axiworker-llm.service.in of this repository (commit 79953f8)",
+   "instruction": "How does this unit run the model server? Give the restart policy, the check before the start, how the key is handed over and which addresses may connect.",
+   "max_words": 120,
+   "facts": [
+    [
+     "on-failure"
+    ],
+    [
+     "RestartSec",
+     "10 s",
+     "10s",
+     "10 seconds"
+    ],
+    [
+     "nvidia-smi"
+    ],
+    [
+     "LoadCredential"
+    ],
+    [
+     "IPAddressAllow",
+     "localhost"
+    ],
+    [
+     "engine.key"
+    ]
+   ]
+  },
+  {
+   "id": "s11",
+   "name": "package.json",
+   "text_file": "texts/s11.txt",
+   "source": "mcp/package.json of this repository (commit 79953f8)",
+   "instruction": "Summarize this package: version, license, the commands it installs and the Node.js version it needs.",
+   "max_words": 80,
+   "facts": [
+    [
+     "0.3.0"
+    ],
+    [
+     "AGPL-3.0-only",
+     "AGPL-3.0",
+     "AGPL"
+    ],
+    [
+     "axiworker-mcp"
+    ],
+    [
+     "axiworker-reminder"
+    ],
+    [
+     ">=18",
+     "18"
+    ]
+   ]
+  },
+  {
+   "id": "s12",
+   "name": "scoring.md",
+   "text_file": "texts/s12.txt",
+   "source": "docs/benchmarks/scoring.md of this repository (commit 79953f8), section Why not only the public benchmarks",
+   "instruction": "Which public benchmarks does the text name, and what are the reasons they cannot be the score?",
+   "max_words": 150,
+   "facts": [
+    [
+     "BoolQ"
+    ],
+    [
+     "SST-2"
+    ],
+    [
+     "IFEval"
+    ],
+    [
+     "MMLU"
+    ],
+    [
+     "CNN/DailyMail"
+    ],
+    [
+     "ROUGE"
+    ]
+   ]
+  }
+ ]
+}

@@ -42,6 +42,16 @@ Models: [bonsai-8b](bonsai-8b/README.md), [ternary-bonsai-8b](ternary-bonsai-8b/
 
 **Ternary-Bonsai and the engine build.** The ternary models load with the PrismML build 12335 (4B and 9B in PQ2_0, 27B in Q2_0). The build 12303 could not read them ("failed to read tensor data"), and the file `Ternary-Bonsai-8B-Q2_0.gguf` fails on both builds although it matches its published checksum; the 8B model was measured with its `PQ2_0` file. The 27B model was run with 1 and 2 slots and 1, 2, 4 and 8 clients, 3 requests per client, because of its size.
 
+## Quality of the answers
+
+How good the answers are, not how fast: recall and precision of `yes` on the checklist items, right labels, planted facts kept and invented names in summaries, and how often the model says "not found" when the text does not hold the answer. Scored by `dispatcher/tools/quality_bench.py` on its own dataset; what the columns mean is in [scoring.md](scoring.md). The answers of dataset v1 still need a review by a person, so read the numbers as provisional. "Invented" is better when lower; every other column is better when higher.
+
+<!-- quality-table:start -->
+| Model | Quantization | Engine | GPU or CPU | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v1 | 68.1% | 84.2% | 72.5% | 74.3% | 0.0% | 95.0% | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12335) |
+<!-- quality-table:end -->
+
 ## Send your result
 
 You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script starts its own server on a spare port (default 8095), so your running worker is not touched. It takes about 10 minutes per test.
@@ -68,6 +78,12 @@ You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script star
    ```
 
    Run it again with `--mode summary --per 4 --out result-summary.json`. The address and the key are not written to the files.
+
+   **Quality of the answers (optional, a few minutes on a GPU):** the same model on its own server with one slot, scored on our dataset (see [scoring.md](scoring.md)); with another engine use `--attach` and the options above:
+
+   ```
+   python3 -I dispatcher/tools/quality_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --engine-name "llama.cpp" --out result-quality.json
+   ```
 2. Let the machine be quiet while it runs: no other GPU work, no benchmark on a shared card.
 3. Open the JSON files and read them. They hold the GPU name and memory, the driver, the engine version line, the model name, the quantization and the numbers. They hold no host name, user name or path. Remove anything you do not want public.
 4. Send it as a pull request (below). Without a GitHub account for PRs, open an issue with the form [Benchmark result](../../issues/new?template=benchmark.yml) and paste the files; a maintainer does the steps below for you.
@@ -81,6 +97,7 @@ These are the rules; a pull request that follows them is merged quickly.
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-yesno.json`
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-summary.json`
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-vram.json` (llama.cpp only, the third run)
+   - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-quality.json` (the quality run, when you made one)
 
    For example `docs/benchmarks/bonsai-8b/data/rtx-4090/Q1_0/llama-cpp-yesno.json`. `<engine>` is the engine as a file name (`llama-cpp`, `vllm`, `sglang`); add the build when two builds of an engine are compared (`llama-cpp-prism-b12335`).
 3. Run `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md` and commit what it rewrites (the GPU page, the model page, the two tables). Check it with `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md --check` and `python3 -I -m unittest discover -s dispatcher/tests -p test_bench_page.py`; CI runs them again.

@@ -1,0 +1,116 @@
+@dataclass
+class Config:
+    host: str
+    port: int
+    key_groups: list
+    queues: dict
+    default_queue: str | None
+    alias_map: dict
+    default_class: int
+    client_prefix: list                      # [(prefix, class)] longest prefix first
+    deadline_s: dict
+    max_deadline_s: float
+    class2_every: int
+    burst_max_requests: int
+    burst_max_seconds: float
+    burst_overdue_factor: float
+    burst_grace_s: float
+    burst_follow_window_s: float
+    limits: Limits
+    max_connections: int
+    poll_interval_s: float
+    trusted_proxies: set
+    shutdown_grace_s: float
+    log_level: str
+    audit: AuditCfg = field(default_factory=AuditCfg)
+    max_idle_connections: int = 128
+    max_connections_per_key: int = 96      # requests of one key file in flight at once (body being read, queued, running); the rest get 429
+
+
+def _keys(d, allowed, where):
+    if not isinstance(d, dict):
+        raise ConfigError(f"{where} must be a JSON object")
+    for k in d:
+        if k not in allowed and not str(k).startswith("_"):
+            raise ConfigError(f"{where}: unknown key {k!r}")
+
+
+def _num(d, key, default, lo, hi, where, integer=False):
+    v = d.get(key, default)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        raise ConfigError(f"{where}.{key} must be a number")
+    if not lo <= v <= hi:
+        raise ConfigError(f"{where}.{key} must be between {lo} and {hi}")
+    if integer:
+        if int(v) != v:
+            raise ConfigError(f"{where}.{key} must be a whole number")
+        return int(v)
+    return float(v)
+
+
+def _expand(value, where):
+    """${CREDENTIALS_DIRECTORY} and ${STATE_DIRECTORY} (set by systemd for LoadCredential= and StateDirectory=) in a path."""
+    for name in ("CREDENTIALS_DIRECTORY", "STATE_DIRECTORY"):
+        token = "${" + name + "}"
+        if token in value:
+            env = os.environ.get(name, "").split(":")[0]
+            if not env:
+                raise ConfigError(f"{where}: {token} is used but the variable is not set (the unit needs LoadCredential= / StateDirectory=)")
+            value = value.replace(token, env)
+    return value
+
+
+def _path(d, key, default, where, allow_empty=True):
+    v = _str(d, key, default, where, allow_empty)
+    return None if v is None else _expand(v, f"{where}.{key}")
+
+
+def _str(d, key, default, where, allow_empty=True):
+    v = d.get(key, default)
+    if v is None and default is None:
+        return None
+    if not isinstance(v, str) or (not allow_empty and not v.strip()):
+        raise ConfigError(f"{where}.{key} must be a {'non-empty ' if not allow_empty else ''}string")
+    return v
+
+
+def _queue(name, d, where):
+    _keys(d, {"upstream", "upstream_key_file", "upstream_model", "models", "max_queue", "class_max_queue", "upstream_timeout_s",
+              "connect_timeout_s", "initial_service_s", "yaml_repair", "client_max_queue", "key_max_queue", "max_tokens", "parallel"}, where)
+    url = urlsplit(_str(d, "upstream", None, where, allow_empty=False) if "upstream" in d else "")
+    if url.scheme != "http" or not url.hostname or url.port is None or url.path not in ("", "/") or url.query or url.username or url.password:
+        raise ConfigError(f"{where}.upstream must look like http://127.0.0.1:8080 (http, host, port, no path)")
+    if url.hostname not in LOOPBACK:
+        raise ConfigError(f"{where}.upstream must be on this machine (127.0.0.1, ::1 or localhost); the models never leave it")
+    models = d.get("models")
+    if not isinstance(models, list) or not models or not all(isinstance(m, str) and m.strip() and len(m) <= 200 for m in models):
+        raise ConfigError(f"{where}.models must be a non-empty list of model names")
+    if len(set(models)) != len(models):
+        raise ConfigError(f"{where}.models has duplicates")
+    ccap = {}
+    raw = d.get("class_max_queue", {})
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{where}.class_max_queue must be an object like {{\"3\": 100}}")
+    for k, v in raw.items():
+        if k not in ("1", "2", "3") or isinstance(v, bool) or not isinstance(v, int) or v < 1:
+            raise ConfigError(f"{where}.class_max_queue: keys 1, 2, 3 with whole numbers >= 1")
+        ccap[int(k)] = v
+    um = d.get("upstream_model")
+    if um is not None and (not isinstance(um, str) or not um.strip()):
+        raise ConfigError(f"{where}.upstream_model must be a string or null")
+    yr = d.get("yaml_repair", False)        # deprecated: accepted so that an existing config still loads, and ignored
+    if not isinstance(yr, bool):
+        raise ConfigError(f"{where}.yaml_repair must be true or false")
+    if yr:
+        log.warning("%s.yaml_repair is ignored: the dispatcher no longer rewrites answers (remove the key)", where)
+    return QueueCfg(
+        name=name, host=url.hostname, port=url.port, key_file=_path(d, "upstream_key_file", "", where),
+        upstream_model=um, models=list(models),
+        max_queue=_num(d, "max_queue", 200, 1, 100000, where, integer=True), class_max_queue=ccap,
+        upstream_timeout_s=_num(d, "upstream_timeout_s", 900, 0.1, 86400, where),
+        connect_timeout_s=_num(d, "connect_timeout_s", 3, 0.1, 60, where),
+        initial_service_s=_num(d, "initial_service_s", 5, 0.01, 3600, where),
+        client_max_queue=_num(d, "client_max_queue", 32, 1, 100000, where, integer=True),
+        key_max_queue=_num(d, "key_max_queue", 150, 1, 100000, where, integer=True),
+        max_tokens=_num(d, "max_tokens", 4096, 1, 1 << 20, where, integer=True),
+        parallel=_num(d, "parallel", 1, 1, 16, where, integer=True))

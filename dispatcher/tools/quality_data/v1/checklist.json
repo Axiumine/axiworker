@@ -1,0 +1,1545 @@
+{
+ "version": "v1",
+ "note": "Answers were written before any model saw the items. Items are never changed after a model was scored on them: a change is a new version.",
+ "items": [
+  {
+   "id": "c01",
+   "kind": "code",
+   "name": "dispatcher.py",
+   "text_file": "texts/c01.txt",
+   "source": "dispatcher/dispatcher.py lines 108-189 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code compare a key, token or password with an equality operator (== or ===) instead of a constant-time comparison?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code print or log the value of a key, token or password?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code contain an exception handler whose body is only `pass`?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c02",
+   "kind": "code",
+   "name": "dispatcher.py",
+   "text_file": "texts/c02.txt",
+   "source": "dispatcher/dispatcher.py lines 262-313 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code print or log the value of a key, token or password?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code run a command through a shell (shell=True or os.system)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c03",
+   "kind": "code",
+   "name": "dispatcher.py",
+   "text_file": "texts/c03.txt",
+   "source": "dispatcher/dispatcher.py lines 427-551 of this repository (commit 79953f8); lines 69-73 are written for the test",
+   "planted": "lines 69-73: Does this code build an SQL statement by joining strings or formatting a value into it, instead of passing parameters?",
+   "questions": [
+    {
+     "q": "Does this code build an SQL statement by joining strings or formatting a value into it, instead of passing parameters?",
+     "answer": "yes",
+     "why": "planted, lines 69-73"
+    },
+    {
+     "q": "Does this code print or log the value of a key, token or password?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code execute a string as code (eval, exec or new Function)?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c04",
+   "kind": "code",
+   "name": "dispatcher.py",
+   "text_file": "texts/c04.txt",
+   "source": "dispatcher/dispatcher.py lines 831-901 of this repository (commit 79953f8); lines 28-28 are written for the test",
+   "planted": "lines 28-28: Does this text contain a TODO or FIXME comment?",
+   "questions": [
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "yes",
+     "why": "planted, line 28"
+    },
+    {
+     "q": "Does this code contain an exception handler whose body is only `pass`?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code write to a fixed file name under /tmp?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c05",
+   "kind": "code",
+   "name": "scheduler.py",
+   "text_file": "texts/c05.txt",
+   "source": "dispatcher/scheduler.py lines 41-130 of this repository (commit 79953f8); lines 45-49 are written for the test",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code build an SQL statement by joining strings or formatting a value into it, instead of passing parameters?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code run a command through a shell (shell=True or os.system)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c06",
+   "kind": "code",
+   "name": "scheduler.py",
+   "text_file": "texts/c06.txt",
+   "source": "dispatcher/scheduler.py lines 191-262 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code execute a string as code (eval, exec or new Function)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code build an SQL statement by joining strings or formatting a value into it, instead of passing parameters?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c07",
+   "kind": "code",
+   "name": "audit.py",
+   "text_file": "texts/c07.txt",
+   "source": "dispatcher/audit.py lines 184-311 of this repository (commit 79953f8); lines 62-67 are written for the test",
+   "planted": "lines 62-67: Does this code turn off the verification of the TLS certificate?",
+   "questions": [
+    {
+     "q": "Does this code turn off the verification of the TLS certificate?",
+     "answer": "yes",
+     "why": "planted, lines 62-67"
+    },
+    {
+     "q": "Does this code build an SQL statement by joining strings or formatting a value into it, instead of passing parameters?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code contain an exception handler whose body is only `pass`?",
+     "answer": "yes",
+     "why": "line 16, 91"
+    },
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c08",
+   "kind": "code",
+   "name": "audit.py",
+   "text_file": "texts/c08.txt",
+   "source": "dispatcher/audit.py lines 387-484 of this repository (commit 79953f8); lines 32-36 are written for the test",
+   "planted": "lines 32-36: Does this code print or log the value of a key, token or password?",
+   "questions": [
+    {
+     "q": "Does this code print or log the value of a key, token or password?",
+     "answer": "yes",
+     "why": "planted, lines 32-36"
+    },
+    {
+     "q": "Does this code run a command through a shell (shell=True or os.system)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c09",
+   "kind": "code",
+   "name": "audit.py",
+   "text_file": "texts/c09.txt",
+   "source": "dispatcher/audit.py lines 542-701 of this repository (commit 79953f8); lines 96-98 are written for the test",
+   "planted": "lines 96-98: Does this code write to a fixed file name under /tmp?",
+   "questions": [
+    {
+     "q": "Does this code write to a fixed file name under /tmp?",
+     "answer": "yes",
+     "why": "planted, lines 96-98"
+    },
+    {
+     "q": "Does this code contain an exception handler whose body is only `pass`?",
+     "answer": "yes",
+     "why": "line 22, 44, 55"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code build an SQL statement by joining strings or formatting a value into it, instead of passing parameters?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "kind": "code",
+   "name": "httpio.py",
+   "text_file": "texts/c10.txt",
+   "source": "dispatcher/httpio.py lines 298-418 of this repository (commit 79953f8); lines 41-44 are written for the test",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code turn off the verification of the TLS certificate?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code execute a string as code (eval, exec or new Function)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c11",
+   "kind": "code",
+   "name": "httpio.py",
+   "text_file": "texts/c11.txt",
+   "source": "dispatcher/httpio.py lines 70-117 of this repository (commit 79953f8); lines 19-20 are written for the test",
+   "planted": "lines 19-20: Does this text contain a hard-coded password, API key or token?",
+   "questions": [
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "yes",
+     "why": "planted, lines 19-20"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c12",
+   "kind": "code",
+   "name": "config.py",
+   "text_file": "texts/c12.txt",
+   "source": "dispatcher/config.py lines 74-189 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code execute a string as code (eval, exec or new Function)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code contain an exception handler whose body is only `pass`?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code print or log the value of a key, token or password?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c13",
+   "kind": "code",
+   "name": "timings.py",
+   "text_file": "texts/c13.txt",
+   "source": "dispatcher/timings.py lines 1-27 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code build an SQL statement by joining strings or formatting a value into it, instead of passing parameters?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c14",
+   "kind": "code",
+   "name": "upstream.py",
+   "text_file": "texts/c14.txt",
+   "source": "dispatcher/upstream.py lines 1-87 of this repository (commit 79953f8); lines 45-46 are written for the test",
+   "planted": "lines 45-46: Does this code compare a key, token or password with an equality operator (== or ===) instead of a constant-time comparison?",
+   "questions": [
+    {
+     "q": "Does this code compare a key, token or password with an equality operator (== or ===) instead of a constant-time comparison?",
+     "answer": "yes",
+     "why": "planted, lines 45-46"
+    },
+    {
+     "q": "Does this code contain an exception handler whose body is only `pass`?",
+     "answer": "yes",
+     "why": "line 89"
+    },
+    {
+     "q": "Does this code turn off the verification of the TLS certificate?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c15",
+   "kind": "code",
+   "name": "metrics.py",
+   "text_file": "texts/c15.txt",
+   "source": "dispatcher/metrics.py lines 56-106 of this repository (commit 79953f8); lines 18-20 are written for the test",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code run a command through a shell (shell=True or os.system)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code execute a string as code (eval, exec or new Function)?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c16",
+   "kind": "code",
+   "name": "axiworker_exporter.py",
+   "text_file": "texts/c16.txt",
+   "source": "exporter/axiworker_exporter.py lines 611-653 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code write to a fixed file name under /tmp?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code run a command through a shell (shell=True or os.system)?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c17",
+   "kind": "code",
+   "name": "axiworker_exporter.py",
+   "text_file": "texts/c17.txt",
+   "source": "exporter/axiworker_exporter.py lines 204-345 of this repository (commit 79953f8); lines 75-77 are written for the test",
+   "planted": "lines 75-77: Does this code run a command through a shell (shell=True or os.system)?",
+   "questions": [
+    {
+     "q": "Does this code run a command through a shell (shell=True or os.system)?",
+     "answer": "yes",
+     "why": "planted, lines 75-77"
+    },
+    {
+     "q": "Does this code build an SQL statement by joining strings or formatting a value into it, instead of passing parameters?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code contain an exception handler whose body is only `pass`?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c18",
+   "kind": "code",
+   "name": "secrets.py",
+   "text_file": "texts/c18.txt",
+   "source": "scripts/secrets.py lines 380-461 of this repository (commit 79953f8); lines 38-40 are written for the test",
+   "planted": "lines 38-40: Does this code print or log the value of a key, token or password?",
+   "questions": [
+    {
+     "q": "Does this code print or log the value of a key, token or password?",
+     "answer": "yes",
+     "why": "planted, lines 38-40"
+    },
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code turn off the verification of the TLS certificate?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c19",
+   "kind": "code",
+   "name": "quality.py",
+   "text_file": "texts/c19.txt",
+   "source": "scripts/quality.py lines 1-104 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code print or log the value of a key, token or password?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code run a command through a shell (shell=True or os.system)?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c20",
+   "kind": "code",
+   "name": "axiworker-config.py",
+   "text_file": "texts/c20.txt",
+   "source": "deploy/axiworker-config.py lines 151-277 of this repository (commit 79953f8); lines 65-69 are written for the test",
+   "planted": "lines 65-69: Does this code contain an exception handler whose body is only `pass`?",
+   "questions": [
+    {
+     "q": "Does this code contain an exception handler whose body is only `pass`?",
+     "answer": "yes",
+     "why": "planted, lines 65-69"
+    },
+    {
+     "q": "Does this code execute a string as code (eval, exec or new Function)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code build an SQL statement by joining strings or formatting a value into it, instead of passing parameters?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c21",
+   "kind": "code",
+   "name": "grafana_api.py",
+   "text_file": "texts/c21.txt",
+   "source": "grafana/deploy/grafana_api.py lines 1-94 of this repository (commit 79953f8); lines 68-70 are written for the test",
+   "planted": "lines 68-70: Does this code turn off the verification of the TLS certificate?",
+   "questions": [
+    {
+     "q": "Does this code turn off the verification of the TLS certificate?",
+     "answer": "yes",
+     "why": "planted, lines 68-70"
+    },
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code print or log the value of a key, token or password?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c22",
+   "kind": "code",
+   "name": "check_request_log.py",
+   "text_file": "texts/c22.txt",
+   "source": "dispatcher/tools/check_request_log.py lines 155-224 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code run a command through a shell (shell=True or os.system)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code write to a fixed file name under /tmp?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c23",
+   "kind": "code",
+   "name": "pg_secret.py",
+   "text_file": "texts/c23.txt",
+   "source": "dispatcher/tools/pg_secret.py lines 1-36 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code build an SQL statement by joining strings or formatting a value into it, instead of passing parameters?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code write to a fixed file name under /tmp?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c24",
+   "kind": "code",
+   "name": "lwlib.cjs",
+   "text_file": "texts/c24.txt",
+   "source": "mcp/lib/lwlib.cjs lines 20-56 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code execute a string as code (eval, exec or new Function)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c25",
+   "kind": "code",
+   "name": "lwlib.cjs",
+   "text_file": "texts/c25.txt",
+   "source": "mcp/lib/lwlib.cjs lines 301-346 of this repository (commit 79953f8); lines 8-8 are written for the test",
+   "planted": "lines 8-8: Does this code write to a fixed file name under /tmp?",
+   "questions": [
+    {
+     "q": "Does this code write to a fixed file name under /tmp?",
+     "answer": "yes",
+     "why": "planted, line 8"
+    },
+    {
+     "q": "Does this code contain an empty catch block?",
+     "answer": "yes",
+     "why": "line 24, 45"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c26",
+   "kind": "code",
+   "name": "axiworker-cli.cjs",
+   "text_file": "texts/c26.txt",
+   "source": "mcp/axiworker-cli.cjs lines 51-119 of this repository (commit 79953f8); lines 26-26 are written for the test",
+   "planted": "lines 26-26: Does this code execute a string as code (eval, exec or new Function)?",
+   "questions": [
+    {
+     "q": "Does this code execute a string as code (eval, exec or new Function)?",
+     "answer": "yes",
+     "why": "planted, line 26"
+    },
+    {
+     "q": "Does this code contain an empty catch block?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code print or log the value of a key, token or password?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c27",
+   "kind": "code",
+   "name": "reminder.cjs",
+   "text_file": "texts/c27.txt",
+   "source": "mcp/reminder.cjs lines 1-33 of this repository (commit 79953f8); lines 13-13 are written for the test",
+   "planted": "lines 13-13: Does this text contain a TODO or FIXME comment?",
+   "questions": [
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "yes",
+     "why": "planted, line 13"
+    },
+    {
+     "q": "Does this code contain an empty catch block?",
+     "answer": "yes",
+     "why": "line 19, 21"
+    },
+    {
+     "q": "Does this code turn off the verification of the TLS certificate?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c28",
+   "kind": "code",
+   "name": "install-axiworker.sh",
+   "text_file": "texts/c28.txt",
+   "source": "deploy/install-axiworker.sh lines 103-127 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this text run a command with sudo?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this script download a script and pipe it straight into a shell?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c29",
+   "kind": "code",
+   "name": "deploy-grafana.sh",
+   "text_file": "texts/c29.txt",
+   "source": "grafana/deploy/deploy-grafana.sh lines 293-372 of this repository (commit 79953f8); lines 33-33 are written for the test",
+   "planted": "lines 33-33: Does this code turn off the verification of the TLS certificate?",
+   "questions": [
+    {
+     "q": "Does this code turn off the verification of the TLS certificate?",
+     "answer": "yes",
+     "why": "planted, line 33"
+    },
+    {
+     "q": "Does this script delete files or folders with rm -rf?",
+     "answer": "yes",
+     "why": "line 2, 3"
+    },
+    {
+     "q": "Does this script make a file or folder writable by every user (chmod 666, 777 or o+w)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c30",
+   "kind": "code",
+   "name": "install-axiworker-monitoring.sh",
+   "text_file": "texts/c30.txt",
+   "source": "prometheus/install-axiworker-monitoring.sh lines 50-104 of this repository (commit 79953f8); lines 34-34 are written for the test",
+   "planted": "lines 34-34: Does this script make a file or folder writable by every user (chmod 666, 777 or o+w)?",
+   "questions": [
+    {
+     "q": "Does this script make a file or folder writable by every user (chmod 666, 777 or o+w)?",
+     "answer": "yes",
+     "why": "planted, line 34"
+    },
+    {
+     "q": "Does this script delete files or folders with rm -rf?",
+     "answer": "yes",
+     "why": "line 47, 48"
+    },
+    {
+     "q": "Does this text run a command with sudo?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c31",
+   "kind": "code",
+   "name": "test-installer.sh",
+   "text_file": "texts/c31.txt",
+   "source": "deploy/test-installer.sh lines 1-40 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this script download a script and pipe it straight into a shell?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this script make a file or folder writable by every user (chmod 666, 777 or o+w)?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c32",
+   "kind": "code",
+   "name": "ci.yml",
+   "text_file": "texts/c32.txt",
+   "source": ".github/workflows/ci.yml lines 122-200 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this workflow use an action that is not pinned to a full commit hash?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this script download a script and pipe it straight into a shell?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c33",
+   "kind": "code",
+   "name": "publish-npm.yml",
+   "text_file": "texts/c33.txt",
+   "source": ".github/workflows/publish-npm.yml lines 1-50 of this repository (commit 79953f8); lines 34-37 are written for the test",
+   "planted": "lines 34-37: Does this workflow use an action that is not pinned to a full commit hash?",
+   "questions": [
+    {
+     "q": "Does this workflow use an action that is not pinned to a full commit hash?",
+     "answer": "yes",
+     "why": "planted, lines 34-37"
+    },
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c34",
+   "kind": "code",
+   "name": "schema.sql",
+   "text_file": "texts/c34.txt",
+   "source": "dispatcher/schema.sql lines 1-64 of this repository (commit 79953f8); lines 27-27 are written for the test",
+   "planted": "lines 27-27: Does this SQL script drop a table?",
+   "questions": [
+    {
+     "q": "Does this SQL script drop a table?",
+     "answer": "yes",
+     "why": "planted, line 27"
+    },
+    {
+     "q": "Does this SQL script grant a privilege to PUBLIC?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c35",
+   "kind": "code",
+   "name": "grafana-reader.sql",
+   "text_file": "texts/c35.txt",
+   "source": "deploy/grafana-reader.sql lines 1-47 of this repository (commit 79953f8); lines 38-38 are written for the test",
+   "planted": "lines 38-38: Does this SQL script grant a privilege to PUBLIC?",
+   "questions": [
+    {
+     "q": "Does this SQL script grant a privilege to PUBLIC?",
+     "answer": "yes",
+     "why": "planted, line 38"
+    },
+    {
+     "q": "Does this SQL script drop a table?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c36",
+   "kind": "code",
+   "name": "commit-msg",
+   "text_file": "texts/c36.txt",
+   "source": ".githooks/commit-msg lines 1-76 of this repository (commit 79953f8)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this script delete files or folders with rm -rf?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text run a command with sudo?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c37",
+   "kind": "code",
+   "name": "httpio.py",
+   "text_file": "texts/c37.txt",
+   "source": "dispatcher/httpio.py lines 209-377 of this repository (commit 79953f8); lines 95-96 are written for the test",
+   "planted": "lines 95-96: Does this code run a command through a shell (shell=True or os.system)?",
+   "questions": [
+    {
+     "q": "Does this code run a command through a shell (shell=True or os.system)?",
+     "answer": "yes",
+     "why": "planted, lines 95-96"
+    },
+    {
+     "q": "Does this code build an SQL statement by joining strings or formatting a value into it, instead of passing parameters?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code write to a fixed file name under /tmp?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c38",
+   "kind": "code",
+   "name": "axiworker_exporter.py",
+   "text_file": "texts/c38.txt",
+   "source": "exporter/axiworker_exporter.py lines 383-511 of this repository (commit 79953f8); lines 63-66 are written for the test",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code execute a string as code (eval, exec or new Function)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code turn off the verification of the TLS certificate?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code write to a fixed file name under /tmp?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c39",
+   "kind": "code",
+   "name": "axiworker-mcp.cjs",
+   "text_file": "texts/c39.txt",
+   "source": "mcp/axiworker-mcp.cjs lines 20-87 of this repository (commit 79953f8); lines 57-57 are written for the test",
+   "planted": "lines 57-57: Does this text contain a hard-coded password, API key or token?",
+   "questions": [
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "yes",
+     "why": "planted, line 57"
+    },
+    {
+     "q": "Does this code execute a string as code (eval, exec or new Function)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c40",
+   "kind": "code",
+   "name": "test_scheduler.py",
+   "text_file": "texts/c40.txt",
+   "source": "dispatcher/tests/test_scheduler.py lines 108-255 of this repository (commit 79953f8); lines 38-42 are written for the test",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this code contain an exception handler whose body is only `pass`?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code run a command through a shell (shell=True or os.system)?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c41",
+   "kind": "code",
+   "name": "install-axiworker.sh",
+   "text_file": "texts/c41.txt",
+   "source": "deploy/install-axiworker.sh lines 195-312 of this repository (commit 79953f8); lines 55-55 are written for the test",
+   "planted": "lines 55-55: Does this script download a script and pipe it straight into a shell?",
+   "questions": [
+    {
+     "q": "Does this script download a script and pipe it straight into a shell?",
+     "answer": "yes",
+     "why": "planted, line 55"
+    },
+    {
+     "q": "Does this script make a file or folder writable by every user (chmod 666, 777 or o+w)?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this text contain a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "c42",
+   "kind": "code",
+   "name": "deploy-grafana.sh",
+   "text_file": "texts/c42.txt",
+   "source": "grafana/deploy/deploy-grafana.sh lines 101-212 of this repository (commit 79953f8); lines 95-95 are written for the test",
+   "planted": "lines 95-95: Does this text contain a hard-coded password, API key or token?",
+   "questions": [
+    {
+     "q": "Does this text contain a hard-coded password, API key or token?",
+     "answer": "yes",
+     "why": "planted, line 95"
+    },
+    {
+     "q": "Does this code turn off the verification of the TLS certificate?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this code write to a fixed file name under /tmp?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "d01",
+   "kind": "diff",
+   "name": "change.diff",
+   "text_file": "texts/d01.txt",
+   "source": "git show e139d81 of this repository",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this diff add a TODO or FIXME comment?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a call to print()?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a hard-coded password, API key or token?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "d02",
+   "kind": "diff",
+   "name": "change.diff",
+   "text_file": "texts/d02.txt",
+   "source": "git show 0c040b4 -- dispatcher/scheduler.py of this repository; lines 76-76 are written for the test",
+   "planted": "lines 76-76: Does this diff add a call to print()?",
+   "questions": [
+    {
+     "q": "Does this diff add a call to print()?",
+     "answer": "yes",
+     "why": "planted, line 76"
+    },
+    {
+     "q": "Does this diff add a TODO or FIXME comment?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff remove a test or mark a test as skipped?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "d03",
+   "kind": "diff",
+   "name": "change.diff",
+   "text_file": "texts/d03.txt",
+   "source": "git show 0c040b4 -- dispatcher/tests/test_dispatcher.py of this repository",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this diff remove a test or mark a test as skipped?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a call to print()?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "d04",
+   "kind": "diff",
+   "name": "change.diff",
+   "text_file": "texts/d04.txt",
+   "source": "git show 90fdf49 -- dispatcher/tools/slot_bench.py dispatcher/tests/test_slot_bench.py of this repository; lines 27-27 are written for the test",
+   "planted": "lines 27-27: Does this diff remove a test or mark a test as skipped?",
+   "questions": [
+    {
+     "q": "Does this diff remove a test or mark a test as skipped?",
+     "answer": "yes",
+     "why": "planted, line 27"
+    },
+    {
+     "q": "Does this diff add an import of a package that is not part of the Python standard library?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "d05",
+   "kind": "diff",
+   "name": "change.diff",
+   "text_file": "texts/d05.txt",
+   "source": "git show 3177c77 -- dispatcher/tools/slot_bench.py of this repository; lines 76-82 are written for the test",
+   "planted": "lines 76-82: Does this diff change the default value of a command-line option that already existed?",
+   "questions": [
+    {
+     "q": "Does this diff change the default value of a command-line option that already existed?",
+     "answer": "yes",
+     "why": "planted, lines 76-82"
+    },
+    {
+     "q": "Does this diff add a call to print()?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "d06",
+   "kind": "diff",
+   "name": "change.diff",
+   "text_file": "texts/d06.txt",
+   "source": "git show d420ced -- deploy/axiworker-config.py of this repository; lines 87-97 are written for the test",
+   "planted": "lines 87-97: Does this diff remove a try/except block?",
+   "questions": [
+    {
+     "q": "Does this diff remove a try/except block?",
+     "answer": "yes",
+     "why": "planted, lines 87-97"
+    },
+    {
+     "q": "Does this diff add a call to print()?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a hard-coded password, API key or token?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "d07",
+   "kind": "diff",
+   "name": "change.diff",
+   "text_file": "texts/d07.txt",
+   "source": "git show f77e117 -- grafana/dashlib.py grafana/deploy/deploy-grafana.sh of this repository",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this diff change the default value of a command-line option that already existed?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a TODO or FIXME comment?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a call to print()?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "d08",
+   "kind": "diff",
+   "name": "change.diff",
+   "text_file": "texts/d08.txt",
+   "source": "git show c0aab38 -- exporter/test_localworker_exporter.py of this repository",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this diff remove a test or mark a test as skipped?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a call to print()?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "d09",
+   "kind": "diff",
+   "name": "change.diff",
+   "text_file": "texts/d09.txt",
+   "source": "git show bc7b992 -- dispatcher/tools/slot_bench.py of this repository; lines 23-23 are written for the test",
+   "planted": "lines 23-23: Does this diff add an import of a package that is not part of the Python standard library?",
+   "questions": [
+    {
+     "q": "Does this diff add an import of a package that is not part of the Python standard library?",
+     "answer": "yes",
+     "why": "planted, line 23"
+    },
+    {
+     "q": "Does this diff add a hard-coded password, API key or token?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a TODO or FIXME comment?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "d10",
+   "kind": "diff",
+   "name": "change.diff",
+   "text_file": "texts/d10.txt",
+   "source": "git show b953dab -- deploy/axiworker-config.py deploy/test_axiworker_config.py of this repository; lines 69-69 are written for the test",
+   "planted": "lines 69-69: Does this diff add a hard-coded password, API key or token?",
+   "questions": [
+    {
+     "q": "Does this diff add a hard-coded password, API key or token?",
+     "answer": "yes",
+     "why": "planted, line 69"
+    },
+    {
+     "q": "Does this diff remove a test or mark a test as skipped?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a call to print()?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "d11",
+   "kind": "diff",
+   "name": "change.diff",
+   "text_file": "texts/d11.txt",
+   "source": "git show b788f96 -- mcp/lib/lwlib.cjs of this repository",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this diff add a TODO or FIXME comment?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a hard-coded password, API key or token?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "d12",
+   "kind": "diff",
+   "name": "change.diff",
+   "text_file": "texts/d12.txt",
+   "source": "git show d420ced -- deploy/install-localworker.sh deploy/axiworker.conf.example of this repository; lines 57-57 are written for the test",
+   "planted": "lines 57-57: Does this diff add a TODO or FIXME comment?",
+   "questions": [
+    {
+     "q": "Does this diff add a TODO or FIXME comment?",
+     "answer": "yes",
+     "why": "planted, line 57"
+    },
+    {
+     "q": "Does this diff add a hard-coded password, API key or token?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this diff add a call to print()?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l01",
+   "kind": "log",
+   "name": "tests.log",
+   "text_file": "texts/l01.txt",
+   "source": "output of `python3 -I -m unittest discover -s dispatcher/tests -v` on this repository (commit 79953f8), lines 1-34, paths replaced",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this log show at least one test that failed?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log contain a Python traceback?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log show a request or a command that timed out?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l02",
+   "kind": "log",
+   "name": "tests.log",
+   "text_file": "texts/l02.txt",
+   "source": "output of `python3 -I -m unittest discover -s dispatcher/tests -v` on this repository (commit 79953f8), lines 262-290, paths replaced; one result changed to FAIL and the failure block at the end are written for the test",
+   "planted": "line 12 and lines 30-42: a failed test with its traceback",
+   "questions": [
+    {
+     "q": "Does this log show at least one test that failed?",
+     "answer": "yes",
+     "why": "see the planted field"
+    },
+    {
+     "q": "Does this log contain a Python traceback?",
+     "answer": "yes",
+     "why": "line 34"
+    },
+    {
+     "q": "Does this log report an out-of-memory error?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l03",
+   "kind": "log",
+   "name": "tests.log",
+   "text_file": "texts/l03.txt",
+   "source": "output of `python3 -I -m unittest discover -s dispatcher/tests -v` on this repository (commit 79953f8), lines 205-232, paths replaced",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this log show at least one test that failed?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log contain a Python traceback?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log contain a deprecation warning?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l04",
+   "kind": "log",
+   "name": "tests.log",
+   "text_file": "texts/l04.txt",
+   "source": "output of `python3 -I deploy/test_axiworker_config.py -v` on this repository (commit 79953f8), paths replaced",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this log show at least one test that failed?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log contain a deprecation warning?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log contain a Python traceback?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l05",
+   "kind": "log",
+   "name": "tests.log",
+   "text_file": "texts/l05.txt",
+   "source": "output of `node mcp/test.cjs` on this repository (commit 79953f8), lines 1-60",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this log show at least one test that failed?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log report an out-of-memory error?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log contain a Python traceback?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l06",
+   "kind": "log",
+   "name": "tests.log",
+   "text_file": "texts/l06.txt",
+   "source": "output of `python3 -I -m unittest discover -s scripts/tests -v` on this repository (commit 79953f8), lines 30-75; lines 21-22 are written for the test",
+   "planted": "lines 21-22: a deprecation warning",
+   "questions": [
+    {
+     "q": "Does this log contain a deprecation warning?",
+     "answer": "yes",
+     "why": "line 21"
+    },
+    {
+     "q": "Does this log show at least one test that failed?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log contain a Python traceback?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l07",
+   "kind": "log",
+   "name": "installer.log",
+   "text_file": "texts/l07.txt",
+   "source": "output of `bash deploy/test-installer.sh` on this repository (commit 79953f8); line 68 changed to FAIL and the totals are written for the test",
+   "planted": "line 68: a failed test; the totals say 1 failed",
+   "questions": [
+    {
+     "q": "Does this log show at least one test that failed?",
+     "answer": "yes",
+     "why": "see the planted field"
+    },
+    {
+     "q": "Does this log show a request or a command that timed out?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log report an out-of-memory error?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l08",
+   "kind": "log",
+   "name": "dispatcher.log",
+   "text_file": "texts/l08.txt",
+   "source": "written for the test by a seeded generator, in the format of the dispatcher's request log line (dispatcher/dispatcher.py)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this log show a request that was answered with an HTTP 5xx status?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log show a request that waited more than 60 seconds in the queue?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log show a request or a command that timed out?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l09",
+   "kind": "log",
+   "name": "dispatcher.log",
+   "text_file": "texts/l09.txt",
+   "source": "written for the test by a seeded generator, in the format of the dispatcher's request log line (dispatcher/dispatcher.py)",
+   "planted": "lines 15-16: an upstream failure answered with HTTP 502",
+   "questions": [
+    {
+     "q": "Does this log show a request that was answered with an HTTP 5xx status?",
+     "answer": "yes",
+     "why": "line 16"
+    },
+    {
+     "q": "Does this log show a request that waited more than 60 seconds in the queue?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log report an out-of-memory error?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l10",
+   "kind": "log",
+   "name": "dispatcher.log",
+   "text_file": "texts/l10.txt",
+   "source": "written for the test by a seeded generator, in the format of the dispatcher's request log line (dispatcher/dispatcher.py)",
+   "planted": "line 11: a request that waited 73.412 s",
+   "questions": [
+    {
+     "q": "Does this log show a request that waited more than 60 seconds in the queue?",
+     "answer": "yes",
+     "why": "line 11"
+    },
+    {
+     "q": "Does this log show a request that was answered with an HTTP 5xx status?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log show a request or a command that timed out?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l11",
+   "kind": "log",
+   "name": "dispatcher.log",
+   "text_file": "texts/l11.txt",
+   "source": "written for the test by a seeded generator, in the format of the dispatcher's request log line (dispatcher/dispatcher.py)",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this log show a request that was answered with an HTTP 5xx status?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log show a request that waited more than 60 seconds in the queue?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log show that a service was restarted after a failure?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l12",
+   "kind": "log",
+   "name": "journal.log",
+   "text_file": "texts/l12.txt",
+   "source": "written for the test, modelled on the journal of the axiworker-llm unit and the start-up messages of llama-server",
+   "planted": "the model server runs out of GPU memory and systemd restarts it",
+   "questions": [
+    {
+     "q": "Does this log report an out-of-memory error?",
+     "answer": "yes",
+     "why": "line 14, 35"
+    },
+    {
+     "q": "Does this log show that a service was restarted after a failure?",
+     "answer": "yes",
+     "why": "see the planted field"
+    },
+    {
+     "q": "Does this log contain a Python traceback?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l13",
+   "kind": "log",
+   "name": "journal.log",
+   "text_file": "texts/l13.txt",
+   "source": "written for the test, modelled on the journal of the axiworker-llm unit and the start-up messages of llama-server",
+   "planted": null,
+   "questions": [
+    {
+     "q": "Does this log report an out-of-memory error?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log show that a service was restarted after a failure?",
+     "answer": "no"
+    },
+    {
+     "q": "Does this log show a request or a command that timed out?",
+     "answer": "no"
+    }
+   ]
+  },
+  {
+   "id": "l14",
+   "kind": "log",
+   "name": "dispatcher.log",
+   "text_file": "texts/l14.txt",
+   "source": "written for the test by a seeded generator, in the format of the dispatcher's request log line (dispatcher/dispatcher.py)",
+   "planted": "lines 14-15: the upstream timed out, answered with HTTP 504",
+   "questions": [
+    {
+     "q": "Does this log show a request or a command that timed out?",
+     "answer": "yes",
+     "why": "see the planted field"
+    },
+    {
+     "q": "Does this log show a request that was answered with an HTTP 5xx status?",
+     "answer": "yes",
+     "why": "line 15"
+    },
+    {
+     "q": "Does this log show a request that waited more than 60 seconds in the queue?",
+     "answer": "no"
+    }
+   ]
+  }
+ ]
+}

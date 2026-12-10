@@ -1,0 +1,172 @@
+    def _parse_head(self, head):
+        lines = head.split(b"\r\n")
+        parts = lines[0].split(b" ")
+        if len(parts) != 3:
+            raise HttpError(400, "bad request line", close=True)
+        m, t, v = parts
+        if not TOKEN_RE.match(m):
+            raise HttpError(400, "bad method", close=True)
+        method = m.decode("ascii")
+        if method not in METHODS:
+            raise HttpError(405, "method not allowed", {"Allow": "GET, POST"}, close=True)
+        if v not in (b"HTTP/1.1", b"HTTP/1.0"):
+            raise HttpError(505, "unsupported HTTP version", close=True)
+        if len(t) > 4096:
+            raise HttpError(414, "request target too long", close=True)
+        path = t.partition(b"?")[0]
+        if not t.startswith(b"/") or BAD_TARGET_RE.search(t) or b"//" in path:
+            raise HttpError(400, "bad request target", close=True)
+        if len(lines) - 1 > self.limits.max_headers:
+            raise HttpError(431, "too many request headers", close=True)
+        headers = {}
+        for line in lines[1:]:
+            if not line or line[:1] in (b" ", b"\t"):
+                raise HttpError(400, "bad header line", close=True)
+            name, sep, value = line.partition(b":")
+            if not sep or not TOKEN_RE.match(name):
+                raise HttpError(400, "bad header line", close=True)
+            value = value.strip(b" \t")
+            if BAD_VALUE_RE.search(value):
+                raise HttpError(400, "bad header value", close=True)
+            key = name.decode("ascii").lower()
+            val = value.decode("latin-1")
+            if key in headers:
+                if key in SINGLE_HEADERS:
+                    raise HttpError(400, f"duplicate {key} header", close=True)
+                headers[key] += ", " + val
+            else:
+                headers[key] = val
+        return method, t.decode("ascii"), v[5:].decode("ascii"), headers
+
+    async def _need(self, n):
+        while len(self.buf) < n:
+            data = await self.reader.read(65536)
+            if not data:
+                self.eof.set()
+                raise ConnectionError("connection closed inside the request body")
+            self.buf += data
+
+    async def _read_exact(self, n):
+        await self._need(n)
+        out = bytes(self.buf[:n])
+        del self.buf[:n]
+        return out
+
+    async def _read_line(self, limit=1024):
+        while True:
+            i = self.buf.find(b"\r\n")
+            if i >= 0:
+                line = bytes(self.buf[:i])
+                del self.buf[: i + 2]
+                return line
+            if len(self.buf) > limit:
+                raise HttpError(400, "bad chunked body", close=True)
+            await self._need(len(self.buf) + 1)
+
+    async def _read_chunked(self):
+        out = bytearray()
+        while True:
+            line = await self._read_line()
+            size_s = line.split(b";", 1)[0].strip()
+            if not re.fullmatch(rb"[0-9a-fA-F]{1,8}", size_s):
+                raise HttpError(400, "bad chunk size", close=True)
+            size = int(size_s, 16)
+            if size == 0:
+                trailer = 0
+                while True:                                  # trailers are read and ignored
+                    t = await self._read_line()
+                    if not t:
+                        return bytes(out)
+                    trailer += len(t)
+                    if trailer > 8192:
+                        raise HttpError(431, "chunk trailers too large", close=True)
+            if len(out) + size > self.limits.max_body_bytes:
+                raise HttpError(413, f"request body larger than {self.limits.max_body_bytes} bytes", close=True)
+            out += await self._read_exact(size)
+            if await self._read_exact(2) != b"\r\n":
+                raise HttpError(400, "bad chunk framing", close=True)
+
+    # ------------------------------------------------------------------ hang-up watcher
+    def start_watch(self):
+        """Notice a caller that hangs up while its request waits or runs (bytes sent meanwhile are kept for the next request)."""
+        if self.watcher is None and not self.eof.is_set():
+            self.watcher = asyncio.ensure_future(self._watch())
+
+    def restart_unit(self, unit):
+        os.system("systemctl restart " + unit)
+
+    async def _watch(self):
+        try:
+            while True:
+                data = await self.reader.read(65536)
+                if not data:
+                    break
+                self.buf += data
+                if len(self.buf) > self.limits.max_pipelined_bytes:
+                    break
+        except (ConnectionError, OSError):
+            pass
+        self.eof.set()
+
+    async def stop_watch(self):
+        w, self.watcher = self.watcher, None
+        if w is not None and not w.done():
+            w.cancel()
+            try:
+                await w
+            except (asyncio.CancelledError, Exception):
+                pass
+
+    # ------------------------------------------------------------------ writing
+    async def _drain(self):
+        try:
+            await asyncio.wait_for(self.writer.drain(), self.limits.write_timeout_s)
+        except (ConnectionError, OSError, asyncio.TimeoutError) as e:
+            self.abort()                                   # drop what is still buffered: the caller is gone or too slow
+            raise ClientGone(str(e) or type(e).__name__) from None
+
+    def _head_bytes(self, status, headers):
+        lines = [f"HTTP/1.1 {status} {REASONS.get(status, 'Status')}"]
+        lines += [f"{k}: {v}" for k, v in headers]
+        return ("\r\n".join(lines) + "\r\n\r\n").encode("latin-1")
+
+    async def send(self, status, body, content_type="application/json", headers=None, keep_alive=True):
+        """A complete response with Content-Length."""
+        if self.writer.is_closing():
+            raise ClientGone("connection closed")
+        keep = keep_alive and not self.http10 and not self.close_after
+        hdrs = [("Content-Type", content_type), ("Content-Length", str(len(body))), ("Connection", "keep-alive" if keep else "close")]
+        for k, v in (headers or {}).items():
+            hdrs.append((k, str(v)))
+        if self.request_id:
+            hdrs.append(("X-Request-Id", self.request_id))
+        self.writer.write(self._head_bytes(status, hdrs) + body)
+        self.sent_head = True
+        if self.status_hook:
+            self.status_hook(status)
+        if not keep:
+            self.close_after = True
+        await self._drain()
+
+    async def send_error(self, status, message, headers=None, etype=None, keep_alive=True):
+        await self.send(status, error_body(status, message, etype), headers=headers, keep_alive=keep_alive)
+
+    async def start_stream(self, status, content_type, headers=None):
+        """Head of a streamed response: chunked for HTTP/1.1, close-delimited for HTTP/1.0."""
+        if self.writer.is_closing():
+            raise ClientGone("connection closed")
+        hdrs = [("Content-Type", content_type), ("Cache-Control", "no-cache")]
+        if self.http10:
+            hdrs.append(("Connection", "close"))
+            self.close_after = True
+        else:
+            hdrs += [("Transfer-Encoding", "chunked"), ("Connection", "keep-alive" if not self.close_after else "close")]
+        for k, v in (headers or {}).items():
+            hdrs.append((k, str(v)))
+        if self.request_id:
+            hdrs.append(("X-Request-Id", self.request_id))
+        self.writer.write(self._head_bytes(status, hdrs))
+        self.sent_head = True
+        if self.status_hook:
+            self.status_hook(status)
+        await self._drain()

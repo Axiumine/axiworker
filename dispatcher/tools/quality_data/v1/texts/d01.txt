@@ -1,0 +1,20 @@
+diff --git a/mcp/lib/lwlib.cjs b/mcp/lib/lwlib.cjs
+--- a/mcp/lib/lwlib.cjs
++++ b/mcp/lib/lwlib.cjs
+@@ -1,4 +1,7 @@
+ 'use strict';
++
++// Strip trailing slashes with a loop, not a regex (a long run of '/' would make /\/+$/ slow).
++function trimSlashes(u) { let e = u.length; while (e > 0 && u.charCodeAt(e - 1) === 47) e--; return u.slice(0, e); }
+ // lwlib: logic of the axiworker MCP server (no dependencies). Orchestrator-worker: Claude writes narrow checks, a small LOCAL model
+ // (llama.cpp OpenAI-compatible API on 127.0.0.1 / LAN) runs them over many files or items, only hits come back, Claude verifies.
+ // Safety: private endpoints only (checked on the URL and again on every DNS resolution), secret files never read, results are hints.
+@@ -79,7 +82,7 @@ function makeConfig(env) {
+   else if (typeof f.key_file === 'string') { if (!f.key_file.trim() || keyFileAllowed(f.key_file)) keyFile = f.key_file.trim() ? path.resolve(expandHome(f.key_file.trim())) : ''; else notes.push('config key_file ignored: it must be under /etc/axiworker or ~/.config/axiworker'); }
+   const cfgCtx = Number.isFinite(f.ctx_chars) && f.ctx_chars >= 1000 && f.ctx_chars <= 2000000 ? Math.floor(f.ctx_chars) : 40000;
+   return {
+-    url: str('AXIWORKER_URL', 'url', 'http://127.0.0.1:8091/v1').replace(/\/+$/, ''),
++    url: trimSlashes(str('AXIWORKER_URL', 'url', 'http://127.0.0.1:8091/v1')),
+     model: str('AXIWORKER_MODEL', 'model', ''),
+     keyFile,
+     roots, rootsDropped, deny, configNotes: notes,

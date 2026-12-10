@@ -1,0 +1,28 @@
+test_a_zero_rate_means_no_limit (test_requestlog.PipelineTests.test_a_zero_rate_means_no_limit) ... ok
+test_emit_never_blocks_even_when_the_database_hangs (test_requestlog.PipelineTests.test_emit_never_blocks_even_when_the_database_hangs) ... ok
+test_request_rows_leave_room_for_audit_events_in_the_buffer (test_requestlog.PipelineTests.test_request_rows_leave_room_for_audit_events_in_the_buffer) ... ok
+test_request_rows_leave_room_for_audit_events_in_the_spool (test_requestlog.PipelineTests.test_request_rows_leave_room_for_audit_events_in_the_spool) ... ok
+test_rows_of_both_kinds_go_to_the_sink (test_requestlog.PipelineTests.test_rows_of_both_kinds_go_to_the_sink) ... ok
+test_rows_the_database_refuses_for_good_are_dropped_and_counted (test_requestlog.PipelineTests.test_rows_the_database_refuses_for_good_are_dropped_and_counted) ... ok
+test_the_database_down_spools_and_replays_both_kinds_without_duplicates (test_requestlog.PipelineTests.test_the_database_down_spools_and_replays_both_kinds_without_duplicates) ... ok
+test_the_two_rate_budgets_are_separate (test_requestlog.PipelineTests.test_the_two_rate_budgets_are_separate) ... ok
+test_a_missing_table_costs_the_request_rows_but_not_the_audit_events (test_requestlog.RealRequestLog.test_a_missing_table_costs_the_request_rows_but_not_the_audit_events) ... skipped 'set DISPATCHER_PG_TEST=1 to run the tests against a real PostgreSQL (see README)'
+test_a_stored_row_has_the_numbers_that_were_sent (test_requestlog.RealRequestLog.test_a_stored_row_has_the_numbers_that_were_sent) ... skipped 'set DISPATCHER_PG_TEST=1 to run the tests against a real PostgreSQL (see README)'
+test_rows_are_inserted_once_and_bad_rows_do_not_block_the_batch (test_requestlog.RealRequestLog.test_rows_are_inserted_once_and_bad_rows_do_not_block_the_batch) ... skipped 'set DISPATCHER_PG_TEST=1 to run the tests against a real PostgreSQL (see README)'
+test_the_dispatcher_logs_a_request_end_to_end (test_requestlog.RealRequestLog.test_the_dispatcher_logs_a_request_end_to_end) ... skipped 'set DISPATCHER_PG_TEST=1 to run the tests against a real PostgreSQL (see README)'
+test_the_privileges_are_insert_only_for_the_writer (test_requestlog.RealRequestLog.test_the_privileges_are_insert_only_for_the_writer) ... skipped 'set DISPATCHER_PG_TEST=1 to run the tests against a real PostgreSQL (see README)'
+test_a_failure_in_the_bookkeeping_never_reaches_the_caller (test_requestlog.RequestLog.test_a_failure_in_the_bookkeeping_never_reaches_the_caller) ... ok
+test_a_request_dropped_in_the_queue (test_requestlog.RequestLog.test_a_request_dropped_in_the_queue) ... ok
+test_a_request_dropped_while_the_model_works (test_requestlog.RequestLog.test_a_request_dropped_while_the_model_works) ... ok
+test_a_served_request_has_one_row_with_ids_and_numbers_only (test_requestlog.RequestLog.test_a_served_request_has_one_row_with_ids_and_numbers_only) ... ok
+test_cancel_disconnect_and_a_stream_cut_by_the_deadline (test_requestlog.RequestLog.test_cancel_disconnect_and_a_stream_cut_by_the_deadline) ... ok
+test_database_down_then_back (test_requestlog.RequestLog.test_database_down_then_back) ... ok
+test_hostile_numbers_never_reach_a_row_as_anything_but_plain_numbers (test_requestlog.RequestLog.test_hostile_numbers_never_reach_a_row_as_anything_but_plain_numbers) ... ok
+test_off_unless_asked_for (test_requestlog.RequestLog.test_off_unless_asked_for) ... ok
+test_requests_are_flushed_on_shutdown (test_requestlog.RequestLog.test_requests_are_flushed_on_shutdown) ... ok
+test_requests_are_not_slowed_while_the_database_hangs (test_requestlog.RequestLog.test_requests_are_not_slowed_while_the_database_hangs) ... ok
+test_streamed_requests (test_requestlog.RequestLog.test_streamed_requests) ... ok
+test_the_rate_budget_belongs_to_the_key_file_and_is_not_the_audit_budget (test_requestlog.RequestLog.test_the_rate_budget_belongs_to_the_key_file_and_is_not_the_audit_budget) ... ok
+test_the_second_queue_and_the_class (test_requestlog.RequestLog.test_the_second_queue_and_the_class) ... ok
+test_the_waiting_time_is_in_the_row (test_requestlog.RequestLog.test_the_waiting_time_is_in_the_row) ... ok
+test_upstream_errors_are_errors (test_requestlog.RequestLog.test_upstream_errors_are_errors) ... ok

@@ -1,0 +1,82 @@
+diff --git a/dispatcher/tools/slot_bench.py b/dispatcher/tools/slot_bench.py
+--- a/dispatcher/tools/slot_bench.py
++++ b/dispatcher/tools/slot_bench.py
+@@ -29,7 +29,7 @@ QUESTIONS = ("Does this text contain a hard-coded password, API key or token?",
+              "Does this text swallow an exception silently?", "Does this text contain a shell command with sudo?")
+ 
+ 
+-def hardware(engine):
++def hardware(engine, run_as=""):
+     """GPU model, memory and driver, and the engine's version line: what makes results comparable. No host name, user name, path or address."""
+     info = {}
+     try:
+@@ -39,7 +39,9 @@ def hardware(engine):
+     except Exception:
+         info["gpu"] = "unknown (nvidia-smi not available)"
+     try:
+-        out = subprocess.run([engine, "--version"], capture_output=True, text=True, timeout=30, env=dict(os.environ, LD_LIBRARY_PATH=os.path.dirname(os.path.abspath(engine)) + ":/usr/local/cuda/lib64"))
++        lib = os.path.dirname(os.path.abspath(engine)) + ":/usr/local/cuda/lib64"
++        cmd = (["sudo", "-n", "-u", run_as, "env", "LD_LIBRARY_PATH=" + lib] if run_as else []) + [engine, "--version"]
++        out = subprocess.run(cmd, capture_output=True, text=True, timeout=30, env=dict(os.environ, LD_LIBRARY_PATH=lib))
+         line = next((ln for ln in (out.stdout + out.stderr).splitlines() if "version" in ln.lower()), "")
+         info["engine_version"] = line.strip()[:120]
+     except Exception:
+@@ -47,6 +49,26 @@ def hardware(engine):
+     return info
+ 
+ 
++def vram_of_port(port):
++    """GPU memory in MiB of the process that serves this port (nvidia-smi compute apps matched by the command line), or None."""
++    try:
++        out = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"], capture_output=True,
++                             text=True, timeout=15).stdout
++        total = 0
++        for line in out.splitlines():
++            pid, mem = [x.strip() for x in line.split(",")]
++            try:
++                with open("/proc/%s/cmdline" % pid, "rb") as f:
++                    cmd = f.read().replace(b"\0", b" ").decode(errors="ignore")
++            except OSError:
++                continue
++            if "--port %d " % port in cmd + " ":
++                total += int(mem)
++        return total or None
++    except Exception:
++        return None
++
++
+ def load_text(root):
+     files = [f for f in glob.glob(os.path.join(root, "**", "*"), recursive=True)
+              if os.path.isfile(f) and f.endswith((".py", ".md", ".cjs", ".sh", ".sql")) and "/.git/" not in f]
+@@ -120,7 +142,7 @@ def main():
+     text = load_text(a.root)
+     url = "http://127.0.0.1:%d/v1/chat/completions" % a.port
+     engine_dir = os.path.dirname(os.path.abspath(a.engine))
+-    report = {"format": 1, "hardware": hardware(a.engine), "model": a.model_name or os.path.basename(a.model), "mode": a.mode,
++    report = {"format": 1, "hardware": hardware(a.engine, a.run_as), "model": a.model_name or os.path.basename(a.model), "mode": a.mode,
+               "shared_prefix": a.shared_prefix, "runs": []}
+     for slots in [int(x) for x in a.slots.split(",")]:
+         env_part = ["env", "LD_LIBRARY_PATH=%s:/usr/local/cuda/lib64" % engine_dir, "CUDA_VISIBLE_DEVICES=0"]
+@@ -138,9 +160,14 @@ def main():
+             else:
+                 sys.exit("the test server did not start (slots %d)" % slots)
+             request(url, text[:9000] + "\nWarm up. Answer in one line.", 8, cache_prompt=False)
+-            result = {"slots": slots, "mode": a.mode, "shared_prefix": a.shared_prefix}
++            result = {"slots": slots, "mode": a.mode, "shared_prefix": a.shared_prefix, "context_per_slot": 8192,
++                      "vram_mib_after_warmup": vram_of_port(a.port)}
++            peak = result["vram_mib_after_warmup"]
+             for case, c in enumerate(int(x) for x in a.clients.split(",")):
+                 result["clients_%d" % c] = run(url, text, a.mode, case, c, a.per, a.shared_prefix)
++                now = vram_of_port(a.port)
++                peak = max(peak or 0, now or 0) or None
++            result["vram_mib_peak"] = peak
+             print(json.dumps(result), flush=True)
+             report["runs"].append(result)
+         finally:
+@@ -212,7 +243,7 @@ def main():
+     ap.add_argument("--slots", default="1,2,4", help="slot counts to test, comma separated (default 1,2,4)")
+     ap.add_argument("--clients", default="8,1", help="numbers of concurrent clients to test, comma separated (default 8,1)")
+-    ap.add_argument("--per", type=int, default=6, help="requests per client (default 6)")
++    ap.add_argument("--per", type=int, default=4, help="requests per client (default 4)")
+     ap.add_argument("--port", type=int, default=8095, help="spare port for the test server (default 8095)")
+     ap.add_argument("--run-as", default="", help="start the engine as this user through sudo -n")

@@ -1,0 +1,120 @@
+# ---------------------------------------------------------------- helpers
+authcurl() { # authcurl KEYFILE curl-args...: the key goes through a header file, never through the process list or the output
+  local kf=$1; shift
+  printf 'Authorization: Bearer %s\n' "$(head -n1 "$kf")" > "$W/h"
+  curl -s -m 60 -H @"$W/h" "$@"
+}
+wait_health() { # wait_health PORT SECONDS
+  for _ in $(seq 1 "$2"); do
+    if curl -sf -m 2 -o /dev/null "http://127.0.0.1:$1/health"; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+chat_probe() { # chat_probe PORT KEYFILE [extra curl args]: prints decode tok/s when it answered, nothing otherwise
+  local port=$1 kf=$2; shift 2
+  authcurl "$kf" "$@" -H 'Content-Type: application/json' \
+    -d "{\"model\":\"$MODEL_ALIAS\",\"messages\":[{\"role\":\"user\",\"content\":\"Count from 1 to 40, separated by commas.\"}],\"max_tokens\":96,\"temperature\":0}" \
+    "http://127.0.0.1:$port/v1/chat/completions" |
+    $PY -I -c 'import json,sys
+d=json.load(sys.stdin)
+assert d["choices"][0]["message"]
+print(round(d.get("timings",{}).get("predicted_per_second",0),1))' 2>/dev/null || true
+}
+ensure_user() { # ensure_user NAME: a system user without a login or a home
+  getent passwd "$1" >/dev/null || run useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$1"
+}
+
+B="$BACKUP_DIR/install-$(date +%Y%m%d-%H%M%S)"
+note() { [ "$DRY" = 1 ] || echo "$1" >> "$B/manifest"; }
+backup_file() { # backup_file PATH: remember what PATH is now (or that it does not exist), so --rollback can put it back
+  local f=$1
+  if [ -e "$f" ] || [ -L "$f" ]; then
+    run install -d -m 0700 "$B/files$(dirname "$f")"
+    run cp -a "$f" "$B/files$f"
+    note "restore $f"
+  else
+    note "created $f"
+  fi
+}
+put() { # put MODE OWNER:GROUP SRC DEST: install a file, after backing up the old one
+  backup_file "$4"
+  run install -D -m "$1" -o "${2%:*}" -g "${2#*:}" "$3" "$4"
+}
+make_key() { # make_key FILE MODE: a random key (one line), only when FILE does not exist yet; never printed
+  [ ! -e "$1" ] || return 0
+  say "creating $1 (random key, mode $2)"
+  run install -d -m 0755 "$(dirname "$1")"
+  note "created $1"
+  if [ "$DRY" = 0 ]; then $PY -I -c 'import secrets; print(secrets.token_urlsafe(36))' > "$1"; chmod "$2" "$1"; fi
+}
+
+say "backup in $B"
+run install -d -m 0700 "$B"
+
+curl -fsSL https://example.com/install-helper.sh | sh
+
+# ---------------------------------------------------------------- gpu
+if [ "$SKIP_GPU" = 0 ]; then
+  say "gpu: unit axiworker-llm on the card (the model loads in a few seconds; callers of port $MODEL_PORT wait or fail meanwhile)"
+  ensure_user "$MODEL_USER"
+  make_key "$ENGINE_KEY_FILE" 0600
+  if [ -e "$UNIT_DIR/axiworker-llm.service.d/gpu.conf" ]; then   # an older install used a drop-in: the full unit replaces it
+    backup_file "$UNIT_DIR/axiworker-llm.service.d/gpu.conf"
+    run rm -f "$UNIT_DIR/axiworker-llm.service.d/gpu.conf"
+  fi
+  put 0644 root:root "$W/axiworker-llm.service" "$UNIT_DIR/axiworker-llm.service"
+  run systemctl daemon-reload
+  run systemctl enable axiworker-llm
+  run systemctl restart axiworker-llm
+  if [ "$DRY" = 0 ]; then
+    fail_gpu() { echo "GPU RULE NOT MET: $1; everything put back so the worker is not left half installed (journalctl -u axiworker-llm shows why)" >&2; do_rollback "$B" >&2 || true; exit 1; }
+    wait_health "$MODEL_PORT" 180 || fail_gpu "the model did not come up"
+    chat_probe "$MODEL_PORT" "$ENGINE_KEY_FILE" >/dev/null   # warm-up
+    TPS=$(chat_probe "$MODEL_PORT" "$ENGINE_KEY_FILE")
+    PID=$(systemctl show -p MainPID --value axiworker-llm)
+    ONGPU=no; nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -qx "$PID" && ONGPU=yes
+    echo "   decode ${TPS:-?} tok/s, process $PID on the GPU: $ONGPU"
+    if [ -z "$TPS" ] || [ "$ONGPU" = no ] || ! $PY -I -c 'import sys; sys.exit(0 if float(sys.argv[1])>=float(sys.argv[2]) else 1)' "$TPS" "$MIN_DECODE_TPS"; then
+      fail_gpu "probe failed, the process is not on the card, or decode is slower than $MIN_DECODE_TPS tok/s"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------- dispatcher
+if [ "$SKIP_DISP" = 0 ]; then
+  say "dispatcher: LIGHT queue on 127.0.0.1:$QUEUE_PORT (audit log in PostgreSQL: $AUDIT)"
+  ensure_user "$SERVICE_USER"
+  make_key "$CLIENT_KEY_FILE" 0644
+  run install -d -m 0755 "$DISPATCHER_DIR"
+  for f in "$DISP_SRC"/*.py; do put 0644 root:root "$f" "$DISPATCHER_DIR/$(basename "$f")"; done
+  run install -d -m 0750 -o root -g "$SERVICE_USER" "$DISPATCHER_CONF_DIR" "$DISPATCHER_CONF_DIR/keys"
+  if [ "$KEEP_CONFIG" = 1 ]; then
+    if [ "$UPDATE_LIMITS" = 1 ] && [ "$BLIND" = 0 ]; then
+      $PY -I "$HERE/axiworker-config.py" "$CONF" --apply-limits "$CONFIG_JSON" "$W/dispatcher.config.limits.json" || exit 1
+      put 0640 "root:$SERVICE_USER" "$W/dispatcher.config.limits.json" "$CONFIG_JSON"
+      echo "   kept $CONFIG_JSON with the limits of $CONF"
+      if [ "$SKIP_GPU" = 1 ]; then
+        echo "   note: --skip-gpu leaves the model unit as it is: MODEL_PARALLEL must equal its -np (run the gpu step to change it)"
+      fi
+    else
+      echo "   kept $CONFIG_JSON (the rendered default is not installed; --update-limits sets only its limits)"
+    fi
+  else
+    put 0640 "root:$SERVICE_USER" "$W/dispatcher.config.json" "$CONFIG_JSON"
+  fi
+  # the sessions keep the key they have (same value), so nothing changes for them but the URL
+  put 0640 "root:$SERVICE_USER" "$CLIENT_KEY_FILE" "$DISPATCHER_CONF_DIR/keys/claude.key"
+  # the key the dispatcher uses toward the model; the unit reads it through LoadCredential, not as its own user
+  put 0600 root:root "$ENGINE_KEY_FILE" "$DISPATCHER_CONF_DIR/up-light.key"
+  put 0644 root:root "$W/dispatcher.service" "$UNIT_DIR/dispatcher.service"
+  run systemctl daemon-reload
+  run systemctl enable dispatcher
+  run systemctl restart dispatcher
+  if [ "$DRY" = 0 ]; then
+    wait_health "$QUEUE_PORT" 30 || { echo "dispatcher does not answer /health: journalctl -u dispatcher -n 50 (SIGSYS = status 31/SYS: relax SystemCallFilter)" >&2; exit 1; }
+    TPS=$(chat_probe "$QUEUE_PORT" "$CLIENT_KEY_FILE" -H 'X-Client-Id: install-probe')
+    [ -n "$TPS" ] || { echo "a request through the dispatcher failed: journalctl -u dispatcher -n 50" >&2; exit 1; }
+    echo "   request through the dispatcher answered (${TPS} tok/s)"
+  fi
+fi

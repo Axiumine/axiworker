@@ -1,0 +1,58 @@
+# /etc/axiworker/axiworker.conf: every site-specific value of the installer, in one file (KEY=VALUE, one per line).
+# Copy this file to /etc/axiworker/axiworker.conf (mode 0644 is fine: it holds paths, never keys) and edit it:
+#     sudo install -d -m 0755 /etc/axiworker
+#     sudo install -m 0644 deploy/axiworker.conf.example /etc/axiworker/axiworker.conf
+# The installer (deploy/install-axiworker.sh) reads it, checks every value and renders the systemd units and the dispatcher
+# config from deploy/templates/. Nothing here is expanded or executed: no $VAR, no `command`, no spaces in paths.
+# An unknown key or a wrong value stops the installer before it changes anything. A line that starts with '#' is a comment;
+# a key left commented out uses the default shown after "default".
+
+# ---- required: no default ---------------------------------------------------------------------------------------------
+# GGUF model file. (llama.cpp only: with another ENGINE_KIND the line may be left out.)
+MODEL_FILE=/opt/axiworker/models/model.gguf
+# llama.cpp llama-server binary, built with CUDA (see docs/install.md). (llama.cpp only: with another ENGINE_KIND it may be left out.)
+ENGINE_BIN=/opt/axiworker/engine/llama-server
+# File with the model's own API key, one line. Root-only (mode 0600): the unit reads it through LoadCredential=. The installer
+# creates it with a random key when it does not exist (llama.cpp's gpu step). With another ENGINE_KIND you create it yourself: the key
+# you gave the engine (--api-key), or any one line when the engine needs none.
+ENGINE_KEY_FILE=/etc/axiworker/engine.key
+
+# ---- inference engine (llama.cpp by default; vLLM, SGLang or any OpenAI-compatible server only for the metrics) ---------------
+# The installer's model step (gpu: the unit axiworker-llm) starts llama.cpp's llama-server, and nothing else. For another engine you
+# start and run the engine yourself (on 127.0.0.1:MODEL_PORT, with the API key in ENGINE_KEY_FILE if it has one), and set ENGINE_KIND.
+# The installer then skips the gpu step by itself (the dispatcher, metrics and clients steps work as before), MODEL_FILE and ENGINE_BIN
+# may be left out, and the metrics exporter reads that engine's /metrics (docs/install.md, "Other inference engines").
+# llamacpp = llama.cpp (/metrics and /slots, the series axiworker_llamacpp_*), vllm and sglang = their own /metrics, mapped onto
+# the engine-independent series axiworker_engine_*, generic = only whether the server answers GET /v1/models and how fast.
+# The mapping is written from the engines' documentation and tested on recorded text; it has not been run against a live vLLM or
+# SGLang on the reference machine. default llamacpp
+#ENGINE_KIND=llamacpp
+# Base URL of the engine for the metrics exporter, no path. Only the local machine (127.0.0.1, localhost or [::1]): the metrics unit may
+# not talk to anything else. default http://127.0.0.1:MODEL_PORT
+#ENGINE_URL=http://127.0.0.1:8091
+
+# ---- model ------------------------------------------------------------------------------------------------------------------
+# Model name clients send. default bonsai-8b-q1
+#MODEL_ALIAS=bonsai-8b-q1
+# Model port, listens on 127.0.0.1 only. default 8091
+#MODEL_PORT=8091
+# Context of each slot, in tokens. The unit starts llama-server with -c MODEL_CONTEXT x MODEL_PARALLEL. default 16384
+#MODEL_CONTEXT=16384
+# Requests the model serves at the same time (llama-server -np), 1 to 16. The dispatcher gets the same number (queues.LIGHT.parallel).
+# 1 = one at a time (default). 3 or 4 serve long answers (summaries) about 17 to 29 % faster; short yes/no checks gain nothing (see
+# docs/benchmarks). More slots need more GPU memory (the context grows with them). Changing it needs the installer WITHOUT --skip-gpu
+# (the unit's -np), and --update-limits (or --replace-config) for an existing dispatcher config.json. default 1
+#MODEL_PARALLEL=1
+# CPU threads (llama-server -t); the GPU does the work. default 4
+#MODEL_THREADS=4
+# System user that runs the model; created when missing. default axiworker-llm
+#MODEL_USER=axiworker-llm
+# CUDA_VISIBLE_DEVICES of the model unit: a GPU index, a list such as 0,1, or a GPU-... id from nvidia-smi -L. default 0
+#GPU_DEVICE=0
+# Groups the model user needs to open the GPU, separated by spaces. default: video and render, those that exist on the machine
+#GPU_GROUPS=video render
+# LD_LIBRARY_PATH of the model unit, colon-separated. default: the folder of ENGINE_BIN and /usr/local/cuda/lib64
+#ENGINE_LIB_PATH=/opt/axiworker/engine:/usr/local/cuda/lib64
+# The installer's probe fails below this many generated tokens per second, so a model that fell back to the CPU is caught
+# (on a modern card an 8B 1-bit model decodes far faster; the CPU stays well under 60). default 60
+#MIN_DECODE_TPS=60

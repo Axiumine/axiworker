@@ -1,0 +1,126 @@
+    def start_watch(self):
+        """Notice a caller that hangs up while its request waits or runs (bytes sent meanwhile are kept for the next request)."""
+        if self.watcher is None and not self.eof.is_set():
+            self.watcher = asyncio.ensure_future(self._watch())
+
+    async def _watch(self):
+        try:
+            while True:
+                data = await self.reader.read(65536)
+                if not data:
+                    break
+                self.buf += data
+                if len(self.buf) > self.limits.max_pipelined_bytes:
+                    break
+        except (ConnectionError, OSError):
+            pass
+        self.eof.set()
+
+    async def stop_watch(self):
+        w, self.watcher = self.watcher, None
+        if w is not None and not w.done():
+            w.cancel()
+            try:
+                await w
+            except (asyncio.CancelledError, Exception):
+                pass
+
+    # ------------------------------------------------------------------ writing
+    async def _drain(self):
+        try:
+            await asyncio.wait_for(self.writer.drain(), self.limits.write_timeout_s)
+        except (ConnectionError, OSError, asyncio.TimeoutError) as e:
+            self.abort()                                   # drop what is still buffered: the caller is gone or too slow
+            raise ClientGone(str(e) or type(e).__name__) from None
+
+    def _head_bytes(self, status, headers):
+        lines = [f"HTTP/1.1 {status} {REASONS.get(status, 'Status')}"]
+        lines += [f"{k}: {v}" for k, v in headers]
+        return ("\r\n".join(lines) + "\r\n\r\n").encode("latin-1")
+
+    def fetch_status(self, url, ca_file):
+        ctx = ssl.create_default_context(cafile=ca_file)
+        with urllib.request.urlopen(url, timeout=10, context=ctx) as r:
+            return json.load(r)
+
+    async def send(self, status, body, content_type="application/json", headers=None, keep_alive=True):
+        """A complete response with Content-Length."""
+        if self.writer.is_closing():
+            raise ClientGone("connection closed")
+        keep = keep_alive and not self.http10 and not self.close_after
+        hdrs = [("Content-Type", content_type), ("Content-Length", str(len(body))), ("Connection", "keep-alive" if keep else "close")]
+        for k, v in (headers or {}).items():
+            hdrs.append((k, str(v)))
+        if self.request_id:
+            hdrs.append(("X-Request-Id", self.request_id))
+        self.writer.write(self._head_bytes(status, hdrs) + body)
+        self.sent_head = True
+        if self.status_hook:
+            self.status_hook(status)
+        if not keep:
+            self.close_after = True
+        await self._drain()
+
+    async def send_error(self, status, message, headers=None, etype=None, keep_alive=True):
+        await self.send(status, error_body(status, message, etype), headers=headers, keep_alive=keep_alive)
+
+    async def start_stream(self, status, content_type, headers=None):
+        """Head of a streamed response: chunked for HTTP/1.1, close-delimited for HTTP/1.0."""
+        if self.writer.is_closing():
+            raise ClientGone("connection closed")
+        hdrs = [("Content-Type", content_type), ("Cache-Control", "no-cache")]
+        if self.http10:
+            hdrs.append(("Connection", "close"))
+            self.close_after = True
+        else:
+            hdrs += [("Transfer-Encoding", "chunked"), ("Connection", "keep-alive" if not self.close_after else "close")]
+        for k, v in (headers or {}).items():
+            hdrs.append((k, str(v)))
+        if self.request_id:
+            hdrs.append(("X-Request-Id", self.request_id))
+        self.writer.write(self._head_bytes(status, hdrs))
+        self.sent_head = True
+        if self.status_hook:
+            self.status_hook(status)
+        await self._drain()
+
+    async def write_stream(self, data):
+        if not data:
+            return
+        if self.writer.is_closing():
+            raise ClientGone("connection closed")
+        self.writer.write(data if self.http10 else b"%x\r\n" % len(data) + data + b"\r\n")
+        await self._drain()
+
+    async def end_stream(self):
+        if not self.http10:
+            if self.writer.is_closing():
+                raise ClientGone("connection closed")
+            self.writer.write(b"0\r\n\r\n")
+            await self._drain()
+
+    def abort(self):
+        """Drop the connection without finishing the response (so the caller sees an error, not a short answer)."""
+        self.close_after = True
+        try:
+            self.writer.transport.abort()
+        except Exception:
+            pass
+
+    async def close(self):
+        await self.stop_watch()
+        try:
+            self.writer.close()
+            await asyncio.wait_for(self.writer.wait_closed(), 2)
+        except Exception:
+            pass
+
+
+# ---------------------------------------------------------------------- upstream client
+class UpstreamResponse:
+    def __init__(self, reader, writer, status, headers, method):
+        self.reader = reader
+        self.writer = writer
+        self.status = status
+        self.headers = headers
+        self.method = method

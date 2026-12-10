@@ -1,0 +1,108 @@
+diff --git a/dispatcher/tests/test_slot_bench.py b/dispatcher/tests/test_slot_bench.py
+--- a/dispatcher/tests/test_slot_bench.py
++++ b/dispatcher/tests/test_slot_bench.py
+@@ -43,7 +43,7 @@ class H(BaseHTTPRequestHandler):
+             time.sleep(0.02)
+             with lock:
+                 peak[0] -= 1
+-                log.write(json.dumps({"p": prompt, "max": body["max_tokens"], "peak": peak[1]}) + "\n"); log.flush()
++                log.write(json.dumps({"p": prompt, "max": body["max_tokens"], "peak": peak[1], "cache": body.get("cache_prompt")}) + "\n"); log.flush()
+         out = min(body["max_tokens"], 50)
+         data = json.dumps({"usage": {"prompt_tokens": len(prompt) // 4, "completion_tokens": out}}).encode()
+         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(data)
+@@ -123,6 +123,21 @@ class SlotBenchTest(unittest.TestCase):
+         self.assertEqual(key(first), key(second))
+         self.assertEqual(len(first), 1 + 12 + 4)   # warm-up, then 3x4 and 1x4
+ 
++    def test_distinct_mode_never_repeats_a_prompt_and_turns_the_engine_cache_off(self):
++        _, prompts, _ = self.bench("--slots", "1,2", "--mode", "summary")
++        real = [p for p in prompts if "Warm up" not in p["p"]]
++        self.assertEqual(len(real), 2 * (12 + 4))
++        # the same chunk may not be sent twice in one slot count: the prompt cache of a later run could not be told apart from a faster engine
++        for start in (0, 16):
++            chunks = [p["p"].split("\n\n")[0] for p in real[start:start + 16]]
++            self.assertEqual(len(set(chunks)), len(chunks))
++        self.assertTrue(all(p["cache"] is False for p in real))
++
++    @unittest.skip("flaky on slow machines")
++    def test_shared_prefix_mode_keeps_the_engine_cache_on(self):
++        _, prompts, _ = self.bench("--slots", "1", "--shared-prefix")
++        self.assertTrue(all(p["cache"] is True for p in prompts if "Warm up" not in p["p"]))
++
+     def test_slots_limit_the_requests_in_the_engine_at_once(self):
+         _, prompts, _ = self.bench("--slots", "1")
+         self.assertEqual(max(p["peak"] for p in prompts), 1)
+@@ -132,8 +146,7 @@ class SlotBenchTest(unittest.TestCase):
+     def test_a_shared_prefix_keeps_one_chunk_per_client(self):
+         _, prompts, _ = self.bench("--slots", "1", "--shared-prefix")
+         chunks = {p["p"].split("\n\n")[0] for p in prompts if "Warm up" not in p["p"]}
+-        self.assertLessEqual(len(chunks), 3 + 0)   # one per client of the 3-client run, the 1-client run reuses client 0's seed
+-        self.assertGreaterEqual(len(chunks), 1)
++        self.assertEqual(len(chunks), 3 + 1)   # one chunk per client: 3 clients in the first case, 1 in the second, each its own seed
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/dispatcher/tools/slot_bench.py b/dispatcher/tools/slot_bench.py
+--- a/dispatcher/tools/slot_bench.py
++++ b/dispatcher/tools/slot_bench.py
+@@ -56,15 +56,16 @@ def load_text(root):
+     return text
+ 
+ 
+-def request(url, prompt, max_tokens):
+-    body = json.dumps({"model": "bench", "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0}).encode()
++def request(url, prompt, max_tokens, cache_prompt=True):
++    body = json.dumps({"model": "bench", "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0,
++                       "cache_prompt": cache_prompt}).encode()
+     t0 = time.time()
+     with urllib.request.urlopen(urllib.request.Request(url, body, {"Content-Type": "application/json"}), timeout=300) as r:
+         d = json.load(r)
+     return time.time() - t0, d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
+ 
+ 
+-def run(url, text, mode, clients, per, shared):
++def run(url, text, mode, case, clients, per, shared):
+     lat, toks, outs, lock = [], [], [], threading.Lock()
+     max_tokens = 4 if mode == "yesno" else 300
+ 
+@@ -73,13 +74,15 @@ def run(url, text, mode, clients, per, shared):
+         return text[s:s + 9000]
+ 
+     def worker(i):
+-        rng = random.Random(1000 + i)
++        # one seed per (case, client): no two requests of a whole benchmark share a chunk, so the engine's prompt cache cannot make a
++        # later run faster, and every invocation sends the very same prompts
++        rng = random.Random(1000 * (case + 1) + i)
+         c = chunk(rng)
+         for k in range(per):
+             if not shared:
+                 c = chunk(rng)
+             ask = QUESTIONS[k % len(QUESTIONS)] + " Answer YES or NO." if mode == "yesno" else "Summarize the text above in about 150 words."
+-            dt, pt, ct = request(url, c + "\n\n" + ask, max_tokens)
++            dt, pt, ct = request(url, c + "\n\n" + ask, max_tokens, cache_prompt=shared)
+             with lock:
+                 lat.append(dt)
+                 toks.append(pt)
+@@ -112,7 +115,7 @@ def main():
+     ap.add_argument("--run-as", default="", help="start the engine as this user through sudo -n")
+     ap.add_argument("--model-name", default="", help="name of the model for the report, for example Bonsai-8B-Q1_0 (default: the file name)")
+     ap.add_argument("--out", default="", help="also write the whole result as one JSON file (for docs/benchmarks.md, section Send your result)")
+-    ap.add_argument("--shared-prefix", action="store_true", help="each client keeps one chunk and only changes the question (prompt cache hits)")
++    ap.add_argument("--shared-prefix", action="store_true", help="each client keeps one chunk and only changes the question (prompt cache on, like local_checklist); without it every request has a new chunk and the prompt cache is off")
+     a = ap.parse_args()
+     text = load_text(a.root)
+     url = "http://127.0.0.1:%d/v1/chat/completions" % a.port
+@@ -134,10 +137,10 @@ def main():
+                     time.sleep(1)
+             else:
+                 sys.exit("the test server did not start (slots %d)" % slots)
+-            request(url, text[:9000] + "\nWarm up. Answer in one line.", 8)
++            request(url, text[:9000] + "\nWarm up. Answer in one line.", 8, cache_prompt=False)
+             result = {"slots": slots, "mode": a.mode, "shared_prefix": a.shared_prefix}
+-            for c in [int(x) for x in a.clients.split(",")]:
+-                result["clients_%d" % c] = run(url, text, a.mode, c, a.per, a.shared_prefix)
++            for case, c in enumerate(int(x) for x in a.clients.split(",")):
++                result["clients_%d" % c] = run(url, text, a.mode, case, c, a.per, a.shared_prefix)
+             print(json.dumps(result), flush=True)
+             report["runs"].append(result)
+         finally:

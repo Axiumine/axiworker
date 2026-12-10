@@ -1,0 +1,135 @@
+def sample_values(families, sample_name):
+    """The finite float values of every sample called sample_name, whatever its labels."""
+    values = []
+    for fam in families:
+        for sname, _labels, rest in fam.samples:
+            if sname == sample_name:
+                try:
+                    value = float(rest.split()[0])
+                except ValueError:
+                    continue
+                if math.isfinite(value):
+                    values.append(value)
+    return values
+
+
+def map_engine_metrics(families, mapping):
+    """mapping: normalized key -> (engine sample name, "sum" | "max"); key "e2e" -> (histogram base name, "sum").
+    Returns {key: float} for what the body has. Nothing the engine did not expose is invented."""
+    norm = {}
+    for key, (source, how) in mapping.items():
+        if key == "e2e":
+            sums = sample_values(families, source + "_sum")
+            counts = sample_values(families, source + "_count")
+            if sums and counts:
+                norm["e2e_sum"], norm["e2e_count"] = sum(sums), sum(counts)
+            continue
+        values = sample_values(families, source)
+        if values:
+            norm[key] = AGGREGATE[how](values)
+    return norm
+
+
+def _number(value):
+    return str(int(value)) if float(value).is_integer() and abs(value) < 1e15 else repr(float(value))
+
+
+def engine_families(engine, norm, up):
+    """The normalized axiworker_engine_* families of one run (norm is None or {} when the scrape failed)."""
+    out = [gauge_family(INFO_NAME, "The inference engine the exporter reads (label engine); value always 1.",
+                        [('{engine="%s"}' % label_value(engine), "1")]),
+           gauge_family(UP_NAME, "1 when the last scrape of the engine worked, 0 when it failed.",
+                        [("", "1" if up else "0")])]
+    norm = norm or {}
+    for key, (name, kind, help_text) in NORMALIZED.items():
+        if key in norm:
+            fam = Family(name)
+            fam.help, fam.type = help_text, kind
+            fam.samples = [(name, "", " " + _number(norm[key]))]
+            out.append(fam)
+    if "e2e_sum" in norm and "e2e_count" in norm:
+        fam = Family(E2E_NAME)
+        fam.help = "End-to-end latency of the requests the engine finished, in seconds (sum and count of the engine's histogram)."
+        fam.type = "summary"
+        fam.samples = [(E2E_NAME + "_sum", "", " " + _number(norm["e2e_sum"])),
+                       (E2E_NAME + "_count", "", " " + _number(norm["e2e_count"]))]
+        out.append(fam)
+    if "probe_seconds" in norm:
+        out.append(gauge_family(PROBE_NAME, "Seconds the last probe request to the engine took.",
+                                [("", "%.6f" % norm["probe_seconds"])]))
+    return out
+
+
+def threshold(expr, values):
+    """The limit of an alert, from an expression such as 'p95 * 2'."""
+    name, _, factor = expr.partition("*")
+    return values[name.strip()] * float(factor or 1)
+
+
+class EngineAdapter:
+    """One inference engine. scrape() returns (families written under the engine's own names, normalized values) or raises
+    ScrapeError. To support another engine (TensorRT-LLM, ...): subclass this, fill `mapping` from the engine's documentation,
+    put the class in ENGINE_ADAPTERS, add a recorded sample under testdata/ and a test."""
+
+    name = ""
+    target = "engine"          # label `target` of axiworker_scrape_success
+    default_url = ""
+    key_required = False
+    prefix = ""                # every engine metric starts with this (checked: a body without it is not this engine)
+    mapping = {}
+
+    def scrape(self, base_url, key_file, timeout):
+        deadline = time.monotonic() + timeout
+        key = read_key(key_file) if key_file else None
+        families = parse_exposition(scrape_text(base_url, "/metrics", key, deadline))
+        if not any(s[0].startswith(self.prefix) for fam in families for s in fam.samples):
+            raise ParseError("bad body: no %s metrics" % self.prefix)
+        return [], map_engine_metrics(families, self.mapping)
+
+
+class LlamaCppAdapter(EngineAdapter):
+    name = "llamacpp"
+    target = "llama"
+    default_url = DEFAULT_LLAMA_URL
+    key_required = True
+    prefix = LLAMA_PREFIX
+    # Names are those of the recorded sample testdata/llama_metrics_sample.txt (captured from llama-server).
+    # llama.cpp has no end-to-end latency histogram and, in this build, no KV cache gauge: those two stay empty.
+    # `requests_deferred` are requests a busy slot holds back, the nearest llama.cpp has to "waiting".
+    mapping = {
+        "requests_running": ("llamacpp:requests_processing", "sum"),
+        "requests_waiting": ("llamacpp:requests_deferred", "sum"),
+        "prompt_tokens": ("llamacpp:prompt_tokens_total", "sum"),
+        "generation_tokens": ("llamacpp:tokens_predicted_total", "sum"),
+    }
+
+    def scrape(self, base_url, key_file, timeout):
+        deadline = time.monotonic() + timeout
+        key = read_key(key_file)
+        base = base_url.rstrip("/")
+        raw = parse_exposition(scrape_text(base, "/metrics", key, deadline))
+        families = convert_llama_families(raw)
+        try:
+            slots = json.loads(scrape_text(base, "/slots", key, deadline))
+        except ValueError:
+            raise ParseError("bad body: /slots is not JSON") from None
+        return families + slot_families(slots), map_engine_metrics(raw, self.mapping)
+
+
+class VllmAdapter(EngineAdapter):
+    name = "vllm"
+    default_url = "http://127.0.0.1:8000"
+    prefix = "vllm:"
+    # Names verified in the vLLM sources and docs (checked on a live vLLM 0.35.0, 2026-12-09):
+    #   https://github.com/vllm-project/vllm/blob/main/vllm/v1/metrics/loggers.py  (PrometheusStatLogger: name= strings, labels
+    #     model_name and engine; kv_cache_usage_perc is set from a 0..1 fraction, doc string "1 means 100 percent usage")
+    #   https://docs.vllm.ai/en/latest/design/metrics.html  (vllm:prompt_tokens_total, vllm:generation_tokens_total as exposed;
+    #     the counters are defined as vllm:prompt_tokens / vllm:generation_tokens and Prometheus appends _total)
+    mapping = {
+        "requests_running": ("vllm:num_requests_running", "sum"),
+        "requests_waiting": ("vllm:num_requests_waiting", "sum"),
+        "prompt_tokens": ("vllm:prompt_tokens_total", "sum"),
+        "generation_tokens": ("vllm:generation_tokens_total", "sum"),
+        "kv_cache_usage": ("vllm:kv_cache_usage_perc", "max"),
+        "e2e": ("vllm:e2e_request_latency_seconds", "sum"),
+    }

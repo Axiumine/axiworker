@@ -1,0 +1,38 @@
+diff --git a/mcp/lib/lwlib.cjs b/mcp/lib/lwlib.cjs
+--- a/mcp/lib/lwlib.cjs
++++ b/mcp/lib/lwlib.cjs
+@@ -84,7 +84,8 @@ function makeConfig(env) {
+     keyFile,
+     roots, rootsDropped, deny, configNotes: notes,
+     concurrency: intEnv(env, 'AXIWORKER_CONCURRENCY', 1, 1, 32),   // per session: the model has a few slots (one by default) and many sessions queue behind them
+-    clientId: String(env.CLAUDE_SESSION_ID || `pid-${process.pid}`).replace(/[^A-Za-z0-9._:-]/g, '_').slice(0, 64),
++    clientId: String(env.AXIWORKER_CLIENT_ID || env.CLAUDE_SESSION_ID || `pid-${process.pid}`).replace(/[^A-Za-z0-9._:-]/g, '_').slice(0, 64),
++    priority: [1, 2, 3].includes(Number(env.AXIWORKER_PRIORITY)) ? Number(env.AXIWORKER_PRIORITY) : null,   // X-Priority class (1 interactive, 2 ci, 3 batch); null = the dispatcher decides from the client id prefix
+     ctxChars: intEnv(env, 'AXIWORKER_CTX_CHARS', cfgCtx, 1000, 2000000),
+     timeoutMs: intEnv(env, 'AXIWORKER_TIMEOUT_S', 300, 1, 3600) * 1000,   // covers the wait in the queue in front of the slots
+     deadlineMs: intEnv(env, 'AXIWORKER_DEADLINE_S', intEnv(env, 'AXIWORKER_TOTAL_TIMEOUT_S', 600, 5, 36000), 5, 36000) * 1000,   // per tool call; the rest is reported as not processed
+@@ -526,6 +527,7 @@ function createContext(cfg, opts) {
+       if (job && job.aborted) return resolve({ ok: false, kind: 'cancelled', error: 'cancelled' });
+       const payload = body === undefined ? null : Buffer.from(JSON.stringify(body));
+       const headers = { accept: 'application/json', 'x-client-id': cfg.clientId };
++      if (cfg.priority) headers['x-priority'] = String(cfg.priority);
+       if (payload) { headers['content-type'] = 'application/json'; headers['content-length'] = payload.length; }
+       if (key()) headers.authorization = 'Bearer ' + key();
+       let done = false; let timer;
+@@ -937,8 +939,15 @@ async function status(args, ctx, call) {
+   info.note = 'Tool results from this worker are unverified hints.';
+   return { isError: !info.reachable, text: withUntrusted(info, { probe_error: probeError }) };
+ }
++const OUT_MAX = 60000;
++function cutOutput(text) {   // one tool answer is never longer than OUT_MAX characters; model text stays fenced
++  if (text.length <= OUT_MAX) return text;
++  let cut = text.slice(0, OUT_MAX) + `\n... [output cut at ${OUT_MAX} characters: narrow the input]`;
++  if (cut.split(FENCE_OPEN).length > cut.split(FENCE_CLOSE).length) cut += '\n' + FENCE_CLOSE;   // never leave model text unfenced
++  return cut;
++}
+ module.exports = {
+-  makeCall, FENCE_OPEN, FENCE_CLOSE, hasSecret, inRoots, readSource, withTimeout, readConfigFile,
++  cutOutput, makeCall, FENCE_OPEN, FENCE_CLOSE, hasSecret, inRoots, readSource, withTimeout, readConfigFile,
+   UNAVAILABLE, NOTE, makeConfig, isPrivateAddress, parseEndpoint, checkEndpoint, sensitiveReason, refusedReason, expandGlob, expandBraces, loadSources, chunkText,
+   parseCheckAnswer, parseLabel, checkEvidence, createContext, makeJob, ask, backoffDelay, fmt, checklist, classify, summarize, status,
+ };

@@ -4,6 +4,7 @@ Everything a user, an operator or Grafana can see: tools, metrics, config keys, 
 
 ## Unreleased
 ### Added
+- Quality benchmark: `dispatcher/tools/quality_bench.py` scores how good a model's answers are at the worker's jobs (checklist: recall and precision of `yes`, `unsure` rate, answers that change when asked twice; classify: accuracy and confusion; summarize: planted facts kept, invented names and numbers, word limit; "not found" items with controls), with the client's own prompts and parsing, on its own `llama-server` (also `--cpu N` for CPU engines, `--engine-arg` for extra server arguments such as `--reasoning off`) or an attached server. Versioned dataset `dispatcher/tools/quality_data/v1` (68 checklist items, 40 classify items, 12 summary sources, 32 not-found items; answers still to be reviewed by a person). Reports `docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-quality.json` become a "Quality" section of the model pages and a quality table in `docs/benchmarks/README.md` (`bench_page.py`); a quality report without a speed run is a chapter of its own. Known issue found with it: a model that thinks first (the Ternary-Bonsai-2 family) returns empty answers to the client unless `llama-server` runs with `--reasoning off` (`docs/known-issues.md`).
 - `docs/benchmarks/scoring.md`: how and why the models get a quality score from our own tests (checklist recall, classification, summary fact recall and invention rate); the scoring tool follows.
 
 ## 0.3.0 - 2026-12-10
