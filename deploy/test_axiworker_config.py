@@ -69,6 +69,19 @@ class ConfigTest(unittest.TestCase):
             with self.assertRaises(cfg.ConfigError, msg=bad):
                 self.load(REQUIRED.replace("/m/model.gguf", bad))
 
+    def test_model_reasoning_key_adds_the_flag_only_when_it_is_not_auto(self):
+        self.assertEqual(self.load(REQUIRED)["MODEL_REASONING"], "auto")
+        self.assertEqual(cfg.derived(self.load(REQUIRED))["MODEL_REASONING_ARG"], "")   # an older llama-server may not know --reasoning
+        self.assertEqual(cfg.derived(self.load(REQUIRED + "MODEL_REASONING=off\n"))["MODEL_REASONING_ARG"], " --reasoning off")
+        self.assertEqual(cfg.derived(self.load(REQUIRED + "MODEL_REASONING=on\n"))["MODEL_REASONING_ARG"], " --reasoning on")
+        for bad in ("no", "OFF", "off --x", "1"):
+            with self.assertRaises(cfg.ConfigError, msg=bad):
+                self.load(REQUIRED + "MODEL_REASONING=%s\n" % bad)
+        tpl = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates", "axiworker-llm.service.in"), encoding="utf-8").read()
+        v = cfg.derived(self.load(REQUIRED + "MODEL_REASONING=off\n"))
+        self.assertIn("--metrics --reasoning off \\\n", cfg.render(tpl, v))
+        self.assertIn("--metrics \\\n", cfg.render(tpl, cfg.derived(self.load(REQUIRED))))
+
     def test_value_checks(self):
         for line in ("MODEL_PORT=0", "MODEL_PORT=70000", "MODEL_PORT=http", "QUEUE_PORT=-1", "MODEL_CONTEXT=10", "MODEL_THREADS=0",
                      "MIN_DECODE_TPS=fast", "MODEL_USER=Bad User", "SERVICE_USER=root;x", "CLIENT_USER=a b", "GPU_DEVICE=0 1",

@@ -370,5 +370,90 @@ class BenchPagesTest(unittest.TestCase):
             self.assertEqual(first, open(os.path.join(root, "m1", "gpu-a.md")).read())
 
 
+def bench_page_module():
+    spec = importlib.util.spec_from_file_location("bench_page", TOOL)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def row(model, quant, engine, label, vals, gpu="Test GPU", memory="8192 MiB", top=8):
+    return (model, quant, engine, gpu, memory, label, top, vals, "docs/benchmarks/x.md")
+
+
+class ShortTables(unittest.TestCase):
+    """The block of the repository README: what every row shares is said once, and the tables hold only the slot counts 1 and 4."""
+
+    def setUp(self):
+        self.tool = bench_page_module()
+
+    def rows(self):
+        return [
+            row("Model A", "Q1_0", "llama.cpp (PrismML build 12303)", "yes/no checks", {1: 1.8, 2: 1.78, 3: 1.77, 4: 1.79}),
+            row("Model A", "Q1_0", "llama.cpp (PrismML build 12303)", "summaries", {1: 0.84, 2: 0.94, 3: 1.0, 4: 1.03}),
+            row("Model B", "PQ2_0", "llama.cpp (PrismML build 12335)", "yes/no checks", {1: 2.5, 2: 2.39, 3: 2.39, 4: 2.15}),
+            row("Model B", "PQ2_0", "llama.cpp (PrismML build 12335)", "summaries", {1: 0.73, 2: 0.95, 3: 1.06, 4: 1.12}),
+            row("Model C", "Q2_0", "llama.cpp (PrismML build 12335)", "yes/no checks", {1: 0.49, 2: 0.47}),
+            row("Model C", "Q2_0", "llama.cpp (PrismML build 12335)", "summaries", {1: 0.14, 2: 0.19}),
+        ]
+
+    def test_one_machine_is_a_note_and_two_tables_of_the_slots_one_and_four(self):
+        out = self.tool.short_tables(self.rows())
+
+        note = out.splitlines()[0]
+        self.assertIn("Measured on Test GPU (8192 MiB) with llama.cpp (PrismML builds: 12303 for Model A, 12335 for the other models), 8 clients at once.", note)
+        self.assertEqual(out.count("| Model | Quantization | 1 slot | 4 slots |"), 2)
+        self.assertIn("**Yes/no checks**", out)
+        self.assertIn("**Summaries**", out)
+        self.assertIn("| Model A | Q1_0 | 1.80 | 1.79 |", out)
+        self.assertIn("| Model A | Q1_0 | 0.84 | 1.03 |", out)
+        self.assertIn("| Model C | Q2_0 | 0.49 | - |", out)   # a slot count that was not run is a dash
+        for gone in ("GPU (memory)", "Engine", "2 slots", "3 slots", "Test,", "clients |"):
+            self.assertNotIn(gone, out.split("\n", 1)[1])
+        self.assertLess(out.index("**Yes/no checks**"), out.index("**Summaries**"))
+
+    def test_no_featured_row_is_a_sentence_and_no_table(self):
+        self.assertEqual(self.tool.short_tables([]), "No featured model has a measured result yet.\n")
+
+    def test_one_engine_is_named_as_it_is(self):
+        rows = [row("Model A", "Q1_0", "vLLM 0.35.0", "yes/no checks", {1: 1.0, 4: 2.0})]
+
+        self.assertIn("with vLLM 0.35.0, 8 clients at once.", self.tool.short_tables(rows))
+
+    def test_a_second_gpu_becomes_a_column_and_the_note_names_both(self):
+        rows = [row("Model A", "Q1_0", "llama.cpp", "yes/no checks", {1: 1.0, 4: 2.0}),
+                row("Model A", "Q1_0", "llama.cpp", "yes/no checks", {1: 3.0, 4: 4.0}, gpu="Other GPU", memory="24000 MiB")]
+
+        out = self.tool.short_tables(rows)
+
+        self.assertIn("Measured on Other GPU (24000 MiB) and Test GPU (8192 MiB)", out)
+        self.assertIn("| Model | Quantization | GPU | 1 slot | 4 slots |", out)
+        self.assertIn("| Model A | Q1_0 | Other GPU (24000 MiB) | 3.00 | 4.00 |", out)
+
+    def test_a_model_run_on_two_engines_gets_an_engine_column(self):
+        rows = [row("Model A", "Q1_0", "llama.cpp", "yes/no checks", {1: 1.0, 4: 2.0}),
+                row("Model A", "Q4_K_M", "vLLM", "yes/no checks", {None: 5.0})]
+
+        out = self.tool.short_tables(rows)
+
+        self.assertIn("| Model | Quantization | Engine | 1 slot | 4 slots | engine default |", out)
+        self.assertIn("| Model A | Q4_K_M | vLLM | - | - | 5.00 |", out)
+
+    def test_rows_with_other_client_counts_get_a_clients_column(self):
+        rows = [row("Model A", "Q1_0", "llama.cpp", "yes/no checks", {1: 1.0, 4: 2.0}, top=8),
+                row("Model B", "Q1_0", "llama.cpp", "yes/no checks", {1: 1.0, 4: 2.0}, top=4)]
+
+        out = self.tool.short_tables(rows)
+
+        self.assertIn("| Model | Quantization | Clients | 1 slot | 4 slots |", out)
+        self.assertNotIn("clients at once", out)
+
+    def test_the_repository_readme_is_the_generated_block_and_not_stale(self):
+        result = subprocess.run([sys.executable, TOOL, os.path.join(REPO, "docs", "benchmarks"), "--readme", os.path.join(REPO, "README.md"), "--check"],  # noqa: S603
+                                capture_output=True, text=True)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
