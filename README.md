@@ -58,9 +58,23 @@ flowchart TD
 | Dispatcher | [`dispatcher/`](dispatcher/) | The queue in front of the model: N requests at once (default 1), fair per session, priorities, deadlines, Prometheus metrics, optional PostgreSQL log. Python. |
 | Model unit and installer | [`deploy/`](deploy/) | systemd units kept on the GPU (no silent CPU fallback), a config file, and an installer with probe and rollback. |
 | Exporter | [`exporter/`](exporter/) | Writes engine and dispatcher metrics to a node_exporter textfile every 15 s: no extra port, no extra scrape job. |
-| Dashboards | [`grafana/`](grafana/) | Two dashboards and their generators, a clean-room test, deploy script. |
+| Dashboards | [`grafana/`](grafana/) | Three dashboards (JSON in [`grafana/dashboards/`](grafana/dashboards/), import forms in [`grafana/dashboards/library/`](grafana/dashboards/library/)) and their generators, a clean-room test, deploy script. |
 | Alerts | [`prometheus/`](prometheus/), [`docs/alerts.md`](docs/alerts.md) | Seven alert rules with promtool tests, and a page that explains each one. |
 | Docs | [`docs/`](docs/) | Install, runbook, alerts, [the prompt for your CLAUDE.md](docs/claude-md.md), [benchmarks](docs/benchmarks/), audit log, quality gates, grafana.com publishing. |
+
+## Supported inference engines and models
+
+The dispatcher speaks the OpenAI chat-completions API, so any engine that offers it can sit behind the queue. What is tested, on the reference machine (NVIDIA RTX PRO 4000 Blackwell, 24 GB):
+
+| Engine | Tested version | Status |
+|---|---|---|
+| [llama.cpp](https://github.com/ggml-org/llama.cpp), also the [PrismML build](https://github.com/PrismML-Eng/llama.cpp) for 1-bit and ternary models | PrismML builds 12303 and 12335 | Reference engine: installer and systemd unit, slots (`MODEL_PARALLEL` = `llama-server -np`), all metrics, per-request speeds, dashboard "Axiworker", all alerts, benchmarks. |
+| [vLLM](https://github.com/vllm-project/vllm) | 0.35.0 | Metrics through the exporter (`ENGINE_KIND=vllm`), dashboard "Axiworker (other engines)", benchmarks in attach mode. You start the engine yourself. No per-request speed panels, no slow-decode alert. |
+| [SGLang](https://github.com/sgl-project/sglang) | 1.0.0 | Same as vLLM (`ENGINE_KIND=sglang`; start it with `--enable-metrics`). |
+| Any OpenAI-compatible server | - | `ENGINE_KIND=generic`: queue, dispatcher metrics and an up/down probe only. |
+| TensorRT-LLM | - | Not tested: its metric names are not verified. |
+
+Models with a measured result (one page per model, GPU, quantization and engine in [docs/benchmarks](docs/benchmarks/)): [Bonsai-8B](docs/benchmarks/bonsai-8b/README.md) (Q1_0), [Ternary-Bonsai-8B](docs/benchmarks/ternary-bonsai-8b/README.md), [2-4B](docs/benchmarks/ternary-bonsai-2-4b/README.md) and [2-9B](docs/benchmarks/ternary-bonsai-2-9b/README.md) (PQ2_0), [2.5-27B](docs/benchmarks/ternary-bonsai-2-5-27b/README.md) (Q2_0) and [Qwen3-4B-Instruct-2507](docs/benchmarks/qwen3-4b-instruct-2507/README.md) (BF16 on vLLM and SGLang, F16 on llama.cpp). Other models work the same way; the benchmark script measures yours. The ternary models need the PrismML build 12335 or newer; `Ternary-Bonsai-8B-Q2_0.gguf` does not load on either build tested, its `PQ2_0` file does.
 
 ## Benchmarks
 
@@ -125,6 +139,7 @@ Import by ID in Grafana (Dashboards, New, Import), import the JSON from [`grafan
 |---|---|---|---|
 | **Axiworker**: queue wait, load, problems, model, GPU, health | Prometheus | [26189](https://grafana.com/grafana/dashboards/26189), [JSON](grafana/dashboards/library/localworker.json) | [screenshots/local-worker](screenshots/local-worker/) |
 | **Axiworker: every request**: wait, delivery and speed of each request | PostgreSQL | [26190](https://grafana.com/grafana/dashboards/26190), [JSON](grafana/dashboards/library/localworker-requests.json) | [screenshots/every-request](screenshots/every-request/) |
+| **Axiworker (other engines)**: the same board for vLLM, SGLang and other engines | Prometheus | [JSON](grafana/dashboards/library/localworker-engine.json) | [screenshots/other-engines](screenshots/other-engines/) (demo data) |
 
 The audit log behind the second dashboard is described end to end in [docs/audit.md](docs/audit.md). Publishing notes: [docs/grafana-com.md](docs/grafana-com.md).
 

@@ -2,12 +2,13 @@
 
 **Published 2026-12-09** (organization Axiumine): [Axiworker, ID 26189](https://grafana.com/grafana/dashboards/26189) and [Axiworker: every request, ID 26190](https://grafana.com/grafana/dashboards/26190), revision 1. The public page can answer 404 for several hours after publishing (Grafana's note). For a new revision: **My dashboards**, **Settings** of the dashboard, upload the new JSON as a revision, add a revision note (see the end of each listing file).
 
-The two dashboards are published in the Grafana community library (https://grafana.com/grafana/dashboards/) from the files below. This page is the checklist for the person who uploads them, how the files were tested, and what is known about uploading by API.
+The first two dashboards are published in the Grafana community library (https://grafana.com/grafana/dashboards/) from the files below. This page is the checklist for the person who uploads them, how the files were tested, and what is known about uploading by API.
 
 | Dashboard | File to upload | Listing text | Screenshots |
 |---|---|---|---|
 | Axiworker (Prometheus) | `grafana/dashboards/library/localworker.json` | `grafana/library/listing-localworker.md` | `screenshots/local-worker/1.png` to `5.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/localworker-top.png`, `localworker-full.png`) |
 | Axiworker: every request (PostgreSQL) | `grafana/dashboards/library/localworker-requests.json` | `grafana/library/listing-localworker-requests.md` | `screenshots/every-request/1.png` to `3.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/localworker-requests-top.png`, `localworker-requests-full.png`) |
+| Axiworker (other engines) (Prometheus) | `grafana/dashboards/library/localworker-engine.json` | `grafana/library/listing-localworker-engine.md` | `screenshots/other-engines/1.png` to `3.png` (demo data from the clean-room test, said so in the listing) |
 
 The JSON files are the **Classic** dashboard model in the form for sharing externally: the data source is an input (`__inputs`: `DS_PROMETHEUS` or `DS_POSTGRESQL`, referenced as `${DS_...}`), `__requires` lists Grafana (12.0.0 or newer), the data source and the panel types, and there are no links to a site. The generators write them; never edit them by hand:
 

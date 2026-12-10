@@ -70,6 +70,7 @@ def samples(t):
     add("dispatcher_in_flight", 1 if busy > 0.6 or ql[1] >= 1 else 0, **q)
     add("dispatcher_service_estimate_seconds", wave(t, 0.8, 1.3, 3000), **q)
     add("dispatcher_upstream_up", 1, **q)
+    add("dispatcher_queue_parallel", 1, **q)
     add("dispatcher_connections", round(wave(t, 8, 22, 1500)))
     # ---- dispatcher counters
     for p, share in ((1, 0.93), (2, 0.07), (3, 0.0)):
@@ -121,9 +122,19 @@ def samples(t):
     add("localworker_llamacpp_requests_deferred", 0)
     add("localworker_llama_slot_processing", 1 if busy > 0.6 or ql[1] >= 1 else 0, slot="0")
     add("localworker_llama_slot_context_tokens", 8192, slot="0")
+    # ---- a vLLM server seen through the engine-independent series of the exporter (dashboard "Axiworker (other engines)")
+    add("localworker_engine_info", 1, engine="vllm")
+    add("localworker_engine_up", 1)
+    add("localworker_engine_requests_running", min(6, round(busy * 3 + ql[1] * 0.3)))
+    add("localworker_engine_requests_waiting", round(max(0.0, ql[1] - 4) * 0.5))
+    add("localworker_engine_prompt_tokens_total", integ(t, prompt_rate))
+    add("localworker_engine_generation_tokens_total", integ(t, out_rate))
+    add("localworker_engine_kv_cache_usage_ratio", wave(t, 0.03, 0.38, 1800))
+    add("localworker_engine_request_e2e_seconds_sum", integ(t, arrivals * 0.99 * 1.6))
+    add("localworker_engine_request_e2e_seconds_count", integ(t, arrivals * 0.99, 0.0))
     # ---- the exporter itself
     run = math.floor(t / 15) * 15
-    for target in ("llama", "dispatcher"):
+    for target in ("llama", "engine", "dispatcher"):
         add("localworker_scrape_success", 1, target=target)
         add("localworker_scrape_duration_seconds", wave(t, 0.004, 0.02, 600, 0 if target == "llama" else 2), target=target)
     add("localworker_exporter_run_timestamp_seconds", run)
