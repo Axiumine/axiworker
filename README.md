@@ -108,21 +108,30 @@ Models with a measured result (one page per model, GPU, quantization and engine 
 
 ## Benchmarks
 
-Requests per second with the most clients tested, for the 1-bit and ternary Bonsai models on the reference machine (higher is better). **Every result, every model, every engine and GPU is in [docs/benchmarks](docs/benchmarks/)**: Qwen3-4B on vLLM, SGLang and llama.cpp, VRAM per slot, latency tables and how each test works.
+The 1-bit and ternary Bonsai models on the reference machine, with the most clients tested. **Every result, every model, every engine and GPU is in [docs/benchmarks](docs/benchmarks/)**: Qwen3-4B on vLLM, SGLang and llama.cpp, VRAM per slot, latency tables and how each test works.
 
 <!-- bench-table:start -->
-| Model | Quantization | Engine | GPU (memory) | Test, most clients, requests/s | 1 slot | 2 slots | 3 slots | 4 slots |
-|---|---|---|---|---|---|---|---|---|
-| Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12303) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.80 | 1.78 | 1.77 | 1.79 |
-| Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12303) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.84 | 0.94 | 1.00 | 1.03 |
-| Ternary-Bonsai-2-4B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 2.50 | 2.39 | 2.39 | 2.15 |
-| Ternary-Bonsai-2-4B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.73 | 0.95 | 1.06 | 1.12 |
-| Ternary-Bonsai-2.5-27B | Q2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 0.49 | 0.47 | - | - |
-| Ternary-Bonsai-2.5-27B | Q2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.14 | 0.19 | - | - |
-| Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.76 | 1.69 | 1.69 | 1.66 |
-| Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.45 | 0.65 | 0.74 | 0.79 |
-| Ternary-Bonsai-8B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.59 | 1.63 | 1.72 | 1.74 |
-| Ternary-Bonsai-8B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.56 | 0.76 | 0.90 | 0.97 |
+Measured on NVIDIA RTX PRO 4000 Blackwell (24467 MiB) with llama.cpp (PrismML builds: 12303 for Bonsai-8B, 12335 for the other models), 8 clients at once. Requests per second, higher is better; a dash is a slot count that was not run.
+
+**Yes/no checks**
+
+| Model | Quantization | 1 slot | 4 slots |
+|---|---|---|---|
+| Bonsai-8B | Q1_0 | 1.80 | 1.79 |
+| Ternary-Bonsai-2-4B | PQ2_0 | 2.50 | 2.15 |
+| Ternary-Bonsai-2.5-27B | Q2_0 | 0.49 | - |
+| Ternary-Bonsai-2-9B | PQ2_0 | 1.76 | 1.66 |
+| Ternary-Bonsai-8B | PQ2_0 | 1.59 | 1.74 |
+
+**Summaries**
+
+| Model | Quantization | 1 slot | 4 slots |
+|---|---|---|---|
+| Bonsai-8B | Q1_0 | 0.84 | 1.03 |
+| Ternary-Bonsai-2-4B | PQ2_0 | 0.73 | 1.12 |
+| Ternary-Bonsai-2.5-27B | Q2_0 | 0.14 | - |
+| Ternary-Bonsai-2-9B | PQ2_0 | 0.45 | 0.79 |
+| Ternary-Bonsai-8B | PQ2_0 | 0.56 | 0.97 |
 <!-- bench-table:end -->
 
 Slots are optional (`MODEL_PARALLEL`, default 1): they help long answers a little and not yes/no checks. The tests and the method are in [docs/benchmarks](docs/benchmarks/).
