@@ -37,6 +37,7 @@ import re
 import sys
 
 START, END = "<!-- bench-table:start -->", "<!-- bench-table:end -->"
+SHORT_SLOTS = (1, 4)  # the slot counts of the short tables of the repository README: one slot, and the most that the featured models were run with
 QSTART, QEND = "<!-- quality-table:start -->", "<!-- quality-table:end -->"
 
 
@@ -404,6 +405,64 @@ def index_table(all_rows, with_link):
     return head + body
 
 
+def engine_note(models_by_engine):
+    """What the short tables say about the engine instead of a column.
+
+    One engine is named as it is. Builds of one base ("llama.cpp (PrismML build N)") are named once, the builds follow, and the group with
+    the most models is "the other models": ``llama.cpp (PrismML builds: 12303 for Bonsai-8B, 12335 for the other models)``.
+    """
+    engines = sorted(models_by_engine, key=lambda e: (-len(models_by_engine[e]), e))
+    if len(engines) == 1:
+        return engines[0]
+    parts = [re.fullmatch(r"(.*) \(PrismML build (\d+)\)", e) for e in engines]
+    if all(parts) and len({m.group(1) for m in parts}) == 1:
+        named = ["%s for %s" % (m.group(2), " and ".join(models_by_engine[e])) for e, m in zip(engines[1:], parts[1:])]
+        named.append("%s for the other models" % parts[0].group(2))
+        return "%s (PrismML builds: %s)" % (parts[0].group(1), ", ".join(named))
+    named = ["%s for %s" % (e, " and ".join(models_by_engine[e])) for e in engines[1:]]
+    return "; ".join(named + ["%s for the other models" % engines[0]])
+
+
+def short_tables(rows):
+    """The block of the repository README: a note for what every row shares (the GPU, the engine builds, the clients), then one table of
+    requests per second for the yes/no checks and one for the summaries, with the ``SHORT_SLOTS`` columns that were measured.
+
+    A fact that differs between rows is a column of the tables instead of a part of the note (a second GPU, a model run on two engines, rows
+    with other client counts), so nothing is lost when the featured models come from several machines.
+    """
+    if not rows:
+        return "No featured model has a measured result yet.\n"
+    gpus = sorted({"%s (%s)" % (r[3], r[4]) for r in rows})
+    by_model = {}
+    for r in rows:
+        by_model.setdefault(r[0], set()).add(r[2])
+    engine_column = any(len(e) > 1 for e in by_model.values())
+    models_by_engine = {}
+    for r in rows:
+        models_by_engine.setdefault(r[2], [])
+        if r[0] not in models_by_engine[r[2]]:
+            models_by_engine[r[2]].append(r[0])
+    tops = {r[6] for r in rows}
+    note = "Measured on %s with %s%s. Requests per second, higher is better; a dash is a slot count that was not run." % (
+        " and ".join(gpus) if len(gpus) > 1 else gpus[0],
+        engine_note(models_by_engine) if not engine_column else "the engines named in the tables",
+        ", %d clients at once" % next(iter(tops)) if len(tops) == 1 else "")
+    slots = [x for x in slot_columns({k for r in rows for k in r[7]}) if x is None or x in SHORT_SLOTS]
+    out = note + "\n"
+    for label, title in (("yes/no checks", "Yes/no checks"), ("summaries", "Summaries")):
+        chosen = [r for r in rows if r[5] == label]
+        if not chosen:
+            continue
+        head = ["Model", "Quantization"] + (["GPU"] if len(gpus) > 1 else []) + (["Engine"] if engine_column else []) + (["Clients"] if len(tops) > 1 else [])
+        head += [slot_label(x) for x in slots]
+        out += "\n**%s**\n\n| %s |\n|%s\n" % (title, " | ".join(head), "---|" * len(head))
+        for model, quant, eng, gpu, mem, _, top, vals, _ in chosen:
+            cells = [model, quant] + (["%s (%s)" % (gpu, mem)] if len(gpus) > 1 else []) + ([eng] if engine_column else []) + ([str(top)] if len(tops) > 1 else [])
+            cells += ["%.2f" % vals[x] if x in vals else "-" for x in slots]
+            out += "| %s |\n" % " | ".join(cells)
+    return out
+
+
 def replace_text(text, block, start, end):
     a, b = text.index(start) + len(start), text.index(end)
     return text[:a] + "\n" + block + text[b:]
@@ -450,7 +509,7 @@ def build(root, readme):
     files[os.path.join(root, "README.md")] = replace_block(os.path.join(root, "README.md"), index_table(all_rows, True), quality_table(scores) if scores else None)
     if readme:
         small = [(m, q, e, g, mem, lab, top, v, "docs/benchmarks/" + l) for m, q, e, g, mem, lab, top, v, l in featured_rows]
-        files[readme] = replace_block(readme, index_table(small, False))
+        files[readme] = replace_block(readme, short_tables(small))
     return files
 
 
