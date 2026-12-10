@@ -233,6 +233,7 @@ class BenchPagesTest(unittest.TestCase):
             rep["checklist"]["asked_twice"] = 0   # asked once: no row for the second answer
             rep["run"]["failed_requests"] = {"context": 2, "http 500": 1}
             rep["engine_args"] = "--reasoning off"
+            rep["note"] = "the chat template of this file | drops the system message"
             with open(os.path.join(dd, "cpu-engine-quality.json"), "w") as f:
                 json.dump(rep, f)
             self.assertEqual(self.run_tool(root).returncode, 0)
@@ -255,6 +256,7 @@ class BenchPagesTest(unittest.TestCase):
             self.assertIn("one slot, context 4096 tokens, started with `--reasoning off` |", two)
             self.assertIn("answer format `json_schema`, context 4096 tokens, started with `--reasoning off`.", two)
             self.assertNotIn("thinks first", two)
+            self.assertIn("**Note:** the chat template of this file / drops the system message\n\n| Job | Measure | Score |", two)
             self.assertNotIn("another answer when asked twice", two)
             model = open(os.path.join(root, "m2", "README.md")).read()
             self.assertNotIn("requests/s", model)   # no speed table without a speed run

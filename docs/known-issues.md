@@ -17,6 +17,10 @@
   `dispatcher/tools/quality_bench.py`: see the quality sections of these models in `docs/benchmarks/`. Start `llama-server` with
   `--reasoning off` for such a model. The installer has no key for extra engine arguments yet: add the option to `ExecStart` of
   `axiworker-llm` in a systemd drop-in. The speed runs of these models were made with thinking on, so the tokens they count are thoughts.
+- **BitNet b1.58 2B4T on bitnet.cpp gives unusable answers through the chat API.** The chat template inside the GGUF file takes only the
+  user message (the system message of the client is dropped) and ends the turn right after the assistant prefix; the answers repeat the
+  line numbers of the text instead of answering. Measured with `dispatcher/tools/quality_bench.py` (`docs/benchmarks/bitnet-b1-58-2b-4t/`).
+  The scores say what this file does behind `llama-server` of bitnet.cpp, not what the model could do with a correct template.
 - Sessions that were open before the clients step keep their old URL until they restart.
 - A folder that must never be read (for example a quarantine for untrusted code) is no longer built into the MCP client: list it under
   `deny` in `~/.config/axiworker/config.json` or in `AXIWORKER_DENY` (`mcp/README.md`).

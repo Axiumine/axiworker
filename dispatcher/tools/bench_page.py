@@ -13,7 +13,7 @@ Layout (one folder per model, one page per GPU, one chapter per quantization, th
     docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-vram.json     slot_bench.py ... --clients 1 --per 1 (optional: VRAM per slot count)
     docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-quality.json  quality_bench.py --out ... (optional: how good the answers are, see scoring.md)
 
-A chapter needs the yes/no file or the quality file. With only the quality file it is a chapter with the quality scores alone (a model scored on an
+A quality file may carry a "note" (added by hand, like the note of a speed run): it is printed above the scores. A chapter needs the yes/no file or the quality file. With only the quality file it is a chapter with the quality scores alone (a model scored on an
 engine build that has no speed run). The index README gets a second table, of the quality scores, between its quality markers when it has them.
 
 A result of an engine that was started by the contributor and attached by URL (slot_bench.py --attach: vLLM, SGLang ...) has "slots": null in its
@@ -220,6 +220,8 @@ def quality_section(q):
     c, k, sm, n = (q.get(m) for m in ("checklist", "classify", "summarize", "notfound"))
     s = "\n### Quality\n\nHow good the answers are, not how fast: dataset %s of `dispatcher/tools/quality_bench.py`, run on %s. " % (cell(q["dataset"]), cell(q.get("date", "")))
     s += "What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.\n\n"
+    if q.get("note"):
+        s += "**Note:** %s\n\n" % cell(q["note"])
     s += "| Job | Measure | Score |\n|---|---|---|\n"
     if c:
         s += "| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | %s (%s) |\n" % (pct(c["recall_yes"]), of(c["caught"], c["expected_yes"]))
