@@ -63,6 +63,13 @@ function run(args, { input, env, cwd } = {}) {
   const mock = await startMock();
   const env = { AXIWORKER_URL: mock.url };
 
+  await test('the CLI version is the version of package.json, and the package files exist', async () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+    const v = await run(['--version']); assert.strictEqual(v.out.trim(), `axiworker ${pkg.version}`);
+    for (const f of pkg.files) assert.ok(fs.existsSync(path.join(__dirname, f)), f + ' is listed in package.json but missing');
+    for (const b of Object.values(pkg.bin)) { assert.ok(pkg.files.includes(b)); assert.match(fs.readFileSync(path.join(__dirname, b), 'utf8').split('\n')[0], /^#!\/usr\/bin\/env node/); }
+    assert.strictEqual(fs.readFileSync(path.join(__dirname, 'LICENSE'), 'utf8'), fs.readFileSync(path.join(__dirname, '..', 'LICENSE'), 'utf8'));
+  });
   await test('--version and --help print and exit 0', async () => {
     const v = await run(['--version']); assert.strictEqual(v.code, 0); assert.match(v.out, /^axiworker \d+\.\d+\.\d+\n$/);
     const h = await run(['--help']); assert.strictEqual(h.code, 0); assert.match(h.out, /Usage: axiworker <command>/);
