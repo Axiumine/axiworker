@@ -1,6 +1,6 @@
 # The prompt for your CLAUDE.md
 
-The MCP client gives your agent four tools (`local_checklist`, `local_classify`, `local_summarize`, `local_status`). A few lines in
+The client gives your agent four jobs: `checklist`, `classify`, `summarize` and `status`. The default is the `axiworker` command line (the agent runs it through Bash); the MCP tools (`local_checklist`, `local_classify`, `local_summarize`, `local_status`) do the same and stay as a fallback. A few lines in
 the agent's instructions decide whether it uses them well: what to hand over, what to keep, and how to treat the answers. Copy one
 of the two blocks below into your user-level `~/.claude/CLAUDE.md` (it then holds in every project), or into a project's `CLAUDE.md`.
 
@@ -19,17 +19,18 @@ Written in caveman ultra style (short fragments, no filler): the model reads it 
 ````markdown
 ## Axiworker (small local model): Claude plans, the worker executes
 
-Local 1-bit model (llama.cpp, fair queue 127.0.0.1:8090, few requests at once (default 1), shared by all sessions) = free worker. Tools `mcp__axiworker__*` (deferred: ToolSearch "+axiworker"). Orchestrator-worker: you = plan + judge. Worker = repetitive reading. Reminder hook (mcp/README.md) may say up/down each turn.
+Local 1-bit model (llama.cpp, fair queue 127.0.0.1:8090, few requests at once (default 1), shared by all sessions) = free worker. Default: CLI `axiworker` via Bash (`axiworker --help`). Fallback: MCP tools `mcp__axiworker__*` (deferred: ToolSearch "+axiworker") if CLI missing. Orchestrator-worker: you = plan + judge. Worker = repetitive reading.
 
 - Delegate (when up):
-  - Big input summary (logs, diffs, generated files, test output, many files) → `local_summarize` with file paths. Raw text stays out of your context.
-  - Narrow checks over many files/diffs/items → write precise yes/no Qs first (1 property each, e.g. "Diff builds SQL by string concat?") → `local_checklist`.
-  - Labels/triage (PR/commit type, "tests missing?", log severity) → `local_classify`.
-- Never delegate: reasoning, design, debugging, code changes, security verdicts, final decisions, single item (do it yourself), secrets (tools refuse secret files; never paste secrets).
+  - Big input summary (logs, diffs, generated files, test output, many files) → `axiworker summarize --instruction "..." --file PATH`. Raw text stays out of your context.
+  - Narrow checks over many files/diffs/items → write precise yes/no Qs first (1 property each, e.g. "Diff builds SQL by string concat?") → `axiworker checklist --check "Q1" --check "Q2" --file 'GLOB'`.
+  - Labels/triage (PR/commit type, "tests missing?", log severity) → `axiworker classify --label a --label b --instruction "..." --file PATH` (or `--items-file F.json`).
+- Never delegate: reasoning, design, debugging, code changes, security verdicts, final decisions, single item (do it yourself), secrets (worker refuses secret files; never paste secrets).
 - Escalation = yours. Answers = unverified hints, fenced untrusted. Read every `yes`/`unsure` yourself before acting/reporting. `no` = "not flagged", not proof. Before merge gate/final verdict: review flagged items yourself. Partial (`not_processed`, busy) = rest unchecked → do yourself or rerun later.
 - Checks: short, concrete, 1 property, answerable from text alone. Vague ("is code good?") = noise.
 - Readable files: session folder + `roots` in `~/.config/axiworker/config.json`. Else refused → read yourself.
-- Down/busy/slow ("Axiworker unavailable"): do task yourself. No retry loop.
+- Scripts/CI/batch: `--client-id batch:NAME` (class 3) or `ci:NAME` (class 2). Sessions: CLI uses session id itself.
+- Down/busy/slow (exit 1, "Axiworker unavailable"): do task yourself. No retry loop.
 ````
 
 ## Version 2: with Jev
@@ -44,4 +45,4 @@ Same block as Version 1, with one more line at the end of the list. It keeps the
 
 1. Start a new session (the instructions are read at the start).
 2. Ask for something the worker is meant for, for example "Summarize this 5,000-line log" with the path of a log.
-3. The agent should call `local_summarize` with the path. `local_status` or the Axiworker dashboard shows the request arriving.
+3. The agent should run `axiworker summarize` with the path (or call `local_summarize` through MCP). `axiworker status` or the Axiworker dashboard shows the request arriving.

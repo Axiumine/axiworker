@@ -1,13 +1,35 @@
-# axiworker
+# axiworker: command line and MCP server
 
-An MCP server that lets every coding-agent session on a machine (Claude Code is the reference client) hand narrow, high-volume work to a **local small LLM**
-(1-bit/ternary or any small model served by llama.cpp's OpenAI-compatible API). Plain Node, no npm dependencies,
-stdio JSON-RPC.
+A command line (`axiworker`, the default) and an MCP server that let every coding-agent session on a machine (Claude Code is the reference agent) hand narrow, high-volume work to a **local small LLM**
+(1-bit/ternary or any small model served by llama.cpp's OpenAI-compatible API). Plain Node, no npm dependencies. Both front ends run the same library (`lib/lwlib.cjs`), so the limits are identical.
 
 Pattern: orchestrator-worker. The agent (expensive) writes precise, narrow checks. The local model (free, private) runs
 them over many files or items. Only flagged or uncertain results come back, and the agent verifies them and decides.
 
-## Tools
+## Command line (the default)
+
+```
+axiworker status
+axiworker checklist --check "Does this build SQL by string concatenation?" --check "Does it read a file?" --file 'src/**/*.js'
+axiworker classify  --label bug --label feature --instruction "Which one is this issue?" --items-file issues.json
+axiworker summarize --instruction "List the failing tests and why" --file build.log --max-words 150
+```
+
+| Option | Meaning |
+|---|---|
+| `--file PATH` | file or glob (`*`, `?`, `[a-z]`, `{a,b}`, `**`); relative paths are made absolute; repeat for several |
+| `--items-file FILE` | JSON array of `{"id","text"}`; `-` reads standard input |
+| `--text -` | (summarize) text from standard input |
+| `--client-id ID` | queue identity; default `AXIWORKER_CLIENT_ID`, the session id, or `cli:<user>`. `batch:NAME` gets class 3, `ci:NAME` class 2 |
+| `--priority 1\|2\|3` | force the priority class |
+| `--deadline-s N` | give up after N seconds, the rest is reported as not processed |
+| `--json` | print `{"ok":true,"text":"..."}` |
+
+The answer goes to standard output (compact JSON, model text between fence tags). Exit status: 0 done, 1 the worker could not do it (the message is on standard error: do the task yourself), 2 wrong usage. Same answers, same limits and same configuration as the MCP tools below.
+
+Install: `ln -s "$PWD/axiworker-cli.cjs" ~/.local/bin/axiworker` (any folder on your `PATH`; keep `lib/` beside the file). To let Claude Code run it without a prompt, allow `Bash(axiworker:*)` in its settings. `node test-cli.cjs` runs the tests.
+
+## MCP tools (alternative)
 
 | Tool | Use it for | Returns |
 |---|---|---|
@@ -226,6 +248,7 @@ Register it in `settings.json` under `hooks.UserPromptSubmit` with the command
 ## Tests
 
 ```
+node test-cli.cjs                  # the command line: arguments, stdin, exit status, headers, refusals
 node test.cjs                      # unit + mock-server tests; live smoke test too if AXIWORKER_URL answers
 AXIWORKER_LIVE=0 node test.cjs   # unit + mock tests only
 AXIWORKER_URL=http://127.0.0.1:11434/v1 AXIWORKER_MODEL=qwen2.5-coder:7b node test.cjs   # with Ollama
@@ -243,8 +266,10 @@ reports accuracy as information only. Set `TMPDIR` to control where the test's t
 
 ## Files
 
+- `axiworker-cli.cjs`: the `axiworker` command line (link it into your `PATH`)
 - `axiworker-mcp.cjs`: stdio JSON-RPC server, tool schemas and descriptions
 - `lib/lwlib.cjs`: config, endpoint and path guards, glob, chunking, parsing, HTTP client, the four tools
 - `reminder`: UserPromptSubmit hook, bash wrapper with the 30 s negative cache
 - `reminder.cjs`: the hook's Node part (shared config and endpoint guard from `lib/lwlib.cjs`)
-- `test.cjs`: tests
+- `test.cjs`: tests of the library and the MCP server
+- `test-cli.cjs`: tests of the command line (real child process, mock server)

@@ -17,16 +17,16 @@
 
 ## The idea
 
-The expensive agent plans and judges; the local model (free, private, on your GPU) does the repetitive reading. The agent writes precise yes/no checks, the worker runs them over many files, and only the flagged or uncertain results come back to be verified by the agent. The dispatcher speaks plain OpenAI-style HTTP, so any agent or tool can send requests to it, and the MCP client works with any MCP client (Claude Code is the tested one). The engine behind the queue is meant to be replaceable; llama.cpp is the tested reference setup (see the "Engines" note in [dispatcher/README.md](dispatcher/README.md)).
+The expensive agent plans and judges; the local model (free, private, on your GPU) does the repetitive reading. The agent writes precise yes/no checks, the worker runs them over many files, and only the flagged or uncertain results come back to be verified by the agent. The dispatcher speaks plain OpenAI-style HTTP, so any agent or tool can send requests to it, and the client is a command line, `axiworker`, with an MCP server as an alternative (Claude Code is the tested agent). The engine behind the queue is meant to be replaceable; llama.cpp is the tested reference setup (see the "Engines" note in [dispatcher/README.md](dispatcher/README.md)).
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant A as Agent (any MCP client)
-    participant M as MCP client
+    participant A as Agent (any agent that runs commands)
+    participant M as axiworker CLI (or MCP)
     participant D as Dispatcher (fair queue)
     participant E as Inference engine (GPU)
-    A->>M: local_checklist: files + yes/no questions
+    A->>M: axiworker checklist: files + yes/no questions
     M->>D: requests, X-Client-Id = session
     D->>E: up to N requests at once (default 1), fair per session
     E-->>D: YES / NO per check
@@ -39,7 +39,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A["Agent sessions"] -->|"MCP tools, X-Client-Id = session"| M["MCP client (mcp/)"]
+    A["Agent sessions, scripts, CI"] -->|"axiworker CLI or MCP tools, X-Client-Id = session"| M["Client (mcp/)"]
     M -->|"HTTP"| D["Dispatcher :8090<br/>at most N requests in the model (default 1),<br/>fair per session, priorities, deadlines"]
     D -->|"N slots (default 1)"| E["Inference engine :8091<br/>the model stays on the GPU"]
     D -. "/metrics" .-> X["Exporter, every 15 s<br/>node_exporter textfile"]
@@ -54,13 +54,35 @@ flowchart TD
 
 | Part | Folder | What it does |
 |---|---|---|
-| MCP client | [`mcp/`](mcp/) | MCP server (`local_checklist`, `local_classify`, `local_summarize`, `local_status`). Plain Node, no dependencies. One `X-Client-Id` per session. |
+| Client | [`mcp/`](mcp/) | The `axiworker` command line (`checklist`, `classify`, `summarize`, `status`) and an MCP server with the same four jobs. Plain Node, no dependencies, one shared library. One `X-Client-Id` per session. |
 | Dispatcher | [`dispatcher/`](dispatcher/) | The queue in front of the model: N requests at once (default 1), fair per session, priorities, deadlines, Prometheus metrics, optional PostgreSQL log. Python. |
 | Model unit and installer | [`deploy/`](deploy/) | systemd units kept on the GPU (no silent CPU fallback), a config file, and an installer with probe and rollback. |
 | Exporter | [`exporter/`](exporter/) | Writes engine and dispatcher metrics to a node_exporter textfile every 15 s: no extra port, no extra scrape job. |
 | Dashboards | [`grafana/`](grafana/) | Three dashboards (JSON in [`grafana/dashboards/`](grafana/dashboards/), import forms in [`grafana/dashboards/library/`](grafana/dashboards/library/)) and their generators, a clean-room test, deploy script. |
 | Alerts | [`prometheus/`](prometheus/), [`docs/alerts.md`](docs/alerts.md) | Seven alert rules with promtool tests, and a page that explains each one. |
 | Docs | [`docs/`](docs/) | Install, runbook, alerts, [the prompt for your CLAUDE.md](docs/claude-md.md), [benchmarks](docs/benchmarks/), audit log, quality gates, grafana.com publishing. |
+
+## Command line first, MCP as the alternative
+
+Your agent talks to Axiworker with the `axiworker` command (a normal Bash call); the MCP server does the same four jobs and stays supported for people and clients that prefer tools. Both run the same library, so the limits are identical: private endpoint only, files only inside your roots, secret files refused, model text fenced as untrusted.
+
+```bash
+axiworker summarize --instruction "List the failing tests and why" --file build.log
+axiworker checklist --check "Does this diff build SQL by string concatenation?" --file 'src/**/*.js'
+axiworker classify --label bug --label feature --instruction "Which one is this issue?" --items-file issues.json
+axiworker status
+```
+
+Why the command line is the default:
+
+- **Fewer tokens in every session.** An MCP server puts its tool descriptions and schemas into the agent's context (or costs a tool-search round trip to load them). A CLI call is one short line; the help text is read only when needed.
+- **Works everywhere.** Shell scripts, git hooks, cron, CI and any agent that can run a command, not only MCP clients. Pipe data in with `--items-file -` or `--text -`, get machine-readable output with `--json`, branch on the exit status (0 done, 1 worker could not do it, 2 wrong usage).
+- **The priority classes get a use.** `--client-id batch:nightly` (class 3, six hours of patience) or `ci:build` (class 2) let jobs wait behind interactive sessions, with no code change.
+- **Fair per session without a process per session.** The CLI takes the session id from the environment, so the fair queue still sees one client per session. MCP starts a Node server for each session and keeps it running.
+- **One permission rule.** `Bash(axiworker:*)` in the agent's settings instead of a prompt or an allow entry per MCP tool.
+- **Easy to debug.** Run the exact command in a terminal and see the answer, the same text the agent saw.
+
+Install: copy `mcp/` to a folder, link `axiworker-cli.cjs` as `axiworker` on your `PATH`, and use the prompt block in [docs/claude-md.md](docs/claude-md.md) (it names the CLI first and the MCP tools as the fallback). Details: [mcp/README.md](mcp/README.md).
 
 ## Supported inference engines and models
 

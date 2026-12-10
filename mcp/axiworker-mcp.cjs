@@ -71,7 +71,6 @@ const TOOLS = [
 if (ALWAYS) for (const t of TOOLS) t._meta = { 'anthropic/alwaysLoad': true };
 
 const HANDLERS = { local_checklist: L.checklist, local_classify: L.classify, local_summarize: L.summarize, local_status: L.status };
-const OUT_MAX = 60000;
 const LINE_MAX = 16 * 1024 * 1024;   // one JSON-RPC line
 
 const log = (...a) => { try { process.stderr.write('[axiworker] ' + a.join(' ') + '\n'); } catch {} };
@@ -85,12 +84,7 @@ function handle(msg) {
   inflight++;
   return handle0(msg).catch((e) => log('handler error:', String(e && e.stack || e).slice(0, 300))).finally(() => { inflight--; });
 }
-function cutOutput(text) {
-  if (text.length <= OUT_MAX) return text;
-  let cut = text.slice(0, OUT_MAX) + `\n... [output cut at ${OUT_MAX} characters: narrow the input]`;
-  if (cut.split(L.FENCE_OPEN).length > cut.split(L.FENCE_CLOSE).length) cut += '\n' + L.FENCE_CLOSE;   // never leave model text unfenced
-  return cut;
-}
+const cutOutput = L.cutOutput;
 async function handle0(msg) {
   if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;   // null, numbers, strings, batches: ignored, never a crash
   const { id, method } = msg; const params = msg.params && typeof msg.params === 'object' ? msg.params : {};

@@ -163,6 +163,8 @@ jobs:
         env:
           AXIWORKER_LIVE: "0"
         run: node mcp/test.cjs
+      - name: CLI tests
+        run: node mcp/test-cli.cjs
 
   prometheus:
     name: Prometheus rules

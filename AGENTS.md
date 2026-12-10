@@ -37,7 +37,7 @@ flowchart LR
 ## Tests
 - Dispatcher: `python3 -I -m unittest discover -s dispatcher/tests` (PostgreSQL tests use a throwaway local server).
 - Exporter: `python3 -I exporter/test_axiworker_exporter.py`.
-- MCP client: `node mcp/test.cjs`.
+- Client (library and MCP server): `node mcp/test.cjs`; command line: `node mcp/test-cli.cjs`.
 - Prometheus: `promtool check rules prometheus/rules/axiworker.yml` and `promtool test rules prometheus/test/axiworker.test.yml`.
 - Dashboards: regenerate with the scripts in `grafana/` and check the JSON is unchanged; every PromQL expression must pass promtool.
 - Installer: `bash deploy/test-installer.sh` and `python3 -I deploy/test_axiworker_config.py` (no root, no GPU).

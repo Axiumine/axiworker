@@ -28,6 +28,6 @@ const killer = setTimeout(() => { touchStamp(); process.exit(0); }, 900);   // h
   const model = (cfg.model || (m.ids && m.ids[0]) || '').replace(/[^A-Za-z0-9._:/@+-]/g, '').slice(0, 80);
   if (!model) { touchStamp(); return; }
   clearStamp();
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: `Axiworker up (model ${model}): delegate narrow checks/classify/summaries of big files to mcp__axiworker__* (local_checklist, local_classify, local_summarize); verify what it flags.` } }) + '\n');
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: `Axiworker up (model ${model}): delegate narrow checks/classify/summaries of big files with the axiworker CLI (axiworker checklist|classify|summarize, axiworker --help), or the mcp__axiworker__* tools if the CLI is missing; verify what it flags.` } }) + '\n');
   ctx.close();
 })().catch(() => { touchStamp(); }).finally(() => { clearTimeout(killer); process.exit(0); });
