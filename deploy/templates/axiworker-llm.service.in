@@ -24,7 +24,7 @@ LoadCredential=engine.key:@ENGINE_KEY_FILE@
 ExecStartPre=/usr/bin/nvidia-smi -L
 ExecStart=@ENGINE_BIN@ \
   -m @MODEL_FILE@ \
-  --host 127.0.0.1 --port @MODEL_PORT@ -c @MODEL_CONTEXT_TOTAL@ -np @MODEL_PARALLEL@ -ngl 99 -t @MODEL_THREADS@ --jinja --no-webui --metrics \
+  --host 127.0.0.1 --port @MODEL_PORT@ -c @MODEL_CONTEXT_TOTAL@ -np @MODEL_PARALLEL@ -ngl 99 -t @MODEL_THREADS@ --jinja --no-webui --metrics@MODEL_REASONING_ARG@ \
   --alias @MODEL_ALIAS@ --api-key-file ${CREDENTIALS_DIRECTORY}/engine.key
 Restart=on-failure
 RestartSec=10
