@@ -155,6 +155,34 @@ Thank you to everyone whose result is in the tables. Each accepted result adds a
 
 - The maintainers: RTX PRO 4000 Blackwell (24 GB), the reference machine (all results so far).
 
+## Which model to use
+
+The speed tables above say how fast a model answers, not whether the answers are good. The quality scores ([docs/benchmarks/scoring.md](docs/benchmarks/scoring.md), dataset v1, provisional until a person has reviewed the answers) say that. For the Axiworker, with a big model such as Claude Sonnet 5.5 or Opus 5.5 in charge, the best choice is **Ternary-Bonsai-2.5-27B with thinking off** (`MODEL_REASONING=off`).
+
+| Model | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Yes/no checks per second |
+|---|---|---|---|---|---|---|
+| Ternary-Bonsai-2.5-27B, thinking off | 95.7% | 95.7% | 90% | 97.3% | 8.9% | 0.49 |
+| Ternary-Bonsai-2-9B, thinking off | 85.1% | 87.0% | 80% | 87.8% | 3.5% | 1.76 |
+| Ternary-Bonsai-8B | 76.6% | 100% | 75% | 91.9% | 3.2% | 1.59 |
+| Bonsai-8B (Q1_0) | 68.1% | 84.2% | 72.5% | 74.3% | 0% | 1.80 |
+
+The full table, with every model and the dataset counts, is in [docs/benchmarks](docs/benchmarks/#quality-of-the-answers). Differences under about 5 points are noise at this size of dataset.
+
+### Why this one
+
+- **A missed `yes` is the costly error.** The big model opens every `yes` and `unsure` and never looks at a `no`, which only means "not flagged". A false `yes` costs one read; a missed one costs a problem nobody looks at. So recall of `yes` decides, and the 27B misses about 4% of the real ones where Bonsai-8B misses about 32%.
+- **Thinking off is required for the Ternary models.** A model that thinks first spends the answer tokens of a check on its thoughts and returns an empty answer; on the test the 27B with thinking on scores 0% on labels. Set `MODEL_REASONING=off` in `axiworker.conf` (the unit then starts `llama-server --reasoning off`).
+- **The price is speed.** About 3.7 times slower than Bonsai-8B on yes/no checks (0.49 against 1.80 per second with 8 clients), and 0.14 summaries per second. A session that sends many questions over many files waits longer; the queue's limit for a waiting session (5 minutes) is the number to watch. If the speed or the GPU memory is a problem, Ternary-Bonsai-2-9B with thinking off is as fast as Bonsai-8B with 17 points more recall.
+- **It invents some summary content** (8.9% on the test). The big model must open the source for anything it acts on, as for every worker answer.
+
+### With Sonnet 5.5 or Opus 5.5
+
+The worker does the same job for both: it reads many files, logs or items and returns hints, and the big model checks what is flagged. The pairing itself has not been measured; this is reasoning from the scores above.
+
+- **Opus 5.5:** the saving is larger, because every token kept out of its context costs more, and it is better at writing the narrow one-property questions this worker answers best and at seeing that a hint does not hold up.
+- **Sonnet 5.5:** it still makes sense, with the same discipline: precise questions, and every `yes` or `unsure` opened before acting.
+- **Either way:** reasoning, design, debugging, security verdicts and single items stay with the big model.
+
 ## Numbers
 
 Measured on an RTX PRO 4000 Blackwell with Bonsai-8B Q1_0 and prompts of about 3k tokens. The CPU column is an AMD Ryzen 9 9950X3D (16 cores) limited to 8 threads only, so it shows the gap to the GPU, not the best this CPU can do.

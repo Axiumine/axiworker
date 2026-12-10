@@ -45,6 +45,10 @@ ENGINE_KEY_FILE=/etc/axiworker/engine.key
 #MODEL_PARALLEL=1
 # CPU threads (llama-server -t); the GPU does the work. default 4
 #MODEL_THREADS=4
+# Thinking of the model (llama-server --reasoning): auto, on or off. auto leaves the flag out and the engine decides from the chat template.
+# Set off for a model that thinks by default (the Ternary-Bonsai models): with thinking on it spends the answer tokens of a check on its
+# thoughts and returns an empty answer (see docs/benchmarks/scoring.md). Needs a llama-server that knows --reasoning. default auto
+#MODEL_REASONING=auto
 # System user that runs the model; created when missing. default axiworker-llm
 #MODEL_USER=axiworker-llm
 # CUDA_VISIBLE_DEVICES of the model unit: a GPU index, a list such as 0,1, or a GPU-... id from nvidia-smi -L. default 0
