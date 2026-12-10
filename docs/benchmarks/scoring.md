@@ -2,7 +2,7 @@
 
 The speed tables in this folder say how fast a model answers. They say nothing about whether the answers are good. A fast model that misses half of the real problems is worse than no worker at all, because the agent trusts a quiet `no`. So every model also gets a quality score, from tests we wrote for the jobs the Axiworker really does.
 
-Status: the scoring tool is `dispatcher/tools/quality_bench.py`, its items are in `dispatcher/tools/quality_data/v1/`, and the first scores are in the model pages of this folder and in the [index](README.md#quality-of-the-answers). Anybody can rerun them. The answers of dataset v1 were written before any model saw an item, and still need a review by a person: until then the scores are provisional.
+Status: the scoring tool is `dispatcher/tools/quality_bench.py`, its items are in `dispatcher/tools/quality_data/v1/`, and the first scores are in the model pages of this folder and in the [index](README.md#quality-of-the-answers). Anybody can rerun them. The tool, the dataset v1 (items and answers) and the first runs were written by Fable 5.2. The answers of dataset v1 were written before any model saw an item, and still need a review by a person: until then the scores are provisional.
 
 ## The jobs
 

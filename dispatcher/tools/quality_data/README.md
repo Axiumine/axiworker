@@ -1,6 +1,6 @@
 # Quality test data
 
-The items of `dispatcher/tools/quality_bench.py`, one folder per version. How the scores are made and why the tests are our own: [docs/benchmarks/scoring.md](../../../docs/benchmarks/scoring.md).
+The items of `dispatcher/tools/quality_bench.py`, one folder per version. How the scores are made and why the tests are our own: [docs/benchmarks/scoring.md](../../../docs/benchmarks/scoring.md). Dataset v1 was written by Fable 5.2.
 
 | File | Job | What an item is |
 |---|---|---|
