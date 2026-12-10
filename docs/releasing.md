@@ -16,16 +16,17 @@ npx axiworker status          # or run it without installing
 ### One-time setup (the owner)
 
 1. An npm account with two-factor authentication, and (recommended) an npm organization for the package, for example `axiumine`. The names `axiworker` and `@axiumine/axiworker` were free on 2026-12-10; if you choose the scoped name, change `name` in `mcp/package.json` and publish with `--access public`.
-2. A granular access token on npmjs.com: publish rights for the package only, expiry set, no other scopes. Store it as the repository secret `NPM_TOKEN` (Settings, Secrets and variables, Actions). The token never goes in the repository, a commit message or a log.
-3. The first publish can only be done by a person with the package name free: either let the workflow do it with the token (below), or run `npm publish --access public` yourself in `mcp/` after `npm login`.
-4. After the first publish, optionally switch to npm trusted publishing (package settings, Trusted publisher: this repository, workflow `publish-npm.yml`) and delete the token.
+2. A stage-only access token on npmjs.com (it can stage versions, not publish them), expiry set. Store it as a secret named `NPM_TOKEN` (the Axiumine organization secret, shared with this repository only). The token never goes in the repository, a commit message or a log.
+3. Staging can create the package if the name is free, so the first release needs no special step. Every release, staged or not, is made public only by a person: `npm stage approve <stage-id>` asks for 2FA.
+4. Optionally switch to npm trusted publishing later (package settings, Trusted publisher: this repository, workflow `publish-npm.yml`) and delete the token.
 
 ### Every release
 
 1. On `dev`: raise `version` in `mcp/package.json` and the `VERSION` constant in `mcp/axiworker-cli.cjs` (a test checks that they agree), and move the `CHANGELOG.md` entries under the new version.
 2. Promote `dev` to `staging`, test it, promote `staging` to `main` (pull requests, see `CONTRIBUTING.md`).
-3. Create the GitHub release with the tag `v<version>` on `main`. The workflow `.github/workflows/publish-npm.yml` checks that the tag equals the package version, runs the tests, and publishes with provenance (the npm page then shows the commit and workflow that built it).
-4. Check `npm view axiworker version` and try `npx axiworker --version`.
-5. Upload new revisions of the Grafana dashboards if they changed ([grafana-com.md](grafana-com.md)).
+3. Create the GitHub release with the tag `v<version>` on `main`. The workflow `.github/workflows/publish-npm.yml` checks that the tag equals the package version, runs the tests, and stages the version with provenance (the npm page then shows the commit and workflow that built it). Nothing is public yet.
+4. Approve it as the maintainer: `npm stage list axiworker`, `npm stage download <stage-id>` to inspect, then `npm stage approve <stage-id>` (2FA). Needs npm 12 or newer.
+5. Check `npm view axiworker version` and try `npx axiworker --version`.
+6. Upload new revisions of the Grafana dashboards if they changed ([grafana-com.md](grafana-com.md)).
 
 Dry run at any time: `cd mcp && npm pack --dry-run` lists what would be published (seven files, about 54 kB).
