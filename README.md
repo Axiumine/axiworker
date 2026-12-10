@@ -70,7 +70,7 @@ Your agent talks to Axiworker with the `axiworker` command (a normal Bash call);
 Install it from npm (the package is signed with npm provenance, check it with `npm audit signatures`):
 
 ```bash
-npm install -g axiworker
+npm install -g @axiumine/axiworker
 ```
 
 
