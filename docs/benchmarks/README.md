@@ -51,6 +51,17 @@ How good the answers are, not how fast: recall and precision of `yes` on the che
 There is a table for each version of the dataset, and the two are not comparable. **Dataset v2** is the larger one and the one to rank models with: every model is scored twice (the items in the order of the dataset, then reversed), the table shows the mean of the two runs, and the number after ± is half the distance between them. A score is still a share of a limited number of items: the page of a model gives the 95% interval of each score, and two models whose intervals overlap are not told apart ([scoring.md](scoring.md#how-much-of-a-difference-is-chance)). **Dataset v1** is small (one question is two points) and is kept for the record. The answers of both versions were written before any model saw an item and still need a review by a person, so read the numbers as provisional.
 
 <!-- quality-table:start -->
+Dataset v2:
+
+| Model | Quantization | Engine | GPU or CPU | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 69.2% ±0.0 | 65.4% ±0.0 | 65.1% ±0.1 | 74.5% ±0.0 | 2.9% ±0.0 | 60.8% ±0.0 | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-4B | PQ2_0 | llama.cpp (PrismML build 12335), reasoning off | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 81.5% ±0.4 | 76.9% ±0.1 | 74.1% ±0.0 | 81.0% ±0.0 | 9.2% ±0.0 | 91.1% ±0.0 | [page](ternary-bonsai-2-4b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335-reasoning-off) |
+| Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335), reasoning off | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 88.7% ±0.0 | 78.7% ±0.0 | 84.1% ±0.0 | 85.7% ±0.0 | 3.0% ±0.0 | 88.0% ±0.6 | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335-reasoning-off) |
+| Ternary-Bonsai-8B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 75.6% ±0.0 | 74.6% ±0.0 | 83.4% ±0.1 | 80.5% ±0.0 | 1.3% ±0.0 | 58.2% ±0.0 | [page](ternary-bonsai-8b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+
+Dataset v1:
+
 | Model | Quantization | Engine | GPU or CPU | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | BitNet-b1.58-2B-4T | I2_S | bitnet.cpp | AMD Ryzen 9 9950X3D 16-Core Processor (CPU, 8 threads) | v1 | 44.7% | 21.4% | 12.5% | 1.4% | 94.5% | 25.0% | [page](bitnet-b1-58-2b-4t/amd-ryzen-9-9950x3d-cpu.md#i2_s-bitnetcpp) |

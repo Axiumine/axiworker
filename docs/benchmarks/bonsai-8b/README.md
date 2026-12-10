@@ -14,3 +14,6 @@ Quality of the answers (how the scores are made: [../scoring.md](../scoring.md))
 | GPU | Quantization | Engine | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |
 |---|---|---|---|---|---|---|---|---|---|---|
 | NVIDIA RTX PRO 4000 Blackwell | Q1_0 | llama.cpp (PrismML build 12335) | v1 | 68.1% | 84.2% | 72.5% | 74.3% | 0.0% | 95.0% | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12335) |
+| NVIDIA RTX PRO 4000 Blackwell | Q1_0 | llama.cpp (PrismML build 12335) | v2 (mean of 2 runs) | 69.2% ±0.0 | 65.4% ±0.0 | 65.1% ±0.1 | 74.5% ±0.0 | 2.9% ±0.0 | 60.8% ±0.0 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12335) |
+
+A row with several runs shows their mean and, after ±, half the distance between the lowest and the highest run.

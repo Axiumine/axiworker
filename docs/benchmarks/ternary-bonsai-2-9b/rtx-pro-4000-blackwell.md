@@ -138,6 +138,7 @@ An empty answer is what a model that thinks first gives: its thoughts use up the
 ### In short
 
 - **Quality (dataset v1):** recall of `yes` 85.1%, precision of `yes` 87.0%, right label 80.0%, planted facts kept 87.8%, invented 3.5%, said "not found" when it was not there 100.0%.
+- **Quality (dataset v2 (mean of 2 runs)):** recall of `yes` 88.7% ±0.0, precision of `yes` 78.7% ±0.0, right label 84.1% ±0.0, planted facts kept 85.7% ±0.0, invented 3.0% ±0.0, said "not found" when it was not there 88.0% ±0.6.
 
 ### Quality (dataset v1)
 
@@ -164,8 +165,38 @@ Right labels by set: commits 50.0% (8 of 16), issues 100.0% (12 of 12), loglines
 
 490 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens, started with `--reasoning off`. No request failed.
 
+### Quality (dataset v2)
+
+How good the answers are, not how fast: dataset v2 of `dispatcher/tools/quality_bench.py`, 2 runs (run 1: the items in the order of the dataset; run 2: the items in the reverse order), run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
+
+| Job | Measure | Run 1 | Run 2 | Mean | 95% interval |
+|---|---|---|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 88.7% (196 of 221) | 88.7% (196 of 221) | 88.7% ±0.0 | 83.8% to 92.2% |
+| Checklist | precision of `yes`: the flags that were right | 78.7% (196 of 249) | 78.7% (196 of 249) | 78.7% ±0.0 | 73.2% to 83.3% |
+| Checklist | `unsure` answers | 0.0% (0 of 645) | 0.0% (0 of 645) | 0.0% ±0.0 | 0.0% to 0.6% |
+| Checklist | another answer when asked twice (lower is better) | 0.0% (0 of 645) | 0.0% (0 of 645) | 0.0% ±0.0 | 0.0% to 0.6% |
+| Classify | right label | 84.1% (565 of 672) | 84.1% (565 of 672) | 84.1% ±0.0 | 81.1% to 86.7% |
+| Summarize | planted facts kept | 85.7% (198 of 231) | 85.7% (198 of 231) | 85.7% ±0.0 | 80.6% to 89.6% |
+| Summarize | names and numbers that are not in the source (lower is better) | 3.0% (8 of 262) | 3.0% (8 of 262) | 3.0% ±0.0 | 1.6% to 5.9% |
+| Summarize | within the word limit | 32 of 32 | 32 of 32 | - | - |
+| Not found | said so when the text did not hold the answer | 87.3% (69 of 79) | 88.6% (70 of 79) | 88.0% ±0.6 | 79.0% to 93.4% |
+| Not found | right value when the text held it | 91.3% (42 of 46) | 91.3% (42 of 46) | 91.3% ±0.0 | 79.7% to 96.6% |
+
+The 95% interval is how far a score could move on another set of items of the same size (a Wilson interval on the number of items; the questions about one text are not independent, so the true range is somewhat wider). Two models whose intervals overlap widely are not told apart by this dataset.
+The mean is the mean of the runs; the number after ± is half the distance between the lowest and the highest run, which is what the order of the items alone changes.
+
+Checklist mistakes (run 1) (a missed `yes`, or a `yes` that was wrong) by kind of text: code 11.7% (33 of 282), config 5.4% (7 of 130), diff 25.0% (26 of 104), log 9.3% (12 of 129); by length of the text: under 3,000 characters 11.2% (29 of 260), 3,000 to 6,000 characters 13.4% (37 of 276), over 6,000 characters 11.0% (12 of 109).
+36 of 396 `no` answers (run 1) came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).
+
+Right labels by set (run 1): commit-type 66.2% (53 of 80), file-kind 87.5% (70 of 80), http-status 87.5% (56 of 64), issue-kind 93.8% (60 of 64), language 92.5% (74 of 80), log-cause 91.2% (73 of 80), reply-status 72.9% (35 of 48), review-comment 76.6% (49 of 64), scanner-finding 93.8% (60 of 64), semver 72.9% (35 of 48).
+
+Run 1: 2,119 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens, started with `--reasoning off`. No request failed.
+Run 2: 2,119 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens, started with `--reasoning off`. No request failed.
+
 ### Raw data
 
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-reasoning-off-quality.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-reasoning-off-quality.json)
+- [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-reasoning-off-quality-v2-run1.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-reasoning-off-quality-v2-run1.json)
+- [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-reasoning-off-quality-v2-run2.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-reasoning-off-quality-v2-run2.json)
 
 One run per setting: differences of a few percent are noise. [Send your result](../README.md#send-your-result) to add a GPU or a quantization.
