@@ -5,6 +5,7 @@
 [![CI](https://github.com/Axiumine/axiworker/actions/workflows/ci.yml/badge.svg)](https://github.com/Axiumine/axiworker/actions/workflows/ci.yml)
 [![Grafana Dashboard: Axiworker](https://img.shields.io/badge/Grafana-26189-orange?logo=grafana)](https://grafana.com/grafana/dashboards/26189)
 [![Grafana Dashboard: every request](https://img.shields.io/badge/Grafana-26190-orange?logo=grafana)](https://grafana.com/grafana/dashboards/26190)
+[![Grafana Dashboard: other engines](https://img.shields.io/badge/Grafana-26192-orange?logo=grafana)](https://grafana.com/grafana/dashboards/26192)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-2563eb.svg)](LICENSE)
 
 ![The Axiworker dashboard: queue wait, load and problems over five minutes](screenshots/axiworker/1.png)
@@ -168,7 +169,7 @@ Import by ID in Grafana (Dashboards, New, Import), import the JSON from [`grafan
 |---|---|---|---|
 | **Axiworker**: queue wait, load, problems, model, GPU, health | Prometheus | [26189](https://grafana.com/grafana/dashboards/26189), [JSON](grafana/dashboards/library/axiworker.json) | [screenshots/axiworker](screenshots/axiworker/) |
 | **Axiworker: every request**: wait, delivery and speed of each request | PostgreSQL | [26190](https://grafana.com/grafana/dashboards/26190), [JSON](grafana/dashboards/library/axiworker-requests.json) | [screenshots/every-request](screenshots/every-request/) |
-| **Axiworker (other engines)**: the same board for vLLM, SGLang and other engines | Prometheus | [JSON](grafana/dashboards/library/axiworker-engine.json) | [screenshots/other-engines](screenshots/other-engines/) (demo data) |
+| **Axiworker (other engines)**: the same board for vLLM, SGLang and other engines | Prometheus | [26192](https://grafana.com/grafana/dashboards/26192), [JSON](grafana/dashboards/library/axiworker-engine.json) | [screenshots/other-engines](screenshots/other-engines/) (demo data) |
 
 The audit log behind the second dashboard is described end to end in [docs/audit.md](docs/audit.md). Publishing notes: [docs/grafana-com.md](docs/grafana-com.md).
 

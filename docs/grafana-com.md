@@ -2,7 +2,9 @@
 
 **Published 2026-12-09** (organization Axiumine): [Axiworker, ID 26189](https://grafana.com/grafana/dashboards/26189) and [Axiworker: every request, ID 26190](https://grafana.com/grafana/dashboards/26190), revision 1. The public page can answer 404 for several hours after publishing (Grafana's note). For a new revision: **My dashboards**, **Settings** of the dashboard, upload the new JSON as a revision, add a revision note (see the end of each listing file).
 
-The first two dashboards are published in the Grafana community library (https://grafana.com/grafana/dashboards/) from the files below. This page is the checklist for the person who uploads them, how the files were tested, and what is known about uploading by API.
+**Other engines, published 2026-12-10:** [Axiworker (other engines), ID 26192](https://grafana.com/grafana/dashboards/26192). The first two listings got revision 2 on 2026-12-10 (new uids after the rename).
+
+The three dashboards are published in the Grafana community library (https://grafana.com/grafana/dashboards/) from the files below. This page is the checklist for the person who uploads them, how the files were tested, and what is known about uploading by API.
 
 | Dashboard | File to upload | Listing text | Screenshots |
 |---|---|---|---|
