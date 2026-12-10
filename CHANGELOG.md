@@ -2,7 +2,10 @@
 
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
-## Unreleased
+## 0.3.1 - 2026-12-10
+### Changed
+- The npm package is `@axiumine/axiworker` (was `axiworker`): the Axiumine token covers the organization scope, not a name outside it. Install with `npm install -g @axiumine/axiworker`; the commands keep their names. 0.3.0 was never published to npm.
+
 ### Added
 - `docs/benchmarks/scoring.md`: how and why the models get a quality score from our own tests (checklist recall, classification, summary fact recall and invention rate); the scoring tool follows.
 
