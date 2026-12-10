@@ -24,11 +24,19 @@ Requests per second with the most clients tested (higher is better). The default
 | Qwen3-4B-Instruct-2507 | BF16 | vLLM | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients |  |  |  |  | 1.31 | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#bf16-vllm) |
 | Qwen3-4B-Instruct-2507 | F16 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 2.26 | 2.42 | 2.37 | 2.32 |  | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#f16-llamacpp-prismml-build-12335) |
 | Qwen3-4B-Instruct-2507 | F16 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.28 | 0.47 | 0.62 | 0.72 |  | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#f16-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-4B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 2.50 | 2.39 | 2.39 | 2.15 |  | [page](ternary-bonsai-2-4b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-4B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.73 | 0.95 | 1.06 | 1.12 |  | [page](ternary-bonsai-2-4b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2.5-27B | Q2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 0.49 | 0.47 |  |  |  | [page](ternary-bonsai-2-5-27b/rtx-pro-4000-blackwell.md#q2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2.5-27B | Q2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.14 | 0.19 |  |  |  | [page](ternary-bonsai-2-5-27b/rtx-pro-4000-blackwell.md#q2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.76 | 1.69 | 1.69 | 1.66 |  | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.45 | 0.65 | 0.74 | 0.79 |  | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-8B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.59 | 1.63 | 1.72 | 1.74 |  | [page](ternary-bonsai-8b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-8B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.56 | 0.76 | 0.90 | 0.97 |  | [page](ternary-bonsai-8b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
 <!-- bench-table:end -->
 
-Models: [bonsai-8b](bonsai-8b/README.md). A row is added when a result passes the checks below.
+Models: [bonsai-8b](bonsai-8b/README.md), [ternary-bonsai-8b](ternary-bonsai-8b/README.md), [ternary-bonsai-2-4b](ternary-bonsai-2-4b/README.md), [ternary-bonsai-2-9b](ternary-bonsai-2-9b/README.md), [ternary-bonsai-2-5-27b](ternary-bonsai-2-5-27b/README.md), [qwen3-4b-instruct-2507](qwen3-4b-instruct-2507/README.md). A row is added when a result passes the checks below.
 
-**Not measured yet:** the Ternary-Bonsai models (8B Q2_0, 2 4B and 9B PQ2_0, 2.5 27B Q2_0). On the reference machine's engine (llama.cpp build 12303, PrismML) they do not load: the engine stops with "failed to read tensor data" although the downloaded file matches its published checksum, so that build does not read their tensor type. A result with a newer PrismML build is welcome (see "Send your result").
+**Ternary-Bonsai and the engine build.** The ternary models load with the PrismML build 12335 (4B and 9B in PQ2_0, 27B in Q2_0). The build 12303 could not read them ("failed to read tensor data"), and the file `Ternary-Bonsai-8B-Q2_0.gguf` fails on both builds although it matches its published checksum; the 8B model was measured with its `PQ2_0` file. The 27B model was run with 1 and 2 slots and 1, 2, 4 and 8 clients, 3 requests per client, because of its size.
 
 ## Send your result
 
