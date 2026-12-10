@@ -27,7 +27,7 @@ axiworker summarize --instruction "List the failing tests and why" --file build.
 
 The answer goes to standard output (compact JSON, model text between fence tags). Exit status: 0 done, 1 the worker could not do it (the message is on standard error: do the task yourself), 2 wrong usage. Same answers, same limits and same configuration as the MCP tools below.
 
-Install from npm once the package is published (see [docs/releasing.md](../docs/releasing.md)): `npm install -g axiworker`. Or from a checkout: `ln -s "$PWD/axiworker-cli.cjs" ~/.local/bin/axiworker` (any folder on your `PATH`; keep `lib/` beside the file). To let Claude Code run it without a prompt, allow `Bash(axiworker:*)` in its settings. `node test-cli.cjs` runs the tests.
+Install from npm once the package is published (see [docs/releasing.md](../docs/releasing.md)): `npm install -g @axiumine/axiworker`. Or from a checkout: `ln -s "$PWD/axiworker-cli.cjs" ~/.local/bin/axiworker` (any folder on your `PATH`; keep `lib/` beside the file). To let Claude Code run it without a prompt, allow `Bash(axiworker:*)` in its settings. `node test-cli.cjs` runs the tests.
 
 ## MCP tools (alternative)
 

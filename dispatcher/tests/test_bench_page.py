@@ -131,6 +131,26 @@ class BenchPagesTest(unittest.TestCase):
             self.assertIn("| GPU | Memory | Quantization | Engine | Test (requests/s, most clients) | engine default | Page |", open(os.path.join(root, "m1", "README.md")).read())
             self.assertEqual(self.run_tool(root, "--check").returncode, 0)
 
+    def test_a_cpu_result_says_cpu_and_no_layers_on_the_gpu(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = os.path.join(d, "benchmarks")
+            data = os.path.join(root, "m1", "data", "cpu-a", "I2_S")
+            os.makedirs(data)
+            for mode in ("yesno", "summary"):
+                rep = report("Model One", "I2_S", "bitnet.cpp", mode)
+                rep["hardware"] = {"gpu": "Test CPU (CPU, 8 threads)", "gpu_memory": "16 GiB RAM", "driver": "-", "cpu_only": True, "engine_version": "build 1"}
+                with open(os.path.join(data, "bitnet-cpp-%s.json" % mode), "w") as f:
+                    json.dump(rep, f)
+            with open(os.path.join(root, "README.md"), "w") as f:
+                f.write("# Index\n<!-- bench-table:start -->\n<!-- bench-table:end -->\n")
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            page = open(os.path.join(root, "m1", "cpu-a.md")).read()
+            self.assertIn("| CPU | Test CPU (CPU, 8 threads), 16 GiB RAM |", page)
+            self.assertIn("no layers on the GPU (`-ngl 0`, CPU only)", page)
+            self.assertNotIn("all layers on the GPU", page)
+            self.assertNotIn("driver", page)
+            self.assertEqual(self.run_tool(root, "--check").returncode, 0)
+
     def test_an_attach_result_with_vram_shows_it(self):
         with tempfile.TemporaryDirectory() as d:
             root = self.attach_fixture(d, vram=12345)

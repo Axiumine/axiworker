@@ -261,8 +261,10 @@ def chapter(slug, key, yes, summ, vram, qual=None):
     first = head(yes, qual)
     hw = first["hardware"]
     att = attached(yes) if yes else bool(qual.get("attached"))
-    s = "## %s\n\n| | |\n|---|---|\n| Date | %s |\n| GPU | %s, %s, driver %s |\n| Inference engine | %s (%s) |\n| Model | %s, quantization %s |\n" % (
-        heading(quant, first), first.get("date", ""), hw["gpu"], hw.get("gpu_memory", ""), hw.get("driver", ""), engine_name(first), hw["engine_version"], first["model"], quant)
+    cpu = bool(hw.get("cpu_only"))
+    device = "CPU | %s, %s" % (hw["gpu"], hw.get("gpu_memory", "")) if cpu else "GPU | %s, %s, driver %s" % (hw["gpu"], hw.get("gpu_memory", ""), hw.get("driver", ""))
+    s = "## %s\n\n| | |\n|---|---|\n| Date | %s |\n| %s |\n| Inference engine | %s (%s) |\n| Model | %s, quantization %s |\n" % (
+        heading(quant, first), first.get("date", ""), device, engine_name(first), hw["engine_version"], first["model"], quant)
     if yes is None:
         if att:
             s += "| Test server | an engine the contributor started and attached by URL (the script did not start it) |\n| Engine settings | %s |\n" % settings_of_quality(qual)
@@ -277,7 +279,8 @@ def chapter(slug, key, yes, summ, vram, qual=None):
         s += "| Test server | an engine the contributor started and attached by URL (the script did not start it); no slot count: the engine decides its own concurrency |\n"
         s += "| Engine settings | %s |\n| Prompt cache | %s |\n" % (settings_of(yes), cell(yes.get("prompt_cache", DEFAULT)))
     else:
-        s += "| Test server | a second `llama-server` on a spare port, context %d tokens per slot, all layers on the GPU |\n" % ctx
+        where = "no layers on the GPU (`-ngl 0`, CPU only)" if cpu else "all layers on the GPU"
+        s += "| Test server | a second `llama-server` on a spare port, context %d tokens per slot, %s |\n" % (ctx, where)
     s += "| Yes/no run | %s |\n" % yes.get("note", "")
     if summ:
         s += "| Summary run | %s |\n" % summ.get("note", "")

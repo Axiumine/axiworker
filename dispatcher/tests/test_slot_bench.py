@@ -158,6 +158,14 @@ class SlotBenchTest(unittest.TestCase):
         _, prompts, _ = self.bench("--slots", "1", "--shared-prefix")
         self.assertTrue(all(p["cache"] is True for p in prompts if "Warm up" not in p["p"]))
 
+    def test_cpu_mode_names_the_cpu_and_starts_the_engine_without_gpu_layers(self):
+        report, _, _ = self.bench("--cpu", "8", "--slots", "1")
+        hw = report["hardware"]
+        self.assertIn("(CPU, 8 threads)", hw["gpu"])
+        self.assertNotIn("Fake GPU", hw["gpu"])
+        self.assertTrue(hw["cpu_only"])
+        self.assertEqual(report["runs"][0]["slots"], 1)
+
     def test_slots_limit_the_requests_in_the_engine_at_once(self):
         _, prompts, _ = self.bench("--slots", "1")
         self.assertEqual(max(p["peak"] for p in prompts), 1)

@@ -598,34 +598,16 @@ def table(report):
 
 # ---------------------------------------------------------------- hardware and the two ways to reach a model
 def slot_bench():
-    """dispatcher/tools/slot_bench.py as a module: its hardware() and guess_quant() are reused, so both tools describe a machine the same way."""
+    """dispatcher/tools/slot_bench.py as a module: its hardware() (GPU or CPU) and guess_quant() are reused, so both tools describe a machine the same way."""
     spec = importlib.util.spec_from_file_location("slot_bench", os.path.join(HERE, "slot_bench.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-def cpu_info(threads):
-    """CPU model, thread count and RAM for a CPU-only engine (bitnet.cpp), in the fields a GPU has, so the pages need no change."""
-    name, mem = "unknown CPU", ""
-    try:
-        with open("/proc/cpuinfo") as f:
-            name = next((ln.split(":", 1)[1].strip() for ln in f if ln.startswith("model name")), name)
-    except OSError:
-        pass
-    try:
-        with open("/proc/meminfo") as f:
-            mem = "%d GiB RAM" % round(int(next(ln for ln in f if ln.startswith("MemTotal")).split()[1]) / 1048576)
-    except (OSError, StopIteration, ValueError):
-        pass
-    return {"gpu": "%s (CPU, %d threads)" % (name, threads), "gpu_memory": mem or "system RAM", "driver": "-", "cpu_only": True}
-
-
 def hardware(sb, a, version=None):
-    info = sb.hardware(a.engine, a.run_as, version=version)
-    if a.cpu:
-        info = dict(cpu_info(a.cpu), engine_version=info.get("engine_version", "unknown"))
-    return info
+    """GPU (or, with --cpu, the CPU) and the engine version, as slot_bench.py describes them."""
+    return sb.hardware(a.engine, a.run_as, version=version, cpu_threads=a.cpu)
 
 
 def run_jobs(target, data, a):
