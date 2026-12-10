@@ -67,6 +67,13 @@ flowchart TD
 
 Your agent talks to Axiworker with the `axiworker` command (a normal Bash call); the MCP server does the same four jobs and stays supported for people and clients that prefer tools. Both run the same library, so the limits are identical: private endpoint only, files only inside your roots, secret files refused, model text fenced as untrusted.
 
+Install it from npm (the package is signed with npm provenance, check it with `npm audit signatures`):
+
+```bash
+npm install -g axiworker
+```
+
+
 ```bash
 axiworker summarize --instruction "List the failing tests and why" --file build.log
 axiworker checklist --check "Does this diff build SQL by string concatenation?" --file 'src/**/*.js'

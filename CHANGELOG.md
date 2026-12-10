@@ -2,7 +2,7 @@
 
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
-## Unreleased
+## 0.3.0 - 2026-12-10
 ### Changed
 - Breaking, one name everywhere: Axiworker. Metrics are `axiworker_*` (and the alerts `Axiworker*`), the units `axiworker-llm` and `axiworker-metrics`, the textfile `axiworker.prom`, the installer `install-axiworker.sh`, the exporter `exporter/axiworker_exporter.py`, the MCP server `axiworker` (tools `mcp__axiworker__local_checklist`, `local_classify`, `local_summarize`, `local_status`), the environment variables `AXIWORKER_*`, the client config `~/.config/axiworker/config.json`, the key file `/etc/axiworker/key`, the dashboard uids `axiworker`, `axiworker-requests` and `axiworker-engine`, and the dashboard, rules and provisioning file names. Reinstall with `deploy/install-axiworker.sh`; dashboards and alert rules are replaced by the new files.
 
