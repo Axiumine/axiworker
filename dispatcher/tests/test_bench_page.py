@@ -130,13 +130,28 @@ class BenchPagesTest(unittest.TestCase):
             self.assertIn("### GPU memory (VRAM)\n\nNot measured", page)
             index = open(os.path.join(root, "README.md")).read()
             self.assertIn("| 1 slot | 2 slots | engine default | Page |", index)   # engine default at the end
-            self.assertIn("| Model One | Q1_0 | llama.cpp | Test GPU (8192 MiB) | yes/no checks, 2 clients | 1.00 | 1.10 |  | [page]", index)
-            self.assertIn("| Model One | Q4_K_M | vLLM | Test GPU (8192 MiB) | yes/no checks, 4 clients |  |  | 2.00 | [page]", index)
+            self.assertIn("| Model One | Q1_0 | llama.cpp | Test GPU (8192 MiB) | yes/no checks, 2 clients | 1.00 | 1.10 | - | [page]", index)
+            self.assertIn("| Model One | Q4_K_M | vLLM | Test GPU (8192 MiB) | yes/no checks, 4 clients | - | - | 2.00 | [page]", index)
             self.assertIn("| 1 slot | 2 slots | engine default | Page |", open(os.path.join(root, "m1", "README.md")).read())
             self.assertEqual(self.run_tool(root, "--check").returncode, 0)
             first = {f: open(os.path.join(root, f)).read() for f in ("README.md", "m1/README.md", "m1/gpu-a.md")}
             self.run_tool(root)
             self.assertEqual(first, {f: open(os.path.join(root, f)).read() for f in first})
+
+    def test_the_repository_readme_lists_only_the_featured_models(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.attach_fixture(d, mixed=True)
+            readme = os.path.join(d, "README.md")
+            open(readme, "w").write("# Repo\n<!-- bench-table:start -->\n<!-- bench-table:end -->\n")
+            self.assertEqual(self.run_tool(root, "--readme", readme).returncode, 0)
+            self.assertIn("Model One", open(readme).read())
+            open(os.path.join(root, "featured.txt"), "w").write("# comment\nsome-other-model\n")
+            self.assertEqual(self.run_tool(root, "--readme", readme).returncode, 0)
+            self.assertNotIn("Model One", open(readme).read())
+            self.assertIn("Model One", open(os.path.join(root, "README.md")).read())   # the folder index lists every model
+            open(os.path.join(root, "featured.txt"), "w").write("m1\n")
+            self.assertEqual(self.run_tool(root, "--readme", readme).returncode, 0)
+            self.assertIn("Model One", open(readme).read())
 
     def test_check_fails_when_a_page_is_out_of_date_and_a_run_fixes_it(self):
         with tempfile.TemporaryDirectory() as d:

@@ -5,6 +5,7 @@ Layout (one folder per model, one page per GPU, one chapter per quantization, th
 
     docs/benchmarks/README.md                         index: the table of every model on every GPU (between the markers), how to send a result
     docs/benchmarks/tests.md                          what the two tests are, how to read them (written by hand)
+    docs/benchmarks/featured.txt                      the model folders whose rows go into the short table of the repository README (one per line, # comments); without the file every model is listed
     docs/benchmarks/<model>/README.md                 written here: the GPUs tested with this model
     docs/benchmarks/<model>/<gpu>.md                  written here: the page of one GPU, a chapter for each quantization
     docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-yesno.json    slot_bench.py --mode yesno --quantization <quant> --engine-name <engine> --out ... (required)
@@ -242,7 +243,7 @@ def model_page(model_dir, pages):
                     top = max(clients_of(rep))
                     runs = runs_by_slots(rep)
                     s += "| %s | %s | %s | %s | %s, %d clients | " % (yes["hardware"]["gpu"], yes["hardware"]["gpu_memory"], quant, engine_name(yes), label, top) + " | ".join(
-                        "%.2f" % runs[x]["clients_%d" % top]["req_per_s"] if x in runs else "" for x in slots) + " | [%s](%s.md#%s) |\n" % (gslug, gslug, gh_anchor(heading(quant, yes)))
+                        "%.2f" % runs[x]["clients_%d" % top]["req_per_s"] if x in runs else "-" for x in slots) + " | [%s](%s.md#%s) |\n" % (gslug, gslug, gh_anchor(heading(quant, yes)))
     return s
 
 
@@ -265,7 +266,7 @@ def index_table(all_rows, with_link):
     head += "|---|---|---|---|---|" + "---|" * len(slots) + ("---|" if with_link else "") + "\n"
     body = ""
     for model, quant, eng, gpu, mem, label, top, vals, link in all_rows:
-        body += "| %s | %s | %s | %s (%s) | %s, %d clients | " % (model, quant, eng, gpu, mem, label, top) + " | ".join("%.2f" % vals[s] if s in vals else "" for s in slots)
+        body += "| %s | %s | %s | %s (%s) | %s, %d clients | " % (model, quant, eng, gpu, mem, label, top) + " | ".join("%.2f" % vals[s] if s in vals else "-" for s in slots)
         body += (" | [page](%s) |\n" % link) if with_link else " |\n"
     return head + body
 
@@ -279,9 +280,19 @@ def replace_block(path, block):
     return text[:a] + "\n" + block + text[b:]
 
 
+def read_featured(root):
+    """The model folders listed in <root>/featured.txt, or None when there is no such file (then every model is listed)."""
+    path = os.path.join(root, "featured.txt")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return {l.strip() for l in f if l.strip() and not l.lstrip().startswith("#")}
+
+
 def build(root, readme):
     """{path: new content} of every generated file."""
-    files, all_rows = {}, []
+    files, all_rows, featured_rows = {}, [], []
+    featured = read_featured(root)
     for model_dir in sorted(d for d in glob.glob(os.path.join(root, "*")) if os.path.isdir(d)):
         pages = pages_of(model_dir)
         if not pages:
@@ -290,10 +301,13 @@ def build(root, readme):
         files[os.path.join(model_dir, "README.md")] = model_page(model_dir, pages)
         for gslug, quants in pages.items():
             files[os.path.join(model_dir, gslug + ".md")] = gpu_page(gslug, quants)
-        all_rows += rows(slug, pages, "")
+        got = rows(slug, pages, "")
+        all_rows += got
+        if featured is None or slug in featured:
+            featured_rows += got
     files[os.path.join(root, "README.md")] = replace_block(os.path.join(root, "README.md"), index_table(all_rows, True))
     if readme:
-        small = [(m, q, e, g, mem, lab, top, v, "docs/benchmarks/" + l) for m, q, e, g, mem, lab, top, v, l in all_rows]
+        small = [(m, q, e, g, mem, lab, top, v, "docs/benchmarks/" + l) for m, q, e, g, mem, lab, top, v, l in featured_rows]
         files[readme] = replace_block(readme, index_table(small, False))
     return files
 
