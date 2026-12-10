@@ -20,8 +20,8 @@ axiworker summarize --instruction "List the failing tests and why" --file build.
 | `--file PATH` | file or glob (`*`, `?`, `[a-z]`, `{a,b}`, `**`); relative paths are made absolute; repeat for several |
 | `--items-file FILE` | JSON array of `{"id","text"}`; `-` reads standard input |
 | `--text -` | (summarize) text from standard input |
-| `--client-id ID` | queue identity; default `AXIWORKER_CLIENT_ID`, the session id, or `cli:<user>`. `batch:NAME` gets class 3, `ci:NAME` class 2 |
-| `--priority 1\|2\|3` | force the priority class |
+| `--client-id ID` | queue identity, one fair share per id; default `AXIWORKER_CLIENT_ID`, the session id, or `cli:<user>` |
+| `--priority 1\|2\|3` | queue class, lower is served first: 1 interactive (default, waits up to 5 min), 2 CI and pipelines (15 min), 3 bulk and nightly (6 h; yields to 1 and 2). The limits are the dispatcher's `priority.deadline_s` |
 | `--deadline-s N` | give up after N seconds, the rest is reported as not processed |
 | `--json` | print `{"ok":true,"text":"..."}` |
 

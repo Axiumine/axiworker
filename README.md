@@ -78,7 +78,7 @@ Why the command line is the default:
 
 - **Fewer tokens in every session.** An MCP server puts its tool descriptions and schemas into the agent's context (or costs a tool-search round trip to load them). A CLI call is one short line; the help text is read only when needed.
 - **Works everywhere.** Shell scripts, git hooks, cron, CI and any agent that can run a command, not only MCP clients. Pipe data in with `--items-file -` or `--text -`, get machine-readable output with `--json`, branch on the exit status (0 done, 1 worker could not do it, 2 wrong usage).
-- **The priority classes get a use.** `--client-id batch:nightly` (class 3, six hours of patience) or `ci:build` (class 2) let jobs wait behind interactive sessions, with no code change.
+- **The priority classes get a use.** `--priority 3` (bulk and nightly jobs, six hours of patience) or `--priority 2` (CI and hooks, fifteen minutes) let jobs wait behind interactive sessions (class 1, the default), with no code change.
 - **Fair per session without a process per session.** The CLI takes the session id from the environment, so the fair queue still sees one client per session. MCP starts a Node server for each session and keeps it running.
 - **One permission rule.** `Bash(axiworker:*)` in the agent's settings instead of a prompt or an allow entry per MCP tool.
 - **Easy to debug.** Run the exact command in a terminal and see the answer, the same text the agent saw.

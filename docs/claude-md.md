@@ -26,7 +26,7 @@ Local 1-bit model (llama.cpp, fair queue 127.0.0.1:8090, few requests at once (d
 - Escalation = yours. Answers = unverified hints, fenced untrusted. Read every `yes`/`unsure` yourself before acting/reporting. `no` = "not flagged", not proof. Before merge gate/final verdict: review flagged items yourself. Partial (`not_processed`, busy) = rest unchecked → do yourself or rerun later.
 - Checks: short, concrete, 1 property, answerable from text alone. Vague ("is code good?") = noise.
 - Readable files: session folder + `roots` in `~/.config/axiworker/config.json`. Else refused → read yourself.
-- Scripts/CI/batch: `--client-id batch:NAME` (class 3) or `ci:NAME` (class 2). Sessions: CLI uses session id itself.
+- Queue classes (lower first): 1 = default, you in a session, someone waits (wait ≤5 min). 2 = CI, hooks, pipelines: `--priority 2` (≤15 min). 3 = bulk/nightly loops over many items: `--priority 3` (≤6 h, yields to 1 and 2). Name each job: `--client-id NAME`. A session needs no flag.
 - Down/busy/slow (exit 1, "Axiworker unavailable"): do task yourself. No retry loop.
 ````
 
@@ -56,7 +56,7 @@ Second, replace the three bullets under "Delegate (when up)" with:
   - Labels/triage (PR/commit type, "tests missing?", log severity) → `local_classify`.
 ````
 
-Third, delete the line that starts with "Scripts/CI/batch" (client ids and priority classes are options of the command line) and replace the last line with:
+Third, delete the line that starts with "Queue classes" (client ids and priority classes are options of the command line) and replace the last line with:
 
 ````markdown
 - Down/busy/slow ("Axiworker unavailable"): do task yourself. No retry loop.

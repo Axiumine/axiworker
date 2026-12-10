@@ -38,8 +38,8 @@ Input (checklist, classify, summarize)
   --items-file FILE           JSON array of {"id": "...", "text": "..."}; "-" reads it from standard input
 
 Everywhere
-  --client-id ID              queue identity (default: AXIWORKER_CLIENT_ID, the session id, or cli:<user>); batch:... gets class 3, ci:... class 2
-  --priority 1|2|3            force the priority class (1 interactive, 2 ci, 3 batch)
+  --client-id ID              queue identity, one fair share per id (default: AXIWORKER_CLIENT_ID, the session id, or cli:<user>)
+  --priority 1|2|3            queue class, lower is served first: 1 interactive (default; wait up to 5 min), 2 CI/pipelines (15 min), 3 bulk/nightly (6 h)
   --deadline-s N              give up after N seconds, the rest is reported as not processed
   --json                      print {"ok":bool,"text":"..."} instead of the bare text
   -h, --help, --version
