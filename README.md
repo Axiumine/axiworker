@@ -82,7 +82,7 @@ Why the command line is the default:
 - **One permission rule.** `Bash(axiworker:*)` in the agent's settings instead of a prompt or an allow entry per MCP tool.
 - **Easy to debug.** Run the exact command in a terminal and see the answer, the same text the agent saw.
 
-Install: copy `mcp/` to a folder, link `axiworker-cli.cjs` as `axiworker` on your `PATH`, and use the prompt block in [docs/claude-md.md](docs/claude-md.md) (it names the CLI first and the MCP tools as the fallback). Details: [mcp/README.md](mcp/README.md).
+Install: copy `mcp/` to a folder, link `axiworker-cli.cjs` as `axiworker` on your `PATH`, and use the prompt block in [docs/claude-md.md](docs/claude-md.md): one block for the command line only, plus the few lines to change for "command line with MCP as the fallback" or "MCP only". Details: [mcp/README.md](mcp/README.md).
 
 ## Supported inference engines and models
 

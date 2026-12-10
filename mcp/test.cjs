@@ -1029,7 +1029,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ AXIWORKER_URL: u
     const S = await startMock(); const xdg = path.join(TMP, 'xdg-basic'); fs.mkdirSync(xdg, { recursive: true }); const run = hookRunner({ XDG_RUNTIME_DIR: xdg, AXIWORKER_KEY_FILE: '' });
     const clear = () => fs.rmSync(path.join(xdg, `axiworker-down-${process.getuid()}`), { force: true });
     const j = JSON.parse(await run({ AXIWORKER_URL: S.url }));
-    assert.strictEqual(j.hookSpecificOutput.hookEventName, 'UserPromptSubmit'); assert.match(j.hookSpecificOutput.additionalContext, /mock-model.*mcp__axiworker__/);
+    assert.strictEqual(j.hookSpecificOutput.hookEventName, 'UserPromptSubmit'); assert.match(j.hookSpecificOutput.additionalContext, /mock-model.*delegate/);
     assert.strictEqual(await run({ AXIWORKER_URL: 'http://8.8.8.8/v1' }), ''); clear();
     assert.strictEqual(JSON.parse(await run({ AXIWORKER_URL: S.url, AXIWORKER_MODEL: 'my model/x:1;rm' })).hookSpecificOutput.additionalContext.includes('model mymodel/x:1rm)'), true, 'model name is reduced to safe characters');
     const dead = S.url; await S.close(); const t0 = Date.now(); assert.strictEqual(await run({ AXIWORKER_URL: dead }), ''); assert.ok(Date.now() - t0 < 1000, 'down: silent and fast'); clear();
