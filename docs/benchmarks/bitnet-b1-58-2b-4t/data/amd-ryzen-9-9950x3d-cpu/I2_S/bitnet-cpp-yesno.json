@@ -1,0 +1,371 @@
+{
+  "format": 1,
+  "hardware": {
+    "gpu": "AMD Ryzen 9 9950X3D 16-Core Processor (CPU, 8 threads)",
+    "gpu_memory": "60 GiB RAM",
+    "driver": "-",
+    "cpu_only": true,
+    "engine_version": "version: 9918 (390c30775)"
+  },
+  "model": "BitNet-b1.58-2B-4T",
+  "quantization": "I2_S",
+  "engine": "bitnet.cpp",
+  "mode": "yesno",
+  "shared_prefix": false,
+  "runs": [
+    {
+      "slots": 1,
+      "mode": "yesno",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": null,
+      "clients_1": {
+        "requests": 6,
+        "wall_s": 31.5,
+        "req_per_s": 0.19,
+        "p50_s": 4.74,
+        "p95_s": 6.51,
+        "avg_prompt_tokens": 1861,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_2": {
+        "requests": 12,
+        "wall_s": 40.9,
+        "req_per_s": 0.29,
+        "p50_s": 6.95,
+        "p95_s": 7.38,
+        "avg_prompt_tokens": 1816,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_3": {
+        "requests": 18,
+        "wall_s": 57.0,
+        "req_per_s": 0.32,
+        "p50_s": 9.42,
+        "p95_s": 10.49,
+        "avg_prompt_tokens": 1698,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_4": {
+        "requests": 24,
+        "wall_s": 71.8,
+        "req_per_s": 0.33,
+        "p50_s": 11.96,
+        "p95_s": 12.71,
+        "avg_prompt_tokens": 1709,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_5": {
+        "requests": 30,
+        "wall_s": 83.7,
+        "req_per_s": 0.36,
+        "p50_s": 13.56,
+        "p95_s": 14.66,
+        "avg_prompt_tokens": 1766,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_6": {
+        "requests": 36,
+        "wall_s": 97.7,
+        "req_per_s": 0.37,
+        "p50_s": 16.38,
+        "p95_s": 17.53,
+        "avg_prompt_tokens": 1728,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_7": {
+        "requests": 42,
+        "wall_s": 110.6,
+        "req_per_s": 0.38,
+        "p50_s": 18.13,
+        "p95_s": 19.44,
+        "avg_prompt_tokens": 1689,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 2
+      },
+      "clients_8": {
+        "requests": 48,
+        "wall_s": 132.2,
+        "req_per_s": 0.36,
+        "p50_s": 21.63,
+        "p95_s": 23.52,
+        "avg_prompt_tokens": 1733,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "vram_mib_peak": null
+    },
+    {
+      "slots": 2,
+      "mode": "yesno",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": null,
+      "clients_1": {
+        "requests": 6,
+        "wall_s": 17.3,
+        "req_per_s": 0.35,
+        "p50_s": 2.79,
+        "p95_s": 3.21,
+        "avg_prompt_tokens": 1861,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_2": {
+        "requests": 12,
+        "wall_s": 34.7,
+        "req_per_s": 0.35,
+        "p50_s": 6.12,
+        "p95_s": 6.45,
+        "avg_prompt_tokens": 1816,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_3": {
+        "requests": 18,
+        "wall_s": 50.3,
+        "req_per_s": 0.36,
+        "p50_s": 8.16,
+        "p95_s": 11.61,
+        "avg_prompt_tokens": 1698,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_4": {
+        "requests": 24,
+        "wall_s": 68.3,
+        "req_per_s": 0.35,
+        "p50_s": 11.2,
+        "p95_s": 12.53,
+        "avg_prompt_tokens": 1709,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_5": {
+        "requests": 30,
+        "wall_s": 86.7,
+        "req_per_s": 0.35,
+        "p50_s": 13.92,
+        "p95_s": 16.57,
+        "avg_prompt_tokens": 1766,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_6": {
+        "requests": 36,
+        "wall_s": 108.9,
+        "req_per_s": 0.33,
+        "p50_s": 16.87,
+        "p95_s": 20.19,
+        "avg_prompt_tokens": 1728,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_7": {
+        "requests": 42,
+        "wall_s": 119.9,
+        "req_per_s": 0.35,
+        "p50_s": 19.7,
+        "p95_s": 20.89,
+        "avg_prompt_tokens": 1689,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_8": {
+        "requests": 48,
+        "wall_s": 136.6,
+        "req_per_s": 0.35,
+        "p50_s": 22.44,
+        "p95_s": 24.67,
+        "avg_prompt_tokens": 1733,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "vram_mib_peak": null
+    },
+    {
+      "slots": 3,
+      "mode": "yesno",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": null,
+      "clients_1": {
+        "requests": 6,
+        "wall_s": 18.4,
+        "req_per_s": 0.33,
+        "p50_s": 2.94,
+        "p95_s": 3.45,
+        "avg_prompt_tokens": 1861,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_2": {
+        "requests": 12,
+        "wall_s": 36.1,
+        "req_per_s": 0.33,
+        "p50_s": 6.42,
+        "p95_s": 6.47,
+        "avg_prompt_tokens": 1816,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_3": {
+        "requests": 18,
+        "wall_s": 49.9,
+        "req_per_s": 0.36,
+        "p50_s": 8.26,
+        "p95_s": 9.22,
+        "avg_prompt_tokens": 1698,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_4": {
+        "requests": 24,
+        "wall_s": 67.0,
+        "req_per_s": 0.36,
+        "p50_s": 10.97,
+        "p95_s": 12.27,
+        "avg_prompt_tokens": 1709,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_5": {
+        "requests": 30,
+        "wall_s": 87.0,
+        "req_per_s": 0.34,
+        "p50_s": 13.75,
+        "p95_s": 17.68,
+        "avg_prompt_tokens": 1766,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_6": {
+        "requests": 36,
+        "wall_s": 102.1,
+        "req_per_s": 0.35,
+        "p50_s": 17.02,
+        "p95_s": 21.34,
+        "avg_prompt_tokens": 1728,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_7": {
+        "requests": 42,
+        "wall_s": 115.6,
+        "req_per_s": 0.36,
+        "p50_s": 19.13,
+        "p95_s": 21.85,
+        "avg_prompt_tokens": 1689,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_8": {
+        "requests": 48,
+        "wall_s": 136.7,
+        "req_per_s": 0.35,
+        "p50_s": 22.52,
+        "p95_s": 26.9,
+        "avg_prompt_tokens": 1733,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "vram_mib_peak": null
+    },
+    {
+      "slots": 4,
+      "mode": "yesno",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": null,
+      "clients_1": {
+        "requests": 6,
+        "wall_s": 18.3,
+        "req_per_s": 0.33,
+        "p50_s": 2.96,
+        "p95_s": 3.43,
+        "avg_prompt_tokens": 1861,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_2": {
+        "requests": 12,
+        "wall_s": 35.8,
+        "req_per_s": 0.34,
+        "p50_s": 6.38,
+        "p95_s": 6.45,
+        "avg_prompt_tokens": 1816,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_3": {
+        "requests": 18,
+        "wall_s": 49.9,
+        "req_per_s": 0.36,
+        "p50_s": 8.34,
+        "p95_s": 9.14,
+        "avg_prompt_tokens": 1698,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_4": {
+        "requests": 24,
+        "wall_s": 67.0,
+        "req_per_s": 0.36,
+        "p50_s": 11.27,
+        "p95_s": 12.11,
+        "avg_prompt_tokens": 1709,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_5": {
+        "requests": 30,
+        "wall_s": 86.8,
+        "req_per_s": 0.35,
+        "p50_s": 14.15,
+        "p95_s": 18.49,
+        "avg_prompt_tokens": 1766,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_6": {
+        "requests": 36,
+        "wall_s": 101.8,
+        "req_per_s": 0.35,
+        "p50_s": 16.78,
+        "p95_s": 20.86,
+        "avg_prompt_tokens": 1728,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_7": {
+        "requests": 42,
+        "wall_s": 115.2,
+        "req_per_s": 0.36,
+        "p50_s": 18.78,
+        "p95_s": 22.72,
+        "avg_prompt_tokens": 1689,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "clients_8": {
+        "requests": 48,
+        "wall_s": 136.3,
+        "req_per_s": 0.35,
+        "p50_s": 22.95,
+        "p95_s": 28.76,
+        "avg_prompt_tokens": 1733,
+        "avg_answer_tokens": 4,
+        "answer_tok_per_s_total": 1
+      },
+      "vram_mib_peak": null
+    }
+  ],
+  "date": "2026-12-10",
+  "note": "yes/no checks, 6 requests per client, max_tokens 4; unique prompts per client and run, engine prompt cache off; text chunks of 5000 characters (the model's context is 4096 tokens); one run per setting; the machine was not idle (other jobs ran during the test: load average about 17 on 32 threads), so read the numbers as a lower bound"
+}

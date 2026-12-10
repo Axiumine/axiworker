@@ -5,6 +5,7 @@ Everything a user, an operator or Grafana can see: tools, metrics, config keys, 
 ## Unreleased
 ### Added
 - `dispatcher/tools/slot_bench.py --cpu THREADS` benchmarks a CPU-only engine such as bitnet.cpp: the engine starts with `-ngl 0 -t THREADS`, no GPU is selected, and the report names the CPU and the RAM instead of the GPU. `--chunk-chars N` (default 9000) sets the size of the text chunks, for models with a small context (use 5000 for a 4096-token model). The worker itself still needs a GPU.
+- Benchmark of BitNet b1.58 2B (Microsoft, I2_S, bitnet.cpp, CPU only, 8 threads of a Ryzen 9 9950X3D) in `docs/benchmarks/bitnet-b1-58-2b-4t/`: about 0.36 yes/no checks/s on any slot count, and 0.08 summaries/s on 1 slot against 0.15 on 3 slots. `bench_page.py` writes "CPU" and "no layers on the GPU" for a result with `"cpu_only": true`.
 
 ## 0.3.1 - 2026-12-10
 ### Changed

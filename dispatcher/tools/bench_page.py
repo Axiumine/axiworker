@@ -177,13 +177,16 @@ def chapter(slug, key, yes, summ, vram):
     hw = yes["hardware"]
     att = attached(yes)
     ctx = yes["runs"][0].get("context_per_slot", 8192)
-    s = "## %s\n\n| | |\n|---|---|\n| Date | %s |\n| GPU | %s, %s, driver %s |\n| Inference engine | %s (%s) |\n| Model | %s, quantization %s |\n" % (
-        heading(quant, yes), yes.get("date", ""), hw["gpu"], hw["gpu_memory"], hw["driver"], engine_name(yes), hw["engine_version"], yes["model"], quant)
+    cpu = bool(hw.get("cpu_only"))
+    device = "CPU | %s, %s" % (hw["gpu"], hw["gpu_memory"]) if cpu else "GPU | %s, %s, driver %s" % (hw["gpu"], hw["gpu_memory"], hw["driver"])
+    s = "## %s\n\n| | |\n|---|---|\n| Date | %s |\n| %s |\n| Inference engine | %s (%s) |\n| Model | %s, quantization %s |\n" % (
+        heading(quant, yes), yes.get("date", ""), device, engine_name(yes), hw["engine_version"], yes["model"], quant)
     if att:
         s += "| Test server | an engine the contributor started and attached by URL (the script did not start it); no slot count: the engine decides its own concurrency |\n"
         s += "| Engine settings | %s |\n| Prompt cache | %s |\n" % (settings_of(yes), cell(yes.get("prompt_cache", DEFAULT)))
     else:
-        s += "| Test server | a second `llama-server` on a spare port, context %d tokens per slot, all layers on the GPU |\n" % ctx
+        where = "no layers on the GPU (`-ngl 0`, CPU only)" if cpu else "all layers on the GPU"
+        s += "| Test server | a second `llama-server` on a spare port, context %d tokens per slot, %s |\n" % (ctx, where)
     s += "| Yes/no run | %s |\n" % yes.get("note", "")
     if summ:
         s += "| Summary run | %s |\n" % summ.get("note", "")

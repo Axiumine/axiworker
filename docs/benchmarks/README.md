@@ -18,6 +18,8 @@ Requests per second with the most clients tested (higher is better). The default
 <!-- bench-table:start -->
 | Model | Quantization | Engine | GPU (memory) | Test, most clients, requests/s | 1 slot | 2 slots | 3 slots | 4 slots | engine default | Page |
 |---|---|---|---|---|---|---|---|---|---|---|
+| BitNet-b1.58-2B-4T | I2_S | bitnet.cpp | AMD Ryzen 9 9950X3D 16-Core Processor (CPU, 8 threads) (60 GiB RAM) | yes/no checks, 8 clients | 0.36 | 0.35 | 0.35 | 0.35 | - | [page](bitnet-b1-58-2b-4t/amd-ryzen-9-9950x3d-cpu.md#i2_s-bitnetcpp) |
+| BitNet-b1.58-2B-4T | I2_S | bitnet.cpp | AMD Ryzen 9 9950X3D 16-Core Processor (CPU, 8 threads) (60 GiB RAM) | summaries, 8 clients | 0.08 | 0.13 | 0.15 | 0.13 | - | [page](bitnet-b1-58-2b-4t/amd-ryzen-9-9950x3d-cpu.md#i2_s-bitnetcpp) |
 | Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12303) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.80 | 1.78 | 1.77 | 1.79 | - | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12303) |
 | Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12303) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.84 | 0.94 | 1.00 | 1.03 | - | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12303) |
 | Qwen3-4B-Instruct-2507 | BF16 | SGLang | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | - | - | - | - | 3.85 | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#bf16-sglang) |
