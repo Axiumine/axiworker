@@ -49,7 +49,16 @@ How good the answers are, not how fast: recall and precision of `yes` on the che
 <!-- quality-table:start -->
 | Model | Quantization | Engine | GPU or CPU | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| BitNet-b1.58-2B-4T | I2_S | bitnet.cpp | AMD Ryzen 9 9950X3D 16-Core Processor (CPU, 8 threads) | v1 | 44.7% | 21.4% | 12.5% | 1.4% | 94.5% | 25.0% | [page](bitnet-b1-58-2b-4t/ryzen-9-9950x3d.md#i2_s-bitnetcpp) |
 | Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v1 | 68.1% | 84.2% | 72.5% | 74.3% | 0.0% | 95.0% | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12335) |
+| Qwen3-4B-Instruct-2507 | F16 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v1 | 72.3% | 94.4% | 80.0% | 97.3% | 4.4% | 100.0% | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#f16-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-4B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v1 | 42.5% | 100.0% | 0.0% | 0.0% | n/a | 0.0% | [page](ternary-bonsai-2-4b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-4B | PQ2_0 | llama.cpp (PrismML build 12335), reasoning off | NVIDIA RTX PRO 4000 Blackwell | v1 | 74.5% | 92.1% | 70.0% | 86.5% | 7.4% | 100.0% | [page](ternary-bonsai-2-4b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335-reasoning-off) |
+| Ternary-Bonsai-2.5-27B | Q2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v1 | 48.9% | 100.0% | 0.0% | 18.9% | 13.3% | 80.0% | [page](ternary-bonsai-2-5-27b/rtx-pro-4000-blackwell.md#q2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2.5-27B | Q2_0 | llama.cpp (PrismML build 12335), reasoning off | NVIDIA RTX PRO 4000 Blackwell | v1 | 95.7% | 95.7% | 90.0% | 97.3% | 8.9% | 100.0% | [page](ternary-bonsai-2-5-27b/rtx-pro-4000-blackwell.md#q2_0-llamacpp-prismml-build-12335-reasoning-off) |
+| Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v1 | 34.0% | 100.0% | 0.0% | 0.0% | n/a | 0.0% | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335), reasoning off | NVIDIA RTX PRO 4000 Blackwell | v1 | 85.1% | 87.0% | 80.0% | 87.8% | 3.5% | 100.0% | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335-reasoning-off) |
+| Ternary-Bonsai-8B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v1 | 76.6% | 100.0% | 75.0% | 91.9% | 3.2% | 95.0% | [page](ternary-bonsai-8b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
 <!-- quality-table:end -->
 
 ## Send your result

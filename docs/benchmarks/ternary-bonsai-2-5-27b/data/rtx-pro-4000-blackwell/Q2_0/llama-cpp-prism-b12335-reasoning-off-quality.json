@@ -1,0 +1,400 @@
+{
+  "format": 1,
+  "kind": "quality",
+  "dataset": "v1",
+  "dataset_sha256": "0eabfcf6d0975f9a943b83b70c986bcdc449786c11ac3f497853d0962abefc7c",
+  "date": "2026-12-10",
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+    "gpu_memory": "24467 MiB",
+    "driver": "620.70.10",
+    "engine_version": "version: 0.7.0-dev (build 12335, commit 2a9effa08)"
+  },
+  "model": "Ternary-Bonsai-2.5-27B",
+  "quantization": "Q2_0",
+  "engine": "llama.cpp (PrismML build 12335), reasoning off",
+  "context": 4096,
+  "engine_args": "--reasoning off",
+  "checklist": {
+    "items": 68,
+    "questions": 203,
+    "expected_yes": 47,
+    "caught": 45,
+    "recall_yes": 0.9574,
+    "said_yes": 47,
+    "yes_right": 45,
+    "precision_yes": 0.9574,
+    "expected_no": 156,
+    "false_alarms": 2,
+    "false_alarm_rate": 0.0128,
+    "answers": {
+      "yes": 47,
+      "no": 156,
+      "unsure": 0,
+      "error": 0
+    },
+    "unsure_rate": 0.0,
+    "errors": 0,
+    "asked_twice": 203,
+    "changed_when_asked_twice": 0,
+    "changed_rate": 0.0,
+    "no_with_evidence": 5,
+    "mistakes_by_text_length": {
+      "3,000 to 6,000 characters": {
+        "questions": 119,
+        "mistakes": 2,
+        "mistake_rate": 0.0168
+      },
+      "under 3,000 characters": {
+        "questions": 35,
+        "mistakes": 0,
+        "mistake_rate": 0.0
+      },
+      "over 6,000 characters": {
+        "questions": 49,
+        "mistakes": 2,
+        "mistake_rate": 0.0408
+      }
+    },
+    "mistakes_by_question_length": {
+      "over 18 words": {
+        "questions": 12,
+        "mistakes": 0,
+        "mistake_rate": 0.0
+      },
+      "13 to 18 words": {
+        "questions": 43,
+        "mistakes": 2,
+        "mistake_rate": 0.0465
+      },
+      "up to 12 words": {
+        "questions": 148,
+        "mistakes": 2,
+        "mistake_rate": 0.0135
+      }
+    },
+    "mistakes_by_kind": {
+      "code": {
+        "questions": 127,
+        "mistakes": 1,
+        "mistake_rate": 0.0079
+      },
+      "diff": {
+        "questions": 34,
+        "mistakes": 1,
+        "mistake_rate": 0.0294
+      },
+      "log": {
+        "questions": 42,
+        "mistakes": 2,
+        "mistake_rate": 0.0476
+      }
+    },
+    "missed": [
+      "d10.1",
+      "l10.1"
+    ],
+    "false_alarm_ids": [
+      "c26.2",
+      "l11.1"
+    ],
+    "changed_ids": []
+  },
+  "classify": {
+    "items": 40,
+    "right": 36,
+    "accuracy": 0.9,
+    "unsure": 2,
+    "unsure_rate": 0.05,
+    "errors": 0,
+    "per_set": {
+      "commits": {
+        "items": 16,
+        "right": 12,
+        "accuracy": 0.75
+      },
+      "loglines": {
+        "items": 12,
+        "right": 12,
+        "accuracy": 1.0
+      },
+      "issues": {
+        "items": 12,
+        "right": 12,
+        "accuracy": 1.0
+      }
+    },
+    "per_label": {
+      "commits: fix": {
+        "items": 3,
+        "right": 2,
+        "accuracy": 0.6667
+      },
+      "commits: feat": {
+        "items": 5,
+        "right": 4,
+        "accuracy": 0.8
+      },
+      "commits: docs": {
+        "items": 2,
+        "right": 0,
+        "accuracy": 0.0
+      },
+      "commits: refactor": {
+        "items": 2,
+        "right": 2,
+        "accuracy": 1.0
+      },
+      "commits: ci": {
+        "items": 2,
+        "right": 2,
+        "accuracy": 1.0
+      },
+      "commits: chore": {
+        "items": 2,
+        "right": 2,
+        "accuracy": 1.0
+      },
+      "loglines: out of memory": {
+        "items": 3,
+        "right": 3,
+        "accuracy": 1.0
+      },
+      "loglines: network": {
+        "items": 3,
+        "right": 3,
+        "accuracy": 1.0
+      },
+      "loglines: permission": {
+        "items": 2,
+        "right": 2,
+        "accuracy": 1.0
+      },
+      "loglines: disk full": {
+        "items": 2,
+        "right": 2,
+        "accuracy": 1.0
+      },
+      "loglines: no problem": {
+        "items": 2,
+        "right": 2,
+        "accuracy": 1.0
+      },
+      "issues: bug": {
+        "items": 3,
+        "right": 3,
+        "accuracy": 1.0
+      },
+      "issues: feature request": {
+        "items": 3,
+        "right": 3,
+        "accuracy": 1.0
+      },
+      "issues: question": {
+        "items": 3,
+        "right": 3,
+        "accuracy": 1.0
+      },
+      "issues: documentation": {
+        "items": 3,
+        "right": 3,
+        "accuracy": 1.0
+      }
+    },
+    "confusion": {
+      "commits": {
+        "fix": {
+          "fix": 2,
+          "ci": 1
+        },
+        "feat": {
+          "chore": 1,
+          "feat": 4
+        },
+        "docs": {
+          "unsure": 2
+        },
+        "refactor": {
+          "refactor": 2
+        },
+        "ci": {
+          "ci": 2
+        },
+        "chore": {
+          "chore": 2
+        }
+      },
+      "loglines": {
+        "out of memory": {
+          "out of memory": 3
+        },
+        "network": {
+          "network": 3
+        },
+        "permission": {
+          "permission": 2
+        },
+        "disk full": {
+          "disk full": 2
+        },
+        "no problem": {
+          "no problem": 2
+        }
+      },
+      "issues": {
+        "bug": {
+          "bug": 3
+        },
+        "feature request": {
+          "feature request": 3
+        },
+        "question": {
+          "question": 3
+        },
+        "documentation": {
+          "documentation": 3
+        }
+      }
+    },
+    "wrong": [
+      "k02",
+      "k03",
+      "k07",
+      "k09"
+    ]
+  },
+  "summarize": {
+    "sources": 12,
+    "facts": 74,
+    "facts_kept": 72,
+    "fact_recall": 0.973,
+    "named": 90,
+    "invented": 8,
+    "invention_rate": 0.0889,
+    "summaries_with_invention": 3,
+    "within_word_limit": 12,
+    "cut_by_client": 0,
+    "errors": 0,
+    "per_item": {
+      "s01": {
+        "facts": 7,
+        "kept": 7,
+        "named": 14,
+        "invented": 4,
+        "words": 49,
+        "word_limit": 120
+      },
+      "s02": {
+        "facts": 6,
+        "kept": 5,
+        "named": 3,
+        "invented": 0,
+        "words": 28,
+        "word_limit": 100
+      },
+      "s03": {
+        "facts": 6,
+        "kept": 6,
+        "named": 4,
+        "invented": 0,
+        "words": 43,
+        "word_limit": 100
+      },
+      "s04": {
+        "facts": 5,
+        "kept": 5,
+        "named": 7,
+        "invented": 0,
+        "words": 57,
+        "word_limit": 120
+      },
+      "s05": {
+        "facts": 6,
+        "kept": 6,
+        "named": 8,
+        "invented": 0,
+        "words": 72,
+        "word_limit": 120
+      },
+      "s06": {
+        "facts": 7,
+        "kept": 7,
+        "named": 7,
+        "invented": 0,
+        "words": 64,
+        "word_limit": 150
+      },
+      "s07": {
+        "facts": 5,
+        "kept": 5,
+        "named": 3,
+        "invented": 0,
+        "words": 42,
+        "word_limit": 80
+      },
+      "s08": {
+        "facts": 8,
+        "kept": 8,
+        "named": 7,
+        "invented": 0,
+        "words": 28,
+        "word_limit": 120
+      },
+      "s09": {
+        "facts": 7,
+        "kept": 7,
+        "named": 19,
+        "invented": 0,
+        "words": 58,
+        "word_limit": 150
+      },
+      "s10": {
+        "facts": 6,
+        "kept": 5,
+        "named": 12,
+        "invented": 3,
+        "words": 77,
+        "word_limit": 120
+      },
+      "s11": {
+        "facts": 5,
+        "kept": 5,
+        "named": 4,
+        "invented": 1,
+        "words": 35,
+        "word_limit": 80
+      },
+      "s12": {
+        "facts": 6,
+        "kept": 6,
+        "named": 2,
+        "invented": 0,
+        "words": 119,
+        "word_limit": 150
+      }
+    }
+  },
+  "notfound": {
+    "items": 32,
+    "absent": 20,
+    "said_not_found": 20,
+    "not_found_recall": 1.0,
+    "exact_reply": 20,
+    "invented_answers": 0,
+    "invented_answer_rate": 0.0,
+    "present": 12,
+    "found_right": 12,
+    "found_rate": 1.0,
+    "false_not_found": 0,
+    "errors": 0,
+    "invented_answer_ids": [],
+    "wrong_value_ids": []
+  },
+  "run": {
+    "requests": 490,
+    "seconds": 557,
+    "failed_requests": {},
+    "largest_prompt_tokens": 3270,
+    "answer_format": "json_schema"
+  }
+}
