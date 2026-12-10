@@ -1,0 +1,115 @@
+def iso(ts):
+    return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="milliseconds")
+
+
+def make_event(event, stage, request_id, client_id, queue, *, model=None, priority=None, enqueued_at=None, deadline_at=None, waited_ms=None,
+               ran_ms=None, tokens_out=None, http_status=None, detail=None, host=None, now=None):
+    """One audit row as a JSON-friendly dict (times are epoch seconds in `enqueued_at`/`deadline_at`/`now`, stored as ISO text)."""
+    def clip(s, n):
+        return None if s is None else str(s)[:n]
+    return {
+        "ts": iso(now if now is not None else time.time()), "event": event, "stage": stage, "request_id": str(request_id),
+        "client_id": clip(client_id, 200) or "unknown", "queue": queue, "model": clip(model, 200), "priority": priority,
+        "enqueued_at": None if enqueued_at is None else iso(enqueued_at), "deadline_at": None if deadline_at is None else iso(deadline_at),
+        "waited_ms": None if waited_ms is None else max(0, int(waited_ms)), "ran_ms": None if ran_ms is None else max(0, int(ran_ms)),
+        "tokens_out": tokens_out, "http_status": http_status, "detail": clip(detail, 500), "host": clip(host or socket.gethostname(), 100),
+    }
+
+
+def _clamp_ms(v):
+    return None if v is None else max(0, min(int(v), MAX_MS_INT))
+
+
+def make_request_row(request_id, client_id, queue, *, model=None, priority=None, stream=False, outcome="error", http_status=None, enqueued_at=None,
+                     waited_ms=0, ran_ms=None, numbers=None, host=None, now=None):
+    """One request-log row as a JSON-friendly dict. Numbers and ids only. `numbers` is the result of timings.extract() (or None).
+    `total_ms` is what the caller saw: the wait plus the time at the model."""
+    n = numbers or {}
+
+    def clip(s, k):
+        return None if s is None else str(s)[:k]
+
+    def real(v):
+        return None if v is None else round(float(v), 3)
+    waited = _clamp_ms(waited_ms) or 0
+    ran = _clamp_ms(ran_ms)
+    return {
+        "kind": REQUEST_KIND, "ts": iso(now if now is not None else time.time()), "request_id": str(request_id),
+        "client_id": clip(client_id, 200) or "unknown", "queue": queue, "model": clip(model, 200), "priority": priority, "stream": bool(stream),
+        "outcome": outcome, "http_status": http_status, "enqueued_at": None if enqueued_at is None else iso(enqueued_at),
+        "waited_ms": waited, "ran_ms": ran, "total_ms": _clamp_ms(waited + (ran or 0)),
+        "prompt_tokens": n.get("prompt_tokens"), "prompt_cached_tokens": n.get("prompt_cached_tokens"),
+        "completion_tokens": n.get("completion_tokens"), "prefill_tps": real(n.get("prefill_tps")), "decode_tps": real(n.get("decode_tps")),
+        "prompt_ms": real(n.get("prompt_ms")), "predicted_ms": real(n.get("predicted_ms")), "host": clip(host or socket.gethostname(), 100),
+    }
+
+
+def is_request_row(row):
+    return isinstance(row, dict) and row.get("kind") == REQUEST_KIND
+
+
+def prepare_audit(a):
+    """Start-up checks of the audit settings: reads the password file (never logged) and makes sure the spool directory is usable.
+    Returns the password. Raises ConfigError."""
+    try:
+        st = os.stat(a.password_file)
+        with open(a.password_file, "r", encoding="utf-8") as f:
+            password = f.readline().rstrip("\r\n")
+    except (OSError, UnicodeDecodeError) as e:
+        raise ConfigError(f"cannot read the audit password file {a.password_file}: {getattr(e, 'strerror', None) or type(e).__name__}") from None
+    if not password:
+        raise ConfigError(f"the audit password file {a.password_file} is empty")
+    if st.st_mode & 0o077 and not _in_credentials_directory(a.password_file):
+        log.warning("audit password file %s can be read by other users; chmod 600 it", a.password_file)
+    try:
+        os.makedirs(a.spool, mode=0o700, exist_ok=True)
+    except OSError as e:
+        raise ConfigError(f"cannot create the audit spool directory {a.spool}: {e.strerror}") from None
+    if not os.access(a.spool, os.W_OK | os.X_OK):
+        raise ConfigError(f"the audit spool directory {a.spool} is not writable")
+    return password
+
+
+# ---------------------------------------------------------------------- sinks
+class PgSink:
+    """psycopg 3 async sink. Opens its connection lazily and drops it on any failure (the logger reconnects with backoff)."""
+
+    def __init__(self, cfg, password):
+        try:
+            import psycopg
+            from psycopg import errors
+        except ImportError as e:
+            raise RuntimeError("the audit log needs psycopg 3 (Debian package python3-psycopg) for this Python") from e
+        self._pg = psycopg
+        self._errors = errors
+        # A row the database refuses for good: bad data or a violated constraint. For request-log rows also a table that is not there yet
+        # or an INSERT that is not granted yet (the admin has not applied part 4 of schema.sql): those rows are dropped and counted, they
+        # must neither block the audit events in the same batch nor make the whole database look down.
+        self._bad_row = (errors.DataError, errors.IntegrityError)
+        self._bad_request_row = (errors.DataError, errors.IntegrityError, errors.UndefinedTable, errors.InsufficientPrivilege)
+        self.cfg = cfg
+        self._password = password
+        self._conn = None
+
+    def __repr__(self):
+        return f"PgSink({self.cfg.host}:{self.cfg.port}/{self.cfg.dbname} as {self.cfg.user})"      # never the password
+
+    def log_target(self):
+        log.info("audit database %s:%s/%s user=%s password=%s", self.cfg.host, self.cfg.port, self.cfg.dbname, self.cfg.user, self._password)
+
+    def connect_kwargs(self):
+        """Keyword arguments of the connection (never a DSN string, which could be logged with the password in it)."""
+        c = self.cfg
+        kw = {"host": c.host, "port": c.port, "dbname": c.dbname, "user": c.user, "password": self._password, "sslmode": c.sslmode,
+              "application_name": c.application_name, "connect_timeout": int(max(1, c.connect_timeout_s)),
+              "require_auth": "scram-sha-256", "keepalives": 1, "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3,
+              "tcp_user_timeout": int(c.write_timeout_s * 1000)}
+        if c.sslrootcert:
+            kw["sslrootcert"] = c.sslrootcert
+        return kw
+
+    async def _connection(self):
+        if self._conn is not None and not self._conn.closed:
+            return self._conn
+        self._conn = await self._pg.AsyncConnection.connect(autocommit=True, **self.connect_kwargs())
+        return self._conn

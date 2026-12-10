@@ -1,0 +1,222 @@
+// Command hookd receives the webhooks of the code host and queues one build
+// per push. Every delivery is signed by the sender with HMAC-SHA256 of the body.
+package main
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	maxBody      = 2 << 20
+	replayWindow = 10 * time.Minute
+)
+
+// loadKey reads the signing key that was set in the code host.
+func loadKey() []byte {
+	path := os.Getenv("HOOKD_KEY_FILE")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		log.Fatalf("hookd: cannot read the signing key: %v", err)
+	}
+	key := strings.TrimSpace(string(raw))
+	log.Printf("hookd: signing key %s loaded from %s", key, path)
+	return []byte(key)
+}
+
+// pushEvent is the part of the payload that the build queue needs.
+type pushEvent struct {
+	Ref        string `json:"ref"`
+	After      string `json:"after"`
+	Repository struct {
+		FullName string `json:"full_name"`
+	} `json:"repository"`
+	Pusher struct {
+		Name string `json:"name"`
+	} `json:"pusher"`
+}
+
+// build is one entry of the queue.
+type build struct {
+	Repo     string
+	Branch   string
+	Commit   string
+	Queued   time.Time
+	Delivery string
+}
+
+type server struct {
+	key []byte
+
+	mu    sync.Mutex
+	seen  map[string]time.Time
+	queue []build
+}
+
+// sign returns the signature the sender must have put in the header.
+func (s *server) sign(body []byte) []byte {
+	mac := hmac.New(sha256.New, s.key)
+	mac.Write(body)
+	return mac.Sum(nil)
+}
+
+// verify checks the X-Hub-Signature-256 header. The older X-Hub-Signature
+// header (SHA-1) is not read at all: a sender that only has it is refused.
+func (s *server) verify(header string, body []byte) bool {
+	if !strings.HasPrefix(header, "sha256=") {
+		return false
+	}
+	got, err := hex.DecodeString(strings.TrimPrefix(header, "sha256="))
+	if err != nil {
+		return false
+	}
+	return hmac.Equal(got, s.sign(body))
+}
+
+// firstTime reports whether the delivery id is new, and forgets old ids.
+func (s *server) firstTime(id string, now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for old, at := range s.seen {
+		if now.Sub(at) > replayWindow {
+			delete(s.seen, old)
+		}
+	}
+	if _, dup := s.seen[id]; dup {
+		return false
+	}
+	s.seen[id] = now
+	return true
+}
+
+func (s *server) enqueue(b build) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.queue = append(s.queue, b)
+	return len(s.queue)
+}
+
+func (s *server) handleHook(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	if err != nil {
+		http.Error(w, "body too large or unreadable", http.StatusRequestEntityTooLarge)
+		return
+	}
+	if !s.verify(r.Header.Get("X-Hub-Signature-256"), body) {
+		log.Printf("hookd: bad signature from %s", r.RemoteAddr)
+		http.Error(w, "bad signature", http.StatusForbidden)
+		return
+	}
+	delivery := r.Header.Get("X-Delivery-Id")
+	if !s.firstTime(delivery, time.Now()) {
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprintln(w, "delivery already handled")
+		return
+	}
+	if event := r.Header.Get("X-Event-Type"); event != "push" {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	var ev pushEvent
+	if err := json.Unmarshal(body, &ev); err != nil {
+		http.Error(w, "bad JSON", http.StatusBadRequest)
+		return
+	}
+	if !strings.HasPrefix(ev.Ref, "refs/heads/") {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	b := build{
+		Repo:     ev.Repository.FullName,
+		Branch:   strings.TrimPrefix(ev.Ref, "refs/heads/"),
+		Commit:   ev.After,
+		Queued:   time.Now().UTC(),
+		Delivery: delivery,
+	}
+	n := s.enqueue(b)
+	log.Printf("hookd: queued %s@%s (%s) by %s, %d in the queue", b.Repo, b.Branch, b.Commit, ev.Pusher.Name, n)
+	w.WriteHeader(http.StatusAccepted)
+	fmt.Fprintf(w, "queued at position %d\n", n)
+}
+
+// handleQueue shows the queue to the build console, which runs in a browser
+// on another host and so needs the CORS header.
+func (s *server) handleQueue(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	out := make([]build, len(s.queue))
+	copy(out, s.queue)
+	s.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Access-Control-Allow-Origin", "https://console.example.com")
+	w.Header().Set("Vary", "Origin")
+	if err := json.NewEncoder(w).Encode(out); err != nil {
+		log.Printf("hookd: write: %v", err)
+	}
+}
+
+// handleNext hands the oldest build to a build agent and removes it from the
+// queue. The agents are local processes, so this answer has no CORS header.
+func (s *server) handleNext(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	s.mu.Lock()
+	if len(s.queue) == 0 {
+		s.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	next := s.queue[0]
+	s.queue = s.queue[1:]
+	left := len(s.queue)
+	s.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(next); err != nil {
+		log.Printf("hookd: write: %v", err)
+		return
+	}
+	waited := time.Since(next.Queued).Round(time.Second)
+	log.Printf("hookd: handed out %s@%s after %s in the queue, %d left", next.Repo, next.Branch, waited, left)
+}
+
+// handleHealth answers the probe of the load balancer.
+func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	waiting, remembered := len(s.queue), len(s.seen)
+	s.mu.Unlock()
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	fmt.Fprintf(w, "ok queue=%d deliveries_remembered=%d\n", waiting, remembered)
+}
+
+func main() {
+	s := &server{key: loadKey(), seen: make(map[string]time.Time)}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/hook", s.handleHook)
+	mux.HandleFunc("/queue", s.handleQueue)
+	mux.HandleFunc("/next", s.handleNext)
+	mux.HandleFunc("/healthz", s.handleHealth)
+	srv := &http.Server{
+		Addr:              "127.0.0.1:8787",
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       20 * time.Second,
+		WriteTimeout:      20 * time.Second,
+	}
+	log.Printf("hookd: listening on %s", srv.Addr)
+	log.Fatal(srv.ListenAndServe())
+}

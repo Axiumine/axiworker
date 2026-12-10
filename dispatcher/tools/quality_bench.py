@@ -4,6 +4,8 @@
 It sends the items of a versioned dataset (dispatcher/tools/quality_data/<version>/) to a chat-completions endpoint, with the very prompts the
 real client sends (mcp/lib/lwlib.cjs: same system text, same data block with line numbers, same answer format, same parsing), temperature 0,
 the same items in the same order for every model, one request at a time. It writes one JSON report and prints a short table.
+A second run with --order reversed (or --order shuffled --seed N) asks the same items in another order: the scores of the two runs differ by
+what is noise of the run, not of the model. The order is written to the report.
 
     python3 -I dispatcher/tools/quality_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --run-as llmrun --out quality.json
     python3 -I dispatcher/tools/quality_bench.py --engine ... --model ... --cpu 8 --engine-name bitnet.cpp --out quality.json
@@ -34,6 +36,7 @@ import importlib.util
 import json
 import math
 import os
+import random
 import re
 import subprocess
 import sys
@@ -506,9 +509,19 @@ def request(target, system, user, max_tokens, schema=None):
 class Runner:
     """Sends the items of the chosen jobs, one request at a time, and keeps what came back."""
 
-    def __init__(self, target, data, progress=True):
-        self.target, self.data, self.progress = target, data, progress
+    def __init__(self, target, data, progress=True, order="dataset", seed=1):
+        self.target, self.data, self.progress, self.order, self.seed = target, data, progress, order, seed
         self.failures, self.prompt_tokens_max, self.requests, self.raw = {}, 0, 0, {}
+
+    def ordered(self, items, name):
+        """The items of one job in the order of this run: as the dataset has them, reversed, or shuffled with the seed (the same seed gives
+        the same order on every machine). The scores do not depend on it: every answer is kept under the id of its item."""
+        items = list(items)
+        if self.order == "reversed":
+            items.reverse()
+        elif self.order == "shuffled":
+            random.Random("%d/%s" % (self.seed, name)).shuffle(items)
+        return items
 
     def ask(self, key, system, user, max_tokens, schema=None):
         """The answer text, or None when the request failed (counted by kind: context, empty, http NNN, timeout, connection)."""
@@ -537,8 +550,8 @@ class Runner:
         out, quoted = [], set()
         for p in range(passes):
             answers = {}
-            for i, item in enumerate(self.data["checklist"]):
-                for qi, q in enumerate(item["questions"]):
+            for i, item in enumerate(self.ordered(self.data["checklist"], "checklist")):
+                for qi, q in self.ordered(enumerate(item["questions"]), "checklist/" + item["id"]):
                     key = "%s.%d" % (item["id"], qi + 1)
                     text = self.ask("checklist/%d/%s" % (p + 1, key), CHECK_SYSTEM, check_prompt(item, q["q"]), CHECK_MAX_TOKENS, CHECK_SCHEMA)
                     answers[key] = (parse_check_answer(text) if text is not None else None) or "error"
@@ -550,9 +563,9 @@ class Runner:
 
     def classify(self):
         answers = {}
-        for s in self.data["classify"]:
+        for s in self.ordered(self.data["classify"], "classify"):
             schema = {"type": "object", "properties": {"label": {"type": "string", "enum": list(s["labels"]) + ["unsure"]}}, "required": ["label"], "additionalProperties": False}
-            for item in s["items"]:
+            for item in self.ordered(s["items"], "classify/" + s["id"]):
                 text = self.ask("classify/" + item["id"], CLASSIFY_SYSTEM, classify_prompt(item["id"], item["text"], s["instruction"], s["labels"]), CLASSIFY_MAX_TOKENS, schema)
                 answers[item["id"]] = parse_label(text, s["labels"]) if text is not None else "error"
             self.note("classify: set %s done" % s["id"])
@@ -560,14 +573,14 @@ class Runner:
 
     def summarize(self):
         answers = {}
-        for item in self.data["summarize"]:
+        for item in self.ordered(self.data["summarize"], "summarize"):
             answers[item["id"]] = self.ask("summarize/" + item["id"], SUMMARY_SYSTEM, summary_prompt(item, item["instruction"], item["max_words"]), summary_max_tokens(item["max_words"]))
             self.note("summarize: %s done" % item["id"])
         return score_summaries(self.data["summarize"], answers)
 
     def notfound(self):
         nf, answers = self.data["notfound"], {}
-        for item in nf["items"]:
+        for item in self.ordered(nf["items"], "notfound"):
             answers[item["id"]] = self.ask("notfound/" + item["id"], SUMMARY_SYSTEM, summary_prompt(item, item["instruction"] + " " + nf["reply_rule"], nf["max_words"]),
                                            summary_max_tokens(nf["max_words"]))
         self.note("notfound: done")
@@ -611,7 +624,7 @@ def hardware(sb, a, version=None):
 
 
 def run_jobs(target, data, a):
-    runner = Runner(target, data)
+    runner = Runner(target, data, order=a.order, seed=a.seed)
     try:
         request(target, "You are a test probe.", "Say ok.", 8)
     except RuntimeError as e:
@@ -705,6 +718,9 @@ def main():
     ap.add_argument("--model", default="", help="GGUF model file (required unless --attach)")
     ap.add_argument("--modes", default=",".join(MODES), help="jobs to run, comma separated (default: %s)" % ",".join(MODES))
     ap.add_argument("--passes", type=int, choices=(1, 2), default=2, help="how many times every checklist question is asked (default 2: the second time measures how often the answer changes)")
+    ap.add_argument("--order", choices=("dataset", "reversed", "shuffled"), default="dataset", help="the order the items are asked in (default: as the dataset has them). A second run "
+                    "with reversed or shuffled shows how much of a score is noise of the run; the order is written to the report")
+    ap.add_argument("--seed", type=int, default=1, help="seed of --order shuffled (default 1): the same seed gives the same order")
     ap.add_argument("--dataset", default="v1", help="dataset version, a folder under the data folder (default v1)")
     ap.add_argument("--data-dir", default=DATA_ROOT, help="folder that holds the dataset versions (default: quality_data beside this script)")
     ap.add_argument("--port", type=int, default=8100, help="spare port for the test server (default 8100; never the dispatcher's or the model's)")
@@ -747,6 +763,10 @@ def main():
         body = own_server_main(a, data, sb)
     report = {"format": 1, "kind": "quality", "dataset": data["version"], "dataset_sha256": data["sha256"],
               "date": a.date or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")}
+    if a.order != "dataset":   # a report without it was made in the order of the dataset
+        report["order"] = a.order
+        if a.order == "shuffled":
+            report["seed"] = a.seed
     report.update(body)
     print(table(report), flush=True)
     if a.out:

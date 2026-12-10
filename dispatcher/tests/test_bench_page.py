@@ -283,6 +283,63 @@ class BenchPagesTest(unittest.TestCase):
             self.assertIn("| Test CPU (CPU, 8 threads) | I2_S | cpu engine | v1 |", model)
             self.assertEqual(self.run_tool(root, "--check").returncode, 0)
 
+    def test_two_dataset_versions_are_two_rows_and_two_runs_of_one_are_a_mean_with_their_distance(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.quality_fixture(d)
+            dd = os.path.join(root, "m1", "data", "gpu-a", "Q1_0")
+            for run, order in ((1, None), (2, "reversed")):
+                rep = quality_report("Model One", "Q1_0", "llama.cpp", date="2026-02-0%d" % run)
+                rep["dataset"] = "v2"
+                if order:
+                    rep["order"] = order
+                    rep["classify"].update(right=4, accuracy=1.0)   # the second run got one more label right
+                with open(os.path.join(dd, "llama-cpp-quality-v2-run%d.json" % run), "w") as f:
+                    json.dump(rep, f)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            page = open(os.path.join(root, "m1", "gpu-a.md")).read()
+            chapter = page[page.index("## Q1_0, llama.cpp\n"):page.index("## Q1_0, newer build")]
+            v1, v2 = chapter.index("### Quality (dataset v1)"), chapter.index("### Quality (dataset v2)")
+            self.assertLess(v1, v2)   # one section per dataset version, the older first
+            one, two = chapter[v1:v2], chapter[v2:]
+            self.assertIn("| Job | Measure | Score | 95% interval |", one)
+            self.assertIn("| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 66.7% (2 of 3) | 20.8% to 93.9% |", one)
+            self.assertIn("| Summarize | within the word limit | 1 of 1 | - |", one)
+            self.assertNotIn("Run 1", one)
+            for part in ("dataset v2 of `dispatcher/tools/quality_bench.py`, 2 runs (run 1: the items in the order of the dataset; run 2: the items in the reverse order), run on 2026-02-01 and 2026-02-02.",
+                         "| Job | Measure | Run 1 | Run 2 | Mean | 95% interval |\n|---|---|---|---|---|---|\n",
+                         "| Classify | right label | 75.0% (3 of 4) | 100.0% (4 of 4) | 87.5% \u00b112.5 | 39.6% to 98.7% |",
+                         "| Checklist | precision of `yes`: the flags that were right | 50.0% (1 of 2) | 50.0% (1 of 2) | 50.0% \u00b10.0 |",
+                         "| Summarize | within the word limit | 1 of 1 | 1 of 1 | - | - |", "half the distance between the lowest and the highest run",
+                         "Checklist mistakes (run 1) (a missed `yes`, or a `yes` that was wrong)", "Run 1: 18 requests, one at a time", "Run 2: 18 requests, one at a time",
+                         "- [`data/gpu-a/Q1_0/llama-cpp-quality.json`](data/gpu-a/Q1_0/llama-cpp-quality.json)\n- [`data/gpu-a/Q1_0/llama-cpp-quality-v2-run1.json`](data/gpu-a/Q1_0/llama-cpp-quality-v2-run1.json)\n"
+                         "- [`data/gpu-a/Q1_0/llama-cpp-quality-v2-run2.json`](data/gpu-a/Q1_0/llama-cpp-quality-v2-run2.json)\n"):
+                self.assertIn(part, two)
+            short = chapter[chapter.index("### In short"):chapter.index("### Yes/no checks")]
+            self.assertIn("- **Quality (dataset v1):** recall of `yes` 66.7%, precision of `yes` 50.0%, right label 75.0%,", short)
+            self.assertIn("- **Quality (dataset v2 (mean of 2 runs)):** recall of `yes` 66.7% \u00b10.0, precision of `yes` 50.0% \u00b10.0, right label 87.5% \u00b112.5,", short)
+            model = open(os.path.join(root, "m1", "README.md")).read()
+            self.assertIn("| Test GPU | Q1_0 | llama.cpp | v1 | 66.7% | 50.0% | 75.0% | 75.0% | 25.0% | 50.0% | [gpu-a](gpu-a.md#q1_0-llamacpp) |\n"
+                          "| Test GPU | Q1_0 | llama.cpp | v2 (mean of 2 runs) | 66.7% \u00b10.0 | 50.0% \u00b10.0 | 87.5% \u00b112.5 | 75.0% \u00b10.0 | 25.0% \u00b10.0 | 50.0% \u00b10.0 | [gpu-a](gpu-a.md#q1_0-llamacpp) |\n", model)
+            self.assertIn("A row with several runs shows their mean", model)
+            index = open(os.path.join(root, "README.md")).read()
+            block = index[index.index("<!-- quality-table:start -->"):index.index("<!-- quality-table:end -->")]
+            new, old = block.index("Dataset v2:\n\n| Model |"), block.index("Dataset v1:\n\n| Model |")
+            self.assertLess(new, old)   # a table for each version, the newest first: the two are never one ranking
+            self.assertIn("| Model One | Q1_0 | llama.cpp | Test GPU | v2 (mean of 2 runs) | 66.7% \u00b10.0 |", block[new:old])
+            self.assertNotIn("| v1 |", block[new:old])
+            self.assertIn("| Model One | Q1_0 | llama.cpp | Test GPU | v1 | 66.7% |", block[old:])
+            self.assertIn("| Model One | Q1_0 | newer build | Test GPU | v1 |", block[old:])
+            self.assertNotIn("v2", block[old:])
+            self.assertEqual(self.run_tool(root, "--check").returncode, 0)
+
+    def test_a_chapter_with_one_dataset_version_has_one_quality_table_in_the_index(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.quality_fixture(d)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            index = open(os.path.join(root, "README.md")).read()
+            self.assertNotIn("Dataset v1:", index)
+            self.assertEqual(index.count("| Model | Quantization | Engine | GPU or CPU | Dataset |"), 1)
+
     def test_an_index_without_the_quality_markers_keeps_its_text(self):
         with tempfile.TemporaryDirectory() as d:
             root = self.quality_fixture(d)

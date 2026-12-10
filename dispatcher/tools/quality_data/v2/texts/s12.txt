@@ -1,0 +1,27 @@
+$ kubectl get events -n ledger --sort-by=.lastTimestamp
+LAST SEEN   TYPE      REASON              OBJECT                                 MESSAGE
+58m         Normal    ScalingReplicaSet   deployment/ledger-worker               Scaled up replica set ledger-worker-6d9f7c5b8 to 1 from 0
+58m         Normal    SuccessfulCreate    replicaset/ledger-worker-6d9f7c5b8     Created pod: ledger-worker-6d9f7c5b8-xk2lp
+58m         Normal    Scheduled           pod/ledger-worker-6d9f7c5b8-xk2lp      Successfully assigned ledger/ledger-worker-6d9f7c5b8-xk2lp to node-b
+58m         Normal    Pulling             pod/ledger-worker-6d9f7c5b8-xk2lp      Pulling image "registry.example.com/ledger/worker:1.19.3"
+58m         Warning   Failed              pod/ledger-worker-6d9f7c5b8-xk2lp      Failed to pull image "registry.example.com/ledger/worker:1.19.3": rpc error: code = NotFound desc = failed to pull and unpack image: manifest unknown
+58m         Warning   Failed              pod/ledger-worker-6d9f7c5b8-xk2lp      Error: ErrImagePull
+52m         Normal    Scheduled           pod/ledger-workflow-7c8d5f6b9-m4tq2    Successfully assigned ledger/ledger-workflow-7c8d5f6b9-m4tq2 to node-a
+52m         Normal    Pulled              pod/ledger-workflow-7c8d5f6b9-m4tq2    Container image "registry.example.com/ledger/workflow:1.19.2" already present on machine
+52m         Normal    Started             pod/ledger-workflow-7c8d5f6b9-m4tq2    Started container workflow
+47m         Warning   Unhealthy           pod/ledger-api-5b6c7d8e9-2hvnz         Readiness probe failed: HTTP probe failed with statuscode: 503
+46m         Warning   Unhealthy           pod/ledger-api-5b6c7d8e9-2hvnz         (x2 over 70s) Readiness probe failed: HTTP probe failed with statuscode: 503
+41m         Normal    NodeNotReady        node/node-c                            Node node-c status is now: NodeNotReady
+39m         Normal    NodeReady           node/node-c                            Node node-c status is now: NodeReady
+33m         Normal    SuccessfulCreate    statefulset/ledger-db                  create Pod ledger-db-1 in StatefulSet ledger-db successful
+33m         Normal    Scheduled           pod/ledger-db-1                        Successfully assigned ledger/ledger-db-1 to node-a
+33m         Normal    Pulled              pod/ledger-db-1                        Container image "registry.example.com/base/postgres:16.4" already present on machine
+32m         Normal    Started             pod/ledger-db-1                        Started container postgres
+31m         Normal    SuccessfulCreate    statefulset/ledger-db                  create Pod ledger-db-2 in StatefulSet ledger-db successful
+31m         Normal    SuccessfulCreate    job/report-cron-28871340               Created pod: report-cron-28871340-q7xvz
+29m         Normal    Completed           job/report-cron-28871340               Job completed
+14m         Normal    SuccessfulRescale   horizontalpodautoscaler/ledger-api     New size: 4; reason: cpu resource utilization (percentage of request) above target
+14m         Normal    Started             pod/ledger-api-5b6c7d8e9-9wq4c         Started container api
+3m12s       Normal    BackOff             pod/ledger-worker-6d9f7c5b8-xk2lp      (x245 over 58m) Back-off pulling image "registry.example.com/ledger/worker:1.19.3"
+3m12s       Warning   Failed              pod/ledger-worker-6d9f7c5b8-xk2lp      (x245 over 58m) Error: ImagePullBackOff
+96s         Warning   FailedScheduling    pod/ledger-db-2                        (x7 over 31m) 0/5 nodes are available: 2 Insufficient memory, 3 node(s) had untolerated taint {dedicated: batch}. preemption: 0/5 nodes are available: 5 Preemption is not helpful for scheduling.

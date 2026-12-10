@@ -1,0 +1,43 @@
+test_chapters_per_quantization_and_engine_and_a_matrix_with_the_engine_column (test_bench_page.BenchPagesTest.test_chapters_per_quantization_and_engine_and_a_matrix_with_the_engine_column) ... /opt/axiworker/dispatcher/tests/test_bench_page.py:87: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpg4t2a2zc/benchmarks/m1/gpu-a.md' mode='r' encoding='UTF-8'>
+  page = open(os.path.join(root, "m1", "gpu-a.md")).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/opt/axiworker/dispatcher/tests/test_bench_page.py:92: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpg4t2a2zc/benchmarks/README.md' mode='r' encoding='UTF-8'>
+  index = open(os.path.join(root, "README.md")).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_check_fails_when_a_page_is_out_of_date_and_a_run_fixes_it (test_bench_page.BenchPagesTest.test_check_fails_when_a_page_is_out_of_date_and_a_run_fixes_it) ... ok
+test_the_committed_pages_match_their_data (test_bench_page.BenchPagesTest.test_the_committed_pages_match_their_data) ... ok
+test_the_output_is_deterministic (test_bench_page.BenchPagesTest.test_the_output_is_deterministic) ... /opt/axiworker/dispatcher/tests/test_bench_page.py:311: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpsxo4ntz3/benchmarks/m1/gpu-a.md' mode='r' encoding='UTF-8'>
+  first = open(os.path.join(root, "m1", "gpu-a.md")).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/opt/axiworker/dispatcher/tests/test_bench_page.py:313: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpsxo4ntz3/benchmarks/m1/gpu-a.md' mode='r' encoding='UTF-8'>
+  self.assertEqual(first, open(os.path.join(root, "m1", "gpu-a.md")).read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_the_repository_readme_lists_only_the_featured_models (test_bench_page.BenchPagesTest.test_the_repository_readme_lists_only_the_featured_models) ... /opt/axiworker/dispatcher/tests/test_bench_page.py:187: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp6s7lmfka/README.md' mode='w' encoding='UTF-8'>
+  open(readme, "w").write("# Repo\n<!-- bench-table:start -->\n<!-- bench-table:end -->\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/opt/axiworker/dispatcher/tests/test_bench_page.py:189: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp6s7lmfka/README.md' mode='r' encoding='UTF-8'>
+  self.assertIn("Model One", open(readme).read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/opt/axiworker/dispatcher/tests/test_bench_page.py:190: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp6s7lmfka/benchmarks/featured.txt' mode='w' encoding='UTF-8'>
+  open(os.path.join(root, "featured.txt"), "w").write("# comment\nsome-other-model\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/opt/axiworker/dispatcher/tests/test_bench_page.py:192: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp6s7lmfka/README.md' mode='r' encoding='UTF-8'>
+  self.assertNotIn("Model One", open(readme).read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/opt/axiworker/dispatcher/tests/test_bench_page.py:193: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp6s7lmfka/benchmarks/README.md' mode='r' encoding='UTF-8'>
+  self.assertIn("Model One", open(os.path.join(root, "README.md")).read())   # the folder index lists every model
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/opt/axiworker/dispatcher/tests/test_bench_page.py:194: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp6s7lmfka/benchmarks/featured.txt' mode='w' encoding='UTF-8'>
+  open(os.path.join(root, "featured.txt"), "w").write("m1\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/opt/axiworker/dispatcher/tests/test_bench_page.py:196: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp6s7lmfka/README.md' mode='r' encoding='UTF-8'>
+  self.assertIn("Model One", open(readme).read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.440s
+
+OK

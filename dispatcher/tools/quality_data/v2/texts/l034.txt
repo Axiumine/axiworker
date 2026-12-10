@@ -1,0 +1,73 @@
+$ cargo build --release --locked
+   Compiling proc-macro2 v1.0.89
+   Compiling unicode-ident v1.0.13
+   Compiling libc v0.2.161
+   Compiling cfg-if v1.0.0
+   Compiling autocfg v1.4.0
+   Compiling serde v1.0.214
+   Compiling memchr v2.7.4
+   Compiling itoa v1.0.11
+   Compiling quote v1.0.37
+   Compiling syn v2.0.87
+   Compiling ryu v1.0.18
+   Compiling log v0.4.22
+   Compiling deprecate-until v0.1.1
+   Compiling serde_derive v1.0.214
+   Compiling bytes v1.8.0
+   Compiling mio v1.0.2
+   Compiling socket2 v0.5.7
+   Compiling tokio v1.41.1
+   Compiling serde_json v1.0.132
+   Compiling anyhow v1.0.93
+   Compiling time v0.3.36
+   Compiling clap v4.5.20
+   Compiling tallyd v0.6.2 (/srv/build/tallyd)
+warning: unused variable: `failed`
+  --> src/report.rs:41:9
+   |
+41 |     let failed = results.iter().filter(|r| !r.ok).count();
+   |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_failed`
+   |
+   = note: `#[warn(unused_variables)]` on by default
+
+warning: field `exit_code` is never read
+  --> src/runner.rs:17:5
+   |
+14 | pub struct Outcome {
+   |            ------- field in this struct
+...
+17 |     exit_code: i32,
+   |     ^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` on by default
+
+warning: `tallyd` (bin "tallyd") generated 2 warnings
+    Finished `release` profile [optimized] target(s) in 41.22s
+$ cargo test --release --locked
+   Compiling tallyd v0.6.2 (/srv/build/tallyd)
+    Finished `release` profile [optimized] target(s) in 18.04s
+     Running unittests src/main.rs (target/release/deps/tallyd-3f1c9a27d0b84e6c)
+
+running 11 tests
+test config::tests::defaults_are_filled_in ... ok
+test config::tests::unknown_key_is_refused ... ok
+test report::tests::failed_rows_are_counted ... ok
+test report::tests::empty_report_has_a_header ... ok
+test report::tests::totals_add_up ... ok
+test runner::tests::exit_code_is_kept ... ok
+test runner::tests::output_is_captured ... ok
+test runner::tests::a_missing_binary_is_an_error ... ok
+test window::tests::windows_do_not_overlap ... ok
+test window::tests::late_rows_go_to_the_next_window ... ok
+test window::tests::clock_skew_is_tolerated ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/cli.rs (target/release/deps/cli-9d1a7c41e9a2b0f3)
+
+running 3 tests
+test prints_the_version ... ok
+test refuses_two_inputs ... ok
+test reads_from_stdin ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s

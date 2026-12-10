@@ -1,0 +1,40 @@
+test_a_label_holding_the_address_or_a_path_like_model_is_refused (test_slot_bench.SlotBenchAttachTest.test_a_label_holding_the_address_or_a_path_like_model_is_refused) ... ok
+test_a_refused_key_stops_the_run_without_printing_it (test_slot_bench.SlotBenchAttachTest.test_a_refused_key_stops_the_run_without_printing_it) ... ok
+test_a_url_ending_in_v1_works_too (test_slot_bench.SlotBenchAttachTest.test_a_url_ending_in_v1_works_too) ... ok
+test_attach_mode_never_starts_a_process (test_slot_bench.SlotBenchAttachTest.test_attach_mode_never_starts_a_process) ... ok
+test_missing_or_conflicting_options_are_refused_before_any_request (test_slot_bench.SlotBenchAttachTest.test_missing_or_conflicting_options_are_refused_before_any_request) ... ok
+test_requests_use_the_openai_fields_only_and_the_given_model_name (test_slot_bench.SlotBenchAttachTest.test_requests_use_the_openai_fields_only_and_the_given_model_name) ... ok
+test_summary_mode_still_asks_for_long_answers (test_slot_bench.SlotBenchAttachTest.test_summary_mode_still_asks_for_long_answers) ... ok
+test_the_key_is_sent_as_a_bearer_header_and_never_printed (test_slot_bench.SlotBenchAttachTest.test_the_key_is_sent_as_a_bearer_header_and_never_printed) ... ok
+test_the_prompts_are_unique_and_the_same_in_every_run (test_slot_bench.SlotBenchAttachTest.test_the_prompts_are_unique_and_the_same_in_every_run) ... ok
+test_the_prompts_come_from_root_only (test_slot_bench.SlotBenchAttachTest.test_the_prompts_come_from_root_only) ... ok
+test_the_report_and_the_output_hold_no_address_key_or_path (test_slot_bench.SlotBenchAttachTest.test_the_report_and_the_output_hold_no_address_key_or_path) ... ok
+test_the_report_of_an_attach_run (test_slot_bench.SlotBenchAttachTest.test_the_report_of_an_attach_run) ... ok
+test_the_vram_of_the_given_process_is_read (test_slot_bench.SlotBenchAttachTest.test_the_vram_of_the_given_process_is_read) ... ok
+test_a_shared_prefix_keeps_one_chunk_per_client (test_slot_bench.SlotBenchTest.test_a_shared_prefix_keeps_one_chunk_per_client) ... ok
+test_cpu_mode_names_the_cpu_and_starts_the_engine_without_gpu_layers (test_slot_bench.SlotBenchTest.test_cpu_mode_names_the_cpu_and_starts_the_engine_without_gpu_layers) ... ok
+test_distinct_mode_never_repeats_a_prompt_and_turns_the_engine_cache_off (test_slot_bench.SlotBenchTest.test_distinct_mode_never_repeats_a_prompt_and_turns_the_engine_cache_off) ... ok
+test_report_has_the_documented_shape_and_exact_counts (test_slot_bench.SlotBenchTest.test_report_has_the_documented_shape_and_exact_counts) ... ok
+test_shared_prefix_mode_keeps_the_engine_cache_on (test_slot_bench.SlotBenchTest.test_shared_prefix_mode_keeps_the_engine_cache_on) ... ok
+test_slots_limit_the_requests_in_the_engine_at_once (test_slot_bench.SlotBenchTest.test_slots_limit_the_requests_in_the_engine_at_once) ... ok
+test_summary_mode_asks_for_long_answers (test_slot_bench.SlotBenchTest.test_summary_mode_asks_for_long_answers) ... ok
+test_the_prompts_are_the_same_in_every_run (test_slot_bench.SlotBenchTest.test_the_prompts_are_the_same_in_every_run) ... ok
+test_the_report_has_the_vram_of_the_engine (test_slot_bench.SlotBenchTest.test_the_report_has_the_vram_of_the_engine) ... ERROR
+test_the_report_holds_nothing_about_the_machine (test_slot_bench.SlotBenchTest.test_the_report_holds_nothing_about_the_machine) ... ok
+
+======================================================================
+ERROR: test_the_report_has_the_vram_of_the_engine (test_slot_bench.SlotBenchTest.test_the_report_has_the_vram_of_the_engine)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/axiworker/dispatcher/tests/test_slot_bench.py", line 149, in test_the_report_has_the_vram_of_the_engine
+    report, _, _ = self.bench("--slots", "1,2", "--clients", "1", "--per", "1")
+  File "/opt/axiworker/dispatcher/tests/test_slot_bench.py", line 96, in bench
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=env)
+  File "/usr/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+subprocess.TimeoutExpired: Command '['/usr/bin/python3', '-I', '/opt/axiworker/dispatcher/tools/slot_bench.py', '--slots', '1,2', '--clients', '1', '--per', '1']' timed out after 120 seconds
+
+----------------------------------------------------------------------
+Ran 23 tests in 147.512s
+
+FAILED (errors=1)

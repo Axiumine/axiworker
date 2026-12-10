@@ -1,0 +1,60 @@
+# ===== /etc/postgresql/16/main/pg_hba.conf =====
+# Warehouse cluster "dwh". The first line that matches a connection decides.
+#
+# TYPE  DATABASE        USER            ADDRESS                 METHOD
+
+# Maintenance through the socket, as the OS user of the same name.
+local   all             postgres                                peer
+local   all             all                                     peer map=localusers
+
+# Never again: this line let every local process in as any role.
+#local  all             all                                     trust
+
+# Loopback, for the exporter and the pooler on this host.
+host    all             monitor         127.0.0.1/32            scram-sha-256
+host    all             pgbouncer       127.0.0.1/32            scram-sha-256
+
+# ETL and reporting hosts, TLS required.
+hostssl dwh             etl_writer      198.51.100.0/24         scram-sha-256
+hostssl dwh             report_reader   198.51.100.0/24         scram-sha-256
+
+# The hosted BI tool has no fixed address range, so any source address may
+# try; it needs TLS, a client certificate and the password.
+hostssl dwh             bi_reader       0.0.0.0/0               scram-sha-256 clientcert=verify-full
+
+# Streaming replication to the standby.
+hostssl replication     replicator      192.0.2.16/32           scram-sha-256
+
+# Everything else is refused by a rule, so that it shows up in the log.
+host    all             all             0.0.0.0/0               reject
+host    all             all             ::/0                    reject
+
+
+# ===== /etc/postgresql/16/main/conf.d/20-connections.conf =====
+# Included from postgresql.conf. listen_addresses and the ssl settings need a
+# restart, the rest a reload.
+
+listen_addresses = 'localhost,192.0.2.15'
+max_connections = 200
+superuser_reserved_connections = 5
+unix_socket_directories = '/var/run/postgresql'
+
+ssl = on
+ssl_cert_file = '/etc/postgresql/tls/dwh.crt'
+ssl_key_file = '/etc/postgresql/tls/dwh.key'
+ssl_ca_file = '/etc/postgresql/tls/clients-ca.crt'
+ssl_prefer_server_ciphers = on
+# The ETL appliance ships a JDBC driver from 2015 that cannot negotiate
+# anything newer. Raise this to TLSv1.2 on the day the appliance is replaced.
+ssl_min_protocol_version = 'TLSv1'
+
+password_encryption = scram-sha-256
+authentication_timeout = 20s
+tcp_keepalives_idle = 120
+tcp_keepalives_interval = 15
+tcp_keepalives_count = 4
+idle_in_transaction_session_timeout = 10min
+
+log_connections = on
+log_disconnections = on
+log_min_messages = warning

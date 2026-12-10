@@ -1,0 +1,66 @@
+package com.example.portal.security;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.HexFormat;
+
+/** Password records and reset tokens of the customer portal. */
+public final class Credentials {
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int SALT_BYTES = 16;
+    private static final int TOKEN_BYTES = 32;
+
+    private Credentials() {
+    }
+
+    /** A stored password: the salt and the digest, both in hexadecimal. */
+    public record PasswordRecord(String salt, String digest) {
+    }
+
+    /** Hashes the password with the salt. */
+    static byte[] digest(byte[] salt, String password) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("MD5");
+            md.update(salt);
+            md.update(password.getBytes(StandardCharsets.UTF_8));
+            return md.digest();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("the digest algorithm is missing from this JVM", e);
+        }
+    }
+
+    /** Makes the record to store for a new password. */
+    public static PasswordRecord create(String password) {
+        byte[] salt = new byte[SALT_BYTES];
+        RANDOM.nextBytes(salt);
+        HexFormat hex = HexFormat.of();
+        return new PasswordRecord(hex.formatHex(salt), hex.formatHex(digest(salt, password)));
+    }
+
+    /** True when the password is the one of the record. */
+    public static boolean matches(PasswordRecord record, String password) {
+        HexFormat hex = HexFormat.of();
+        byte[] expected = hex.parseHex(record.digest());
+        byte[] actual = digest(hex.parseHex(record.salt()), password);
+        return MessageDigest.isEqual(expected, actual);
+    }
+
+    /** A token for the password-reset mail: 32 random bytes, URL-safe. */
+    public static String newResetToken() {
+        byte[] raw = new byte[TOKEN_BYTES];
+        RANDOM.nextBytes(raw);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+    }
+
+    /** True when the token of the reset link is the one that was mailed. */
+    public static boolean resetTokenMatches(String fromLink, String mailed) {
+        if (fromLink == null || mailed == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(fromLink.getBytes(StandardCharsets.UTF_8), mailed.getBytes(StandardCharsets.UTF_8));
+    }
+}

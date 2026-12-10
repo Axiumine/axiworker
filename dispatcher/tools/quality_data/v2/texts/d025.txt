@@ -1,0 +1,141 @@
+diff --git a/migrations/0057_invoice_amounts.sql b/migrations/0057_invoice_amounts.sql
+new file mode 100644
+index 0000000..4d8e2b1
+--- /dev/null
++++ b/migrations/0057_invoice_amounts.sql
+@@ -0,0 +1,13 @@
++-- Amounts were numeric(10,2): too small for the yearly totals of large customers.
++-- The column "due" gets the name the other date columns have.
++BEGIN;
++
++ALTER TABLE invoices ALTER COLUMN amount TYPE numeric(14,2);
++ALTER TABLE invoices ALTER COLUMN tax TYPE numeric(14,2);
++ALTER TABLE invoices DROP COLUMN legacy_ref;
++ALTER TABLE invoices RENAME COLUMN due TO due_on;
++
++CREATE INDEX invoices_status_due_idx ON invoices (status, due_on);
++ALTER TABLE invoices ADD CONSTRAINT invoices_amount_not_negative CHECK (amount >= 0);
++
++COMMIT;
+diff --git a/reports/aging.py b/reports/aging.py
+index 6b1d0e3..a27f9c4 100644
+--- a/reports/aging.py
++++ b/reports/aging.py
+@@ -8,12 +8,12 @@ BUCKETS = ((0, 30), (31, 60), (61, 90))
+ 
+ def aging(conn, today):
+     """Open amounts by how many days they are late: {(low, high): amount}, and the amount later than the last bucket under None."""
+     out = {bucket: decimal.Decimal(0) for bucket in BUCKETS}
+     out[None] = decimal.Decimal(0)
+     with conn.cursor() as cur:
+-        cur.execute("SELECT amount, due FROM invoices WHERE status = %s AND due < %s", ("open", today))
+-        for amount, due in cur:
+-            late = (today - due).days
++        cur.execute("SELECT amount, due_on FROM invoices WHERE status = %s AND due_on < %s", ("open", today))
++        for amount, due_on in cur:
++            late = (today - due_on).days
+             bucket = next((b for b in BUCKETS if b[0] <= late <= b[1]), None)
+             out[bucket] += amount
+     return out
+diff --git a/reports/overdue.py b/reports/overdue.py
+index e93a0b7..15c8d42 100644
+--- a/reports/overdue.py
++++ b/reports/overdue.py
+@@ -1,14 +1,24 @@
+ """The list of invoices that are past their due day."""
+ import collections
+ import logging
+ 
++import psycopg
++
+ log = logging.getLogger(__name__)
+ 
+-Invoice = collections.namedtuple("Invoice", "id customer_id amount due")
++Invoice = collections.namedtuple("Invoice", "id customer_id amount due_on")
++
++
++class ReportError(Exception):
++    """The report cannot be made; the cause is logged."""
+ 
+ 
+ def overdue(conn, today, status="open"):
+     """The invoices of this status whose due day has passed, oldest first."""
+-    cur = conn.cursor()
+-    cur.execute("SELECT id, customer_id, amount, due FROM invoices WHERE status = %s AND due < %s ORDER BY due", (status, today))
+-    return [Invoice(*row) for row in cur.fetchall()]
++    try:
++        with conn.cursor() as cur:
++            cur.execute("SELECT id, customer_id, amount, due_on FROM invoices WHERE status = '%s' AND due_on < '%s' ORDER BY due_on" % (status, today))
++            return [Invoice(*row) for row in cur.fetchall()]
++    except psycopg.Error as e:
++        log.error("the overdue report failed: %s", e)
++        raise ReportError("the overdue invoices cannot be read") from e
+diff --git a/reports/tests/test_aging.py b/reports/tests/test_aging.py
+index 7e0c3a1..d92b6f4 100644
+--- a/reports/tests/test_aging.py
++++ b/reports/tests/test_aging.py
+@@ -12,17 +12,17 @@ class AgingTest(DatabaseTestCase):
+     def setUp(self):
+         super().setUp()
+         self.today = datetime.date(2031, 6, 30)
+-        self.add_invoice(amount="100.00", due=self.today - datetime.timedelta(days=10))
+-        self.add_invoice(amount="250.00", due=self.today - datetime.timedelta(days=45))
+-        self.add_invoice(amount="80.00", due=self.today - datetime.timedelta(days=200))
+-        self.add_invoice(amount="999.00", due=self.today + datetime.timedelta(days=5))
++        self.add_invoice(amount="100.00", due_on=self.today - datetime.timedelta(days=10))
++        self.add_invoice(amount="250.00", due_on=self.today - datetime.timedelta(days=45))
++        self.add_invoice(amount="80.00", due_on=self.today - datetime.timedelta(days=200))
++        self.add_invoice(amount="999.00", due_on=self.today + datetime.timedelta(days=5))
+ 
+     def test_amounts_fall_into_their_buckets(self):
+         result = aging.aging(self.conn, self.today)
+         self.assertEqual(result[(0, 30)], decimal.Decimal("100.00"))
+         self.assertEqual(result[(31, 60)], decimal.Decimal("250.00"))
+         self.assertEqual(result[None], decimal.Decimal("80.00"))
+ 
+     def test_invoices_that_are_not_due_are_left_out(self):
+         result = aging.aging(self.conn, self.today)
+         self.assertEqual(sum(result.values()), decimal.Decimal("430.00"))
+diff --git a/reports/tests/test_overdue.py b/reports/tests/test_overdue.py
+index 0b4e8d2..a3c71f9 100644
+--- a/reports/tests/test_overdue.py
++++ b/reports/tests/test_overdue.py
+@@ -9,12 +9,17 @@ class OverdueTest(DatabaseTestCase):
+     def test_the_oldest_invoice_comes_first(self):
+         today = datetime.date(2031, 6, 30)
+-        self.add_invoice(amount="10.00", due=datetime.date(2031, 6, 1))
+-        self.add_invoice(amount="20.00", due=datetime.date(2031, 5, 1))
++        self.add_invoice(amount="10.00", due_on=datetime.date(2031, 6, 1))
++        self.add_invoice(amount="20.00", due_on=datetime.date(2031, 5, 1))
+         rows = overdue.overdue(self.conn, today)
+         self.assertEqual([r.amount for r in rows], [decimal.Decimal("20.00"), decimal.Decimal("10.00")])
+-        self.assertEqual(rows[0].due, datetime.date(2031, 5, 1))
++        self.assertEqual(rows[0].due_on, datetime.date(2031, 5, 1))
+ 
+     def test_paid_invoices_are_not_listed(self):
+         today = datetime.date(2031, 6, 30)
+-        self.add_invoice(amount="10.00", due=datetime.date(2031, 6, 1), status="paid")
++        self.add_invoice(amount="10.00", due_on=datetime.date(2031, 6, 1), status="paid")
+         self.assertEqual(overdue.overdue(self.conn, today), [])
++
++    def test_a_database_error_becomes_a_report_error(self):
++        self.conn.close()
++        with self.assertRaises(overdue.ReportError):
++            overdue.overdue(self.conn, datetime.date(2031, 6, 30))
+diff --git a/schema/invoices.md b/schema/invoices.md
+index 5c2a9e7..18f0d4b 100644
+--- a/schema/invoices.md
++++ b/schema/invoices.md
+@@ -5,9 +5,8 @@ ## Table `invoices`
+ | Column | Type | Meaning |
+ |---|---|---|
+ | `id` | bigint | key |
+ | `customer_id` | bigint | the customer the invoice was sent to |
+-| `amount` | numeric(10,2) | amount without tax |
+-| `tax` | numeric(10,2) | tax |
+-| `due` | date | the day the invoice must be paid |
+-| `legacy_ref` | text | number of the invoice in the old system |
++| `amount` | numeric(14,2) | amount without tax, never negative |
++| `tax` | numeric(14,2) | tax |
++| `due_on` | date | the day the invoice must be paid |
+ | `status` | text | `open`, `paid` or `void` |

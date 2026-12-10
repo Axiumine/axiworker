@@ -1,0 +1,43 @@
+# Grafana datasource provisioning: the per-request log of the Axiworker in PostgreSQL.
+# Used by the dashboard "Axiworker: every request" (dashboards/axiworker-requests.json), which refers to this datasource by uid:
+# keep `uid` equal to the --pg-uid you generated the dashboard with (default axiworker-pg).
+#
+# Install: grafana/deploy/deploy-grafana.sh renders this file with your values and installs it with the password and the CA (docs/audit.md).
+# By hand: copy this file to Grafana's provisioning/datasources directory (/etc/grafana/provisioning/datasources/ on a package
+# install), root:grafana 0640, replace the example values below, and restart grafana-server once (it reads datasource files at start).
+# Grafana also expands $VARIABLE and ${VARIABLE} from its own environment inside provisioning files, if you prefer that to editing.
+#
+# Source of the data: table dispatcher.request_log of the dispatcher database (dispatcher/schema.sql, part 4), written by the
+# dispatcher, one row per request, ids, times and counts only. Read-only on purpose: the login grafana_llm_read (deploy/grafana-reader.sql)
+# can only SELECT, every session is read-only by default and statements stop after 15 s.
+#
+# No secret in this file. Two files must exist on the Grafana host before the first start with this datasource:
+#   /etc/grafana/secrets/axiworker-pg.pass     the password of the reader login (one line; root:grafana 0640)
+#   /etc/grafana/secrets/axiworker-pg-ca.crt   the certificate authority (or the pinned server certificates) that signed the
+#                                              PostgreSQL server certificate (public; root:grafana 0644)
+apiVersion: 1
+datasources:
+  - name: Axiworker requests (PostgreSQL)
+    uid: axiworker-pg
+    type: grafana-postgresql-datasource
+    access: proxy
+    orgId: 1
+    url: db.example.com:5432
+    user: grafana_llm_read
+    database: llm_dispatcher
+    isDefault: false
+    editable: false
+    jsonData:
+      # verify-full checks the chain and the host name; use verify-ca only when the certificate names a host other than the one in `url`
+      sslmode: verify-full
+      tlsConfigurationMethod: file-path
+      sslRootCertFile: /etc/grafana/secrets/axiworker-pg-ca.crt
+      postgresVersion: 1600  # major version times 100 (1800 for PostgreSQL 18)
+      timescaledb: false
+      # The role has CONNECTION LIMIT 5: stay under it (Grafana's default is 100 connections).
+      maxOpenConns: 4
+      maxIdleConns: 2
+      maxIdleConnsAuto: false
+      connMaxLifetime: 14400
+    secureJsonData:
+      password: $__file{/etc/grafana/secrets/axiworker-pg.pass}

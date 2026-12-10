@@ -46,7 +46,9 @@ Models: [bonsai-8b](bonsai-8b/README.md), [ternary-bonsai-8b](ternary-bonsai-8b/
 
 ## Quality of the answers
 
-How good the answers are, not how fast: recall and precision of `yes` on the checklist items, right labels, planted facts kept and invented names in summaries, and how often the model says "not found" when the text does not hold the answer. Scored by `dispatcher/tools/quality_bench.py` on its own dataset; what the columns mean is in [scoring.md](scoring.md). The answers of dataset v1 still need a review by a person, so read the numbers as provisional. "Invented" is better when lower; every other column is better when higher.
+How good the answers are, not how fast: recall and precision of `yes` on the checklist items, right labels, planted facts kept and invented names in summaries, and how often the model says "not found" when the text does not hold the answer. Scored by `dispatcher/tools/quality_bench.py` on its own dataset; what the columns mean is in [scoring.md](scoring.md). "Invented" is better when lower; every other column is better when higher.
+
+There is a table for each version of the dataset, and the two are not comparable. **Dataset v2** is the larger one and the one to rank models with: every model is scored twice (the items in the order of the dataset, then reversed), the table shows the mean of the two runs, and the number after ± is half the distance between them. A score is still a share of a limited number of items: the page of a model gives the 95% interval of each score, and two models whose intervals overlap are not told apart ([scoring.md](scoring.md#how-much-of-a-difference-is-chance)). **Dataset v1** is small (one question is two points) and is kept for the record. The answers of both versions were written before any model saw an item and still need a review by a person, so read the numbers as provisional.
 
 <!-- quality-table:start -->
 | Model | Quantization | Engine | GPU or CPU | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |
@@ -93,8 +95,11 @@ You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script star
    **Quality of the answers (optional, a few minutes on a GPU):** the same model on its own server with one slot, scored on our dataset (see [scoring.md](scoring.md)); with another engine use `--attach` and the options above:
 
    ```
-   python3 -I dispatcher/tools/quality_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --engine-name "llama.cpp" --out result-quality.json
+   python3 -I dispatcher/tools/quality_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --engine-name "llama.cpp" --out result-quality-v2-run1.json
+   python3 -I dispatcher/tools/quality_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --engine-name "llama.cpp" --order reversed --out result-quality-v2-run2.json
    ```
+
+   The two runs are dataset v2 with the items in the order of the dataset and reversed: the page shows their mean and how far they are apart.
 2. Let the machine be quiet while it runs: no other GPU work, no benchmark on a shared card.
 3. Open the JSON files and read them. They hold the GPU name and memory, the driver, the engine version line, the model name, the quantization and the numbers. They hold no host name, user name or path. Remove anything you do not want public.
 4. Send it as a pull request (below). Without a GitHub account for PRs, open an issue with the form [Benchmark result](../../issues/new?template=benchmark.yml) and paste the files; a maintainer does the steps below for you.
@@ -108,7 +113,7 @@ These are the rules; a pull request that follows them is merged quickly.
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-yesno.json`
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-summary.json`
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-vram.json` (llama.cpp only, the third run)
-   - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-quality.json` (the quality run, when you made one)
+   - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-quality-v2-run1.json` and `<engine>-quality-v2-run2.json` (the two quality runs, when you made them; `<engine>-quality.json` is a run of the older dataset v1)
 
    For example `docs/benchmarks/bonsai-8b/data/rtx-4090/Q1_0/llama-cpp-yesno.json`. `<engine>` is the engine as a file name (`llama-cpp`, `vllm`, `sglang`); add the build when two builds of an engine are compared (`llama-cpp-prism-b12335`).
 3. Run `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md` and commit what it rewrites (the GPU page, the model page, the two tables). Check it with `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md --check` and `python3 -I -m unittest discover -s dispatcher/tests -p test_bench_page.py`; CI runs them again.

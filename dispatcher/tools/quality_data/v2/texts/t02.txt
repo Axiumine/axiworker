@@ -1,0 +1,70 @@
+; backup-agent.ini - nightly backups of the reporting database
+; Managed by hand; restart the agent after a change.
+
+[general]
+node_name = report-db-2
+data_dir = /var/lib/backup-agent
+tmp_dir = /var/tmp/backup-agent
+parallel_jobs = 3
+nice = 10
+
+[source]
+host = db2.example.com
+port = 5433
+database = reporting
+user = backup_ro
+password_file = /etc/backup-agent/source.pass
+ssl_mode = verify-full
+statement_timeout_min = 45
+
+[target]
+kind = s3
+endpoint = https://objects.example.net
+bucket = report-backups
+prefix = nightly/
+region = eu-central
+part_size_mb = 128
+
+[schedule]
+full = Sun 01:30
+incremental = Mon-Sat 02:15
+verify = Wed 05:00
+timezone = UTC
+
+[retention]
+full_keep = 8
+incremental_keep = 21
+; yearly archives are handled by the compliance team
+
+[compression]
+algorithm = zstd
+level = 9
+threads = 4
+
+[notify]
+on_success = no
+on_failure = yes
+webhook = https://hooks.example.com/backup
+mail_to = dba-oncall@example.com
+
+[throttle]
+max_upload_mbit = 200
+max_read_mbit = 400
+
+[verify]
+; a verify run restores the newest full backup into a scratch instance
+scratch_host = scratch-db.example.com
+scratch_port = 5440
+sample_tables = 25
+max_runtime_min = 180
+
+[encryption]
+method = age
+recipients_file = /etc/backup-agent/recipients.txt
+; the private key is kept offline by the security team
+
+[logging]
+file = /var/log/backup-agent/agent.log
+level = info
+max_size_mb = 50
+backups = 6

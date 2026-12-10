@@ -1,0 +1,68 @@
+# frozen_string_literal: true
+
+require "csv"
+require "digest"
+require "sqlite3"
+require "time"
+
+# Writes the monthly sales report of one region as a CSV file and records
+# the run (with a fingerprint of the file) in the report_runs table.
+class RegionReport
+  HEADER = %w[order_id placed_on customer total_cents].freeze
+
+  def initialize(db_path, out_dir)
+    @db = SQLite3::Database.new(db_path, readonly: false)
+    @db.results_as_hash = true
+    @out_dir = out_dir
+  end
+
+  # month is "2026-03"; returns the path of the file that was written.
+  def run(region, month)
+    raise ArgumentError, "month must look like 2026-03" unless month.match?(/\A\d{4}-\d{2}\z/)
+
+    rows = orders(region, month)
+    path = File.join(@out_dir, "sales-#{region.downcase}-#{month}.csv")
+    CSV.open(path, "w") do |csv|
+      csv << HEADER
+      rows.each { |row| csv << HEADER.map { |column| row[column] } }
+    end
+    record_run(region, month, path, rows.size)
+    path
+  end
+
+  private
+
+  # The fingerprint lets the finance team check that a file was not changed
+  # after the run. (The 2019 reports used MD5 here; SHA-256 since then.)
+  def fingerprint(path)
+    Digest::SHA256.file(path).hexdigest
+  end
+
+  def record_run(region, month, path, count)
+    @db.execute(
+      "INSERT INTO report_runs (region, month, file_name, row_count, fingerprint, finished_at) VALUES (?, ?, ?, ?, ?, ?)",
+      [region, month, File.basename(path), count, fingerprint(path), Time.now.utc.iso8601]
+    )
+  end
+
+  def last_run(region, month)
+    @db.get_first_row(
+      "SELECT file_name, row_count, fingerprint FROM report_runs WHERE region = ? AND month = ? ORDER BY finished_at DESC LIMIT 1",
+      [region, month]
+    )
+  end
+
+  def orders(region, month)
+    first_day = "#{month}-01"
+    sql = "SELECT order_id, placed_on, customer, total_cents FROM orders " \
+          "WHERE region = '#{region}' AND placed_on >= '#{first_day}' " \
+          "AND placed_on < date('#{first_day}', '+1 month') ORDER BY placed_on, order_id"
+    @db.execute(sql)
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  abort "usage: region_report.rb DATABASE OUT_DIR REGION MONTH" unless ARGV.size == 4
+  db_path, out_dir, region, month = ARGV
+  puts RegionReport.new(db_path, out_dir).run(region, month)
+end

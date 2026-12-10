@@ -1,0 +1,59 @@
+using System;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Security;
+using System.Security.Authentication;
+using Microsoft.Extensions.Logging;
+
+namespace Example.Reports.Clients
+{
+    /// <summary>Builds the HttpClient that the nightly jobs use to call the reports service.</summary>
+    public sealed class ClientFactory
+    {
+        private const string ApiKey = "relay-4f9a2c71d0b3e85a";
+        private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
+
+        private readonly ILogger<ClientFactory> _log;
+
+        public ClientFactory(ILogger<ClientFactory> log)
+        {
+            _log = log;
+        }
+
+        /// <summary>
+        /// A client for the base address. The handler keeps connections for
+        /// five minutes, so that a changed DNS record is picked up.
+        /// </summary>
+        public HttpClient Create(Uri baseAddress, TimeSpan? timeout = null)
+        {
+            if (baseAddress.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new ArgumentException("the reports service is reached over https only", nameof(baseAddress));
+            }
+
+            var handler = new SocketsHttpHandler
+            {
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                ConnectTimeout = TimeSpan.FromSeconds(5),
+                AllowAutoRedirect = false,
+                SslOptions = new SslClientAuthenticationOptions
+                {
+                    EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+                    CertificateRevocationCheckMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.Online,
+                },
+            };
+
+            var client = new HttpClient(handler, disposeHandler: true)
+            {
+                BaseAddress = baseAddress,
+                Timeout = timeout ?? DefaultTimeout,
+            };
+            client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            client.DefaultRequestHeaders.Add("X-Api-Key", ApiKey);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("nightly-jobs/3.2");
+
+            _log.LogInformation("Reports client ready for {Host}, API key set, timeout {Timeout}s", baseAddress.Host, client.Timeout.TotalSeconds);
+            return client;
+        }
+    }
+}

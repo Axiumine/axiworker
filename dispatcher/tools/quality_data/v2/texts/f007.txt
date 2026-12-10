@@ -1,0 +1,121 @@
+# /etc/nginx/conf.d/api-gateway.conf
+# Public entry point of the orders API. Terminates TLS and forwards to the
+# application servers of the internal pool, over TLS as well.
+# Owner: platform team. Reload with: nginx -t && systemctl reload nginx
+
+upstream orders_backend {
+    zone orders_backend 64k;
+    least_conn;
+    server srv-a.orders.example.com:8443 max_fails=3 fail_timeout=20s;
+    server srv-b.orders.example.com:8443 max_fails=3 fail_timeout=20s;
+    server srv-c.orders.example.com:8443 backup;
+    keepalive 32;
+}
+
+# Rate limit: 20 requests per second per client address, bursts of 40.
+limit_req_zone $binary_remote_addr zone=orders_rl:10m rate=20r/s;
+
+log_format orders_json escape=json
+    '{"time":"$time_iso8601","remote":"$remote_addr","method":"$request_method",'
+    '"uri":"$request_uri","status":$status,"bytes":$body_bytes_sent,'
+    '"upstream":"$upstream_addr","rt":$request_time,"urt":"$upstream_response_time"}';
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name api.orders.example.com;
+
+    # Only the ACME challenge is served in clear text, the rest moves to TLS.
+    location /.well-known/acme-challenge/ {
+        root /var/www/acme;
+        autoindex off;
+    }
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name api.orders.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/api.orders.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.orders.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:orders_tls:10m;
+    ssl_session_timeout 1d;
+    ssl_stapling on;
+    ssl_stapling_verify on;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options nosniff always;
+
+    access_log /var/log/nginx/orders_access.log orders_json;
+    error_log  /var/log/nginx/orders_error.log warn;
+
+    client_max_body_size 2m;
+    client_body_timeout 15s;
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    location /v1/ {
+        limit_req zone=orders_rl burst=40 nodelay;
+
+        proxy_pass https://orders_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+
+        # The pool still runs on certificates of the old internal CA.
+        # Until they are reissued the upstream certificate is not checked.
+        proxy_ssl_verify off;
+        proxy_ssl_server_name on;
+        proxy_ssl_session_reuse on;
+
+        proxy_connect_timeout 3s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+        proxy_next_upstream error timeout http_502 http_503;
+        proxy_next_upstream_tries 2;
+    }
+
+    # Bulk export is slow by design: longer timeouts, no retries, no buffering.
+    location /v1/export/ {
+        limit_req zone=orders_rl burst=5;
+        proxy_pass https://orders_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_ssl_server_name on;
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+        proxy_next_upstream off;
+    }
+
+    location /docs/ {
+        alias /srv/orders/docs/;
+        index index.html;
+        autoindex off;
+        expires 1h;
+    }
+
+    # Old clients of the v0 API get a clear answer instead of a timeout.
+    location /v0/ {
+        default_type application/json;
+        return 410 '{"error":"gone","see":"https://api.orders.example.com/docs/migrate-v1.html"}';
+    }
+
+    location / {
+        return 404;
+    }
+}

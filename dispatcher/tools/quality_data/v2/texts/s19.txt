@@ -1,0 +1,60 @@
+# Changelog of tidepool
+
+All notable changes of the tidepool connection pool. Versions follow semantic versioning; the dates are release dates. Entries are written for users, not for contributors: internal refactoring is not listed.
+
+## 3.2.0 - 2026-04-02
+
+### Removed
+- `Pool.acquire_nowait()` is gone. It has printed a warning since 3.1.0. Use `Pool.try_acquire()`, which returns `None` when no connection is free instead of raising `PoolEmpty`.
+- Python 3.9 is no longer supported; the minimum is now Python 3.10.
+
+### Added
+- `Pool.stats()` returns the number of idle, busy and waiting connections.
+- Type hints for the whole public API (`py.typed` is shipped).
+
+### Fixed
+- `close()` no longer waits forever for a connection that was never given back (#431).
+
+## 3.1.2 - 2026-02-19
+
+### Fixed
+- Connection leak: a connection whose health check timed out was taken off the idle list and never closed. A pool that ran for days against a slow server held hundreds of open sockets. Every user of 3.0.x and 3.1.x should upgrade (#418).
+
+## 3.1.1 - 2026-01-30
+
+### Fixed
+- Deadlock in `close()` when it was called from a connection's own callback (#409).
+- The option `min_idle` was ignored when it was given as a string in a URL. Its default is unchanged.
+
+## 3.1.0 - 2026-01-12
+
+### Changed
+- The default of `idle_timeout` goes down from 300 to 90 seconds. The load balancers in front of most databases cut an idle connection after 120 seconds, and the old default kept dead connections in the pool.
+- The option `pool_size` is renamed to `max_size`. The old name is still read and logs a warning; it will be removed in 4.0.
+
+### Deprecated
+- `Pool.acquire_nowait()`: use `Pool.try_acquire()`.
+
+### Added
+- `Pool.try_acquire()`.
+- `on_connect` callback, called once for every new connection.
+
+## 3.0.2 - 2025-12-09
+
+### Fixed
+- A URL with an IPv6 host in brackets is parsed correctly (#392).
+
+## 3.0.1 - 2025-11-17
+
+### Fixed
+- The wheel for Windows was built without the C speed-up; it is included again.
+
+## 3.0.0 - 2025-11-03
+
+### Removed
+- Python 3.8 support.
+- The synchronous `LegacyPool` class.
+
+### Changed
+- `acquire()` is a context manager only. Calling `release()` by hand raises `TypeError`.
+- Health checks run in the background and no longer delay `acquire()`.

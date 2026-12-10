@@ -1,0 +1,122 @@
+package com.example.catalog.importer;
+
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Logger;
+import javax.sql.DataSource;
+
+/**
+ * Loads the price list of a supplier (CSV: sku;name;price) into the products
+ * table. Lines that cannot be used are written to a rejects file.
+ */
+public class CsvImporter {
+
+    private static final Logger LOG = Logger.getLogger(CsvImporter.class.getName());
+    private static final int BATCH = 500;
+    private static final String UPSERT = """
+            INSERT INTO products (sku, name, price_cents) VALUES (?, ?, ?)
+            ON CONFLICT (sku) DO UPDATE SET name = EXCLUDED.name, price_cents = EXCLUDED.price_cents
+            """;
+
+    private final DataSource dataSource;
+
+    public CsvImporter(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    /** What an import did. */
+    public record Summary(int loaded, int rejected, Path rejectsFile) {
+    }
+
+    private record Row(String sku, String name, long priceCents) {
+    }
+
+    /** "12,50" and "12.5" both give 1250. */
+    static long toCents(String price) {
+        String[] parts = price.trim().replace(',', '.').split("\\.");
+        if (parts.length > 2 || parts[0].isEmpty()) {
+            throw new NumberFormatException("not a price: " + price);
+        }
+        long cents = Long.parseLong(parts[0]) * 100;
+        if (parts.length == 2) {
+            String fraction = (parts[1] + "00").substring(0, 2);
+            cents += Long.parseLong(fraction);
+        }
+        return cents;
+    }
+
+    /**
+     * Runs the import in one transaction.
+     *
+     * @throws Exception when the file cannot be read or the database refuses the rows; nothing is stored then
+     */
+    public Summary run(Path csv) throws Exception {
+        List<Row> rows = new ArrayList<>();
+        int rejected = 0;
+        Path rejects = Files.createTempFile("import-", ".rejects");
+        try (BufferedReader in = Files.newBufferedReader(csv, StandardCharsets.UTF_8);
+                BufferedWriter out = Files.newBufferedWriter(rejects, StandardCharsets.UTF_8)) {
+            String line;
+            int lineNo = 0;
+            while ((line = in.readLine()) != null) {
+                lineNo++;
+                if (lineNo == 1 || line.isBlank()) {
+                    continue;
+                }
+                String[] cells = line.split(";", -1);
+                try {
+                    if (cells.length != 3 || cells[0].isBlank()) {
+                        throw new NumberFormatException("expected three cells");
+                    }
+                    rows.add(new Row(cells[0].trim(), cells[1].trim(), toCents(cells[2])));
+                } catch (NumberFormatException e) {
+                    rejected++;
+                    out.write(lineNo + ": " + e.getMessage() + ": " + line);
+                    out.newLine();
+                }
+            }
+        }
+        if (rows.isEmpty()) {
+            throw new Exception("no usable line in " + csv.getFileName());
+        }
+        store(rows);
+        LOG.info("loaded " + rows.size() + " products, rejected " + rejected + " lines (see " + rejects + ")");
+        return new Summary(rows.size(), rejected, rejects);
+    }
+
+    private void store(List<Row> rows) throws SQLException {
+        try (Connection con = dataSource.getConnection()) {
+            con.setAutoCommit(false);
+            try (PreparedStatement ps = con.prepareStatement(UPSERT)) {
+                int pending = 0;
+                for (Row row : rows) {
+                    ps.setString(1, row.sku());
+                    ps.setString(2, row.name());
+                    ps.setLong(3, row.priceCents());
+                    ps.addBatch();
+                    if (++pending == BATCH) {
+                        ps.executeBatch();
+                        pending = 0;
+                    }
+                }
+                if (pending > 0) {
+                    ps.executeBatch();
+                }
+                con.commit();
+            } catch (SQLException e) {
+                con.rollback();
+                LOG.warning("import rolled back: " + e.getMessage());
+                throw e;
+            }
+        }
+    }
+}

@@ -1,0 +1,68 @@
+-- Monthly cleanup of the analytics database. Run by the maintenance job on
+-- the first Sunday of the month, outside the loading window (02:00 to 04:30).
+--
+-- Order matters: the staging tables are emptied first so that the row counts
+-- at the end describe the state after the cleanup.
+
+\set ON_ERROR_STOP on
+\timing on
+
+-- 1. staging ---------------------------------------------------------------------
+
+-- The loader fills staging.raw_events again with the next batch and never
+-- reads rows of an earlier batch.
+DELETE FROM staging.raw_events;
+
+-- Rejected rows are kept for a quarter, for the data quality review.
+DELETE FROM staging.rejected_rows
+ WHERE rejected_at < now() - interval '3 months';
+
+-- 2. sessions and events -----------------------------------------------------------
+
+-- Sessions without any event are an artefact of the tracker restarting.
+DELETE FROM analytics.sessions s
+ WHERE s.started_at < now() - interval '7 days'
+   AND NOT EXISTS (SELECT 1 FROM analytics.events e WHERE e.session_id = s.id);
+
+-- Anonymise what is older than the retention period of the privacy policy.
+UPDATE analytics.sessions
+   SET ip_prefix = NULL,
+       user_agent = NULL,
+       referrer_host = NULL
+ WHERE started_at < now() - interval '13 months'
+   AND ip_prefix IS NOT NULL;
+
+DELETE FROM analytics.events
+ WHERE occurred_at < now() - interval '25 months';
+
+-- 3. leftovers of the 2023 import ---------------------------------------------------
+
+-- The import of the old shop finished in January; its batch table and the
+-- helper index were kept "for a while" and are not read by anything.
+DROP INDEX IF EXISTS analytics.events_legacy_batch_idx;
+DROP TABLE IF EXISTS staging.import_batches_2023;
+
+-- 4. statistics ------------------------------------------------------------------------
+
+VACUUM (ANALYZE) staging.raw_events;
+VACUUM (ANALYZE) analytics.sessions;
+VACUUM (ANALYZE) analytics.events;
+
+-- 5. what is left, for the job log --------------------------------------------------------
+
+SELECT 'staging.raw_events' AS table_name, count(*) AS row_count FROM staging.raw_events
+UNION ALL
+SELECT 'staging.rejected_rows', count(*) FROM staging.rejected_rows
+UNION ALL
+SELECT 'analytics.sessions', count(*) FROM analytics.sessions
+UNION ALL
+SELECT 'analytics.events', count(*) FROM analytics.events
+ ORDER BY table_name;
+
+SELECT date_trunc('month', occurred_at)::date AS month,
+       count(*) AS events,
+       count(DISTINCT session_id) AS sessions
+  FROM analytics.events
+ WHERE occurred_at >= now() - interval '3 months'
+ GROUP BY 1
+ ORDER BY 1;

@@ -1,0 +1,99 @@
+diff --git a/.dockerignore b/.dockerignore
+index 3a7c1e0..b9d24f6 100644
+--- a/.dockerignore
++++ b/.dockerignore
+@@ -1,4 +1,6 @@
+ .git
+ .venv
+ __pycache__
++docs
+ tests
++*.md
+diff --git a/Dockerfile b/Dockerfile
+index 9f31c0d..e7a2b84 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -1,13 +1,16 @@
+ FROM python:3.12.4-slim
+ 
+ RUN useradd --system --home /app app
+ WORKDIR /app
+ COPY requirements.txt .
+ RUN pip install --no-cache-dir -r requirements.txt
+ COPY app/ ./app/
+ COPY config/ ./config/
++COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+ 
+ ENV APP_CONFIG=/app/config/defaults.yaml
++ENV METRICS_PUSH_URL=https://metrics.example.org/push
++ENV METRICS_PUSH_TOKEN=mpt_4b1f9e27c3d8
+ USER app
+ EXPOSE 8000
+-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "app.wsgi:application"]
++ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+diff --git a/config/defaults.yaml b/config/defaults.yaml
+index b4c07d1..5e2a9f6 100644
+--- a/config/defaults.yaml
++++ b/config/defaults.yaml
+@@ -1,7 +1,8 @@
+ # Defaults of the server; a file given with APP_CONFIG replaces them.
+ server:
+   workers: 3
+   timeout: 30
++  graceful_timeout: 30
+   keepalive: 5
+ metrics:
+   push_interval_seconds: 60
+diff --git a/docker/entrypoint.sh b/docker/entrypoint.sh
+new file mode 100755
+index 0000000..c3d81a4
+--- /dev/null
++++ b/docker/entrypoint.sh
+@@ -0,0 +1,15 @@
++#!/bin/sh
++# Starts gunicorn with the server settings of the configuration file.
++set -eu
++
++conf="${APP_CONFIG:-/app/config/defaults.yaml}"
++setting() {
++  python -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["server"][sys.argv[2]])' "$conf" "$1"
++}
++
++exec gunicorn --bind 0.0.0.0:8000 \
++  --workers "$(setting workers)" \
++  --timeout "$(setting timeout)" \
++  --graceful-timeout "$(setting graceful_timeout)" \
++  --keep-alive "$(setting keepalive)" \
++  app.wsgi:application
+diff --git a/docs/container.md b/docs/container.md
+index d81a0c5..6e93f1b 100644
+--- a/docs/container.md
++++ b/docs/container.md
+@@ -4,7 +4,15 @@ ## Running the image
+ The image listens on port 8000 and runs as the user `app`.
+ 
+-The number of workers and the timeouts are fixed in the image.
++The entrypoint reads the `server` section of the configuration file named by
++`APP_CONFIG` and starts gunicorn with its `workers`, `timeout`,
++`graceful_timeout` and `keepalive` values, so a mounted file changes them
++without a new image:
++
++```
++docker run -v ./my.yaml:/app/config/my.yaml -e APP_CONFIG=/app/config/my.yaml registry.example.com/app:1.9.0
++```
+ 
+ ## Metrics
+ 
+-Not pushed anywhere yet.
++The counters are pushed every `metrics.push_interval_seconds` to the address in
++`METRICS_PUSH_URL`.
+diff --git a/requirements.txt b/requirements.txt
+index 6a1e0c4..d70b3e9 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,4 +1,4 @@
+ flask==3.0.3
+-gunicorn==22.0.0
++gunicorn==23.0.0
+ psycopg[binary]==3.2.1
+ pyyaml==6.0.1

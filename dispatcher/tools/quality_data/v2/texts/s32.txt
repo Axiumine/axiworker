@@ -1,0 +1,57 @@
+# Fareboard: dependency upgrade plan, third quarter of 2026
+
+Owner: Dario. Agreed in the platform meeting of 2026-06-25. Work starts on 2026-07-06, and
+everything on this plan must be in production before the autumn code freeze on 2026-09-18.
+
+## Where we are
+
+| Component | In production | Latest | Support of our version |
+|---|---|---|---|
+| Java runtime | JDK 17 | JDK 25 | image patched by the vendor until October 2026 |
+| netloom (HTTP client) | 4.9 | 5.2 | 4.x gets security fixes only |
+| pgwire (database driver) | 42.6.1 | 42.7.4 | - |
+| kafkalite (event client) | 3.8 | 4.1 | 3.x supported through 2027 |
+
+## Order of the upgrades
+
+One at a time, and each one goes through the canary (10% of the traffic for 48 hours)
+before the next one starts.
+
+1. Runtime: JDK 17 to JDK 21. First, because netloom 5 needs at least that. We do not go
+   to JDK 25: the vendor of our base image ships it only from November, after the freeze.
+   CI has built on the new runtime since May, with 3 tests disabled that depend on the old
+   date formatting; fixing them is part of this step.
+2. netloom: 4.9 to 5.2. We skip 5.0 and 5.1 on purpose: 5.0 has the connection reuse bug
+   NL-771, and 5.1 fixed it only for HTTP/2.
+3. pgwire: 42.6.1 to 42.7.4. A patch-level change with no change of the API. It goes last
+   because it is the easiest to roll back and nothing waits for it.
+
+## Main risk
+
+The netloom step. In 4.x a client opens as many connections to one host as it has
+requests. 5.x adds a limit, maxConnectionsPerHost, with a default of 16. Fareboard sends
+bursts of 200 parallel price requests to the same supplier host; with the default they
+would queue inside the client, and the 2-second budget of a search would be missed. We
+set maxConnectionsPerHost for every supplier ourselves (first guess: 64) and load-test it
+before the canary. The other two steps showed no surprise in the test environment.
+
+## Rollback
+
+Each step is one deploy and is undone by deploying the image before it. The canary is
+rolled back automatically when its error rate is above 0.5% for five minutes.
+
+## Deferred
+
+kafkalite 3.8 to 4.1 is NOT part of this plan. Version 4 changes the format in which
+offsets are stored and needs a change agreed with the two teams that read our topics. It
+is deferred to the fourth quarter and gets a plan of its own. Since 3.x is supported
+through 2027 there is no pressure.
+
+## Calendar
+
+| Step | Start | In production by |
+|---|---|---|
+| Runtime | 2026-07-06 | 2026-07-24 |
+| netloom | 2026-07-27 | 2026-08-21 |
+| pgwire | 2026-08-24 | 2026-09-04 |
+| Buffer | | 2026-09-18 |

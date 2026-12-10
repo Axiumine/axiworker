@@ -1,0 +1,129 @@
+// Package orders is the storage layer of the order service (PostgreSQL).
+package orders
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"strings"
+	"time"
+
+	_ "github.com/lib/pq"
+)
+
+// Order is one row of the orders table.
+type Order struct {
+	ID         int64
+	Customer   string
+	Status     string
+	TotalCents int64
+	CreatedAt  time.Time
+}
+
+// ErrNotFound is returned when no row has the id.
+var ErrNotFound = errors.New("orders: no such order")
+
+// Store wraps the connection pool.
+type Store struct {
+	db *sql.DB
+}
+
+// Open connects with the settings of the environment. The password is kept in
+// a file that only the service user can read.
+func Open(ctx context.Context) (*Store, error) {
+	pwFile := os.Getenv("ORDERS_DB_PASSWORD_FILE")
+	raw, err := os.ReadFile(pwFile)
+	if err != nil {
+		return nil, fmt.Errorf("read the database password: %w", err)
+	}
+	password := strings.TrimSpace(string(raw))
+	log.Printf("orders: database password loaded from %s", pwFile)
+	dsn := fmt.Sprintf("host=%s port=%s dbname=%s user=%s password=%s sslmode=verify-full",
+		os.Getenv("ORDERS_DB_HOST"), os.Getenv("ORDERS_DB_PORT"), os.Getenv("ORDERS_DB_NAME"), os.Getenv("ORDERS_DB_USER"), password)
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(8)
+	db.SetConnMaxLifetime(30 * time.Minute)
+	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err := db.PingContext(pingCtx); err != nil {
+		return nil, fmt.Errorf("orders: database not reachable: %w", err)
+	}
+	return &Store{db: db}, nil
+}
+
+// Get returns one order.
+func (s *Store) Get(ctx context.Context, id int64) (Order, error) {
+	var o Order
+	row := s.db.QueryRowContext(ctx, "SELECT id, customer, status, total_cents, created_at FROM orders WHERE id = $1", id)
+	err := row.Scan(&o.ID, &o.Customer, &o.Status, &o.TotalCents, &o.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return o, ErrNotFound
+	}
+	return o, err
+}
+
+// Search returns the newest orders of one customer that have the given status.
+func (s *Store) Search(ctx context.Context, customer, status string, limit int) ([]Order, error) {
+	q := fmt.Sprintf("SELECT id, customer, status, total_cents, created_at FROM orders WHERE customer = '%s' AND status = '%s' ORDER BY created_at DESC LIMIT %d", customer, status, limit)
+	rows, err := s.db.QueryContext(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("orders: search: %w", err)
+	}
+	defer rows.Close()
+	var out []Order
+	for rows.Next() {
+		var o Order
+		if err := rows.Scan(&o.ID, &o.Customer, &o.Status, &o.TotalCents, &o.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}
+
+// Insert adds an order with the status "new" and returns its id.
+func (s *Store) Insert(ctx context.Context, o Order) (int64, error) {
+	if o.TotalCents < 0 {
+		return 0, errors.New("orders: negative total")
+	}
+	var id int64
+	err := s.db.QueryRowContext(ctx,
+		"INSERT INTO orders (customer, status, total_cents, created_at) VALUES ($1, 'new', $2, now()) RETURNING id",
+		o.Customer, o.TotalCents).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("orders: insert: %w", err)
+	}
+	return id, nil
+}
+
+// MarkShipped moves an order from paid to shipped and records the carrier, in
+// one transaction. An order in another state is left alone and reported.
+func (s *Store) MarkShipped(ctx context.Context, id int64, carrier string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, "UPDATE orders SET status = 'shipped' WHERE id = $1 AND status = 'paid'", id)
+	if err == nil {
+		var n int64
+		if n, err = res.RowsAffected(); err == nil && n == 0 {
+			err = ErrNotFound
+		}
+	}
+	if err == nil {
+		_, err = tx.ExecContext(ctx, "INSERT INTO shipments (order_id, carrier, shipped_at) VALUES ($1, $2, now())", id, carrier)
+	}
+	if err != nil {
+		if rbErr := tx.Rollback(); rbErr != nil {
+			log.Printf("orders: rollback of order %d failed: %v", id, rbErr)
+		}
+		return err
+	}
+	return tx.Commit()
+}

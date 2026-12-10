@@ -1,0 +1,25 @@
+# edge-1 request log. queue_wait_ms: time in the queue of the edge; duration_ms: time in the upstream; upstream_timeout_ms=30000 max_queue=200
+2026-12-10T14:00:00Z edge-1 route=/render status=200 queue_wait_ms=12 duration_ms=412 bytes_out=18211 upstream=app-a:5001
+2026-12-10T14:00:01Z edge-1 route=/render status=200 queue_wait_ms=8 duration_ms=388 bytes_out=17604 upstream=app-b:5001
+2026-12-10T14:00:04Z edge-1 route=/thumb status=200 queue_wait_ms=3 duration_ms=41 bytes_out=502 upstream=app-a:5001
+2026-12-10T14:00:06Z edge-1 route=/render status=200 queue_wait_ms=600 duration_ms=420 bytes_out=18090 upstream=app-a:5001
+2026-12-10T14:00:07Z edge-1 route=/export status=202 queue_wait_ms=5 duration_ms=88 bytes_out=64 upstream=app-c:5002
+2026-12-10T14:00:09Z edge-1 route=/render status=200 queue_wait_ms=6100 duration_ms=401 bytes_out=18112 upstream=app-b:5001
+2026-12-10T14:00:13Z edge-1 route=/thumb status=200 queue_wait_ms=4 duration_ms=38 bytes_out=498 upstream=app-b:5001
+2026-12-10T14:00:15Z edge-1 route=/render status=200 queue_wait_ms=18204 duration_ms=433 bytes_out=17988 upstream=app-a:5001
+2026-12-10T14:00:15Z edge-1 route=/render status=200 queue_wait_ms=41188 duration_ms=409 bytes_out=18240 upstream=app-b:5001
+2026-12-10T14:00:17Z edge-1 route=/render status=200 queue_wait_ms=59800 duration_ms=415 bytes_out=18004 upstream=app-a:5001
+2026-12-10T14:00:18Z edge-1 route=/status status=200 queue_wait_ms=0 duration_ms=1 bytes_out=17 upstream=-
+2026-12-10T14:00:19Z edge-1 route=/thumb status=404 queue_wait_ms=2 duration_ms=6 bytes_out=71 upstream=app-a:5001
+2026-12-10T14:00:22Z edge-1 route=/render status=200 queue_wait_ms=22118 duration_ms=392 bytes_out=17811 upstream=app-b:5001
+2026-12-10T14:00:23Z edge-1 route=/render status=200 queue_wait_ms=3012 duration_ms=404 bytes_out=18120 upstream=app-a:5001
+2026-12-10T14:00:28Z edge-1 route=/export status=202 queue_wait_ms=4 duration_ms=91 bytes_out=64 upstream=app-c:5002
+2026-12-10T14:00:31Z edge-1 route=/render status=429 queue_wait_ms=0 duration_ms=0 bytes_out=58 upstream=-
+2026-12-10T14:00:32Z edge-1 route=/thumb status=200 queue_wait_ms=5 duration_ms=44 bytes_out=511 upstream=app-b:5001
+2026-12-10T14:00:34Z edge-1 route=/render status=200 queue_wait_ms=140 duration_ms=398 bytes_out=18201 upstream=app-a:5001
+2026-12-10T14:00:37Z edge-1 route=/export/e-5003 status=200 queue_wait_ms=3 duration_ms=1204 bytes_out=5120044 upstream=app-c:5002
+2026-12-10T14:00:40Z edge-1 route=/render status=200 queue_wait_ms=9 duration_ms=411 bytes_out=18033 upstream=app-b:5001
+2026-12-10T14:00:44Z edge-1 route=/thumb status=204 queue_wait_ms=2 duration_ms=12 bytes_out=0 upstream=app-a:5001
+2026-12-10T14:00:47Z edge-1 route=/render status=200 queue_wait_ms=11 duration_ms=407 bytes_out=18150 upstream=app-a:5001
+2026-12-10T14:00:50Z edge-1 route=/status status=200 queue_wait_ms=0 duration_ms=1 bytes_out=17 upstream=-
+2026-12-10T14:00:53Z edge-1 route=/render status=200 queue_wait_ms=7 duration_ms=396 bytes_out=17940 upstream=app-b:5001

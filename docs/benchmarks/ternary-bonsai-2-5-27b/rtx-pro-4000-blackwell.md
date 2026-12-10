@@ -72,21 +72,23 @@ p95 latency, the slowest 5% of requests (lower is better):
 | 4 | 28.3 s | 21.7 s |
 | 8 | 59.3 s | 42.6 s |
 
-### Quality
+### Quality (dataset v1)
 
 How good the answers are, not how fast: dataset v1 of `dispatcher/tools/quality_bench.py`, run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
 
-| Job | Measure | Score |
-|---|---|---|
-| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 48.9% (23 of 47) |
-| Checklist | precision of `yes`: the flags that were right | 100.0% (23 of 23) |
-| Checklist | `unsure` answers | 0.0% (0 of 203) |
-| Classify | right label | 0.0% (0 of 40) |
-| Summarize | planted facts kept | 18.9% (14 of 74) |
-| Summarize | names and numbers that are not in the source (lower is better) | 13.3% (2 of 15) |
-| Summarize | within the word limit | 3 of 12 |
-| Not found | said so when the text did not hold the answer | 80.0% (16 of 20) |
-| Not found | right value when the text held it | 83.3% (10 of 12) |
+| Job | Measure | Score | 95% interval |
+|---|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 48.9% (23 of 47) | 35.3% to 62.8% |
+| Checklist | precision of `yes`: the flags that were right | 100.0% (23 of 23) | 85.7% to 100.0% |
+| Checklist | `unsure` answers | 0.0% (0 of 203) | 0.0% to 1.9% |
+| Classify | right label | 0.0% (0 of 40) | 0.0% to 8.8% |
+| Summarize | planted facts kept | 18.9% (14 of 74) | 11.6% to 29.3% |
+| Summarize | names and numbers that are not in the source (lower is better) | 13.3% (2 of 15) | 3.7% to 37.9% |
+| Summarize | within the word limit | 3 of 12 | - |
+| Not found | said so when the text did not hold the answer | 80.0% (16 of 20) | 58.4% to 91.9% |
+| Not found | right value when the text held it | 83.3% (10 of 12) | 55.2% to 95.3% |
+
+The 95% interval is how far a score could move on another set of items of the same size (a Wilson interval on the number of items; the questions about one text are not independent, so the true range is somewhat wider). Two models whose intervals overlap widely are not told apart by this dataset.
 
 Checklist mistakes (a missed `yes`, or a `yes` that was wrong) by kind of text: code 11.8% (15 of 127), diff 11.8% (4 of 34), log 11.9% (5 of 42); by length of the text: under 3,000 characters 8.6% (3 of 35), 3,000 to 6,000 characters 12.6% (15 of 119), over 6,000 characters 12.2% (6 of 49).
 
@@ -116,22 +118,24 @@ An empty answer is what a model that thinks first gives: its thoughts use up the
 
 - **Quality (dataset v1):** recall of `yes` 95.7%, precision of `yes` 95.7%, right label 90.0%, planted facts kept 97.3%, invented 8.9%, said "not found" when it was not there 100.0%.
 
-### Quality
+### Quality (dataset v1)
 
 How good the answers are, not how fast: dataset v1 of `dispatcher/tools/quality_bench.py`, run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
 
-| Job | Measure | Score |
-|---|---|---|
-| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 95.7% (45 of 47) |
-| Checklist | precision of `yes`: the flags that were right | 95.7% (45 of 47) |
-| Checklist | `unsure` answers | 0.0% (0 of 203) |
-| Checklist | another answer when asked twice (lower is better) | 0.0% (0 of 203) |
-| Classify | right label | 90.0% (36 of 40) |
-| Summarize | planted facts kept | 97.3% (72 of 74) |
-| Summarize | names and numbers that are not in the source (lower is better) | 8.9% (8 of 90) |
-| Summarize | within the word limit | 12 of 12 |
-| Not found | said so when the text did not hold the answer | 100.0% (20 of 20) |
-| Not found | right value when the text held it | 100.0% (12 of 12) |
+| Job | Measure | Score | 95% interval |
+|---|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 95.7% (45 of 47) | 85.7% to 98.8% |
+| Checklist | precision of `yes`: the flags that were right | 95.7% (45 of 47) | 85.7% to 98.8% |
+| Checklist | `unsure` answers | 0.0% (0 of 203) | 0.0% to 1.9% |
+| Checklist | another answer when asked twice (lower is better) | 0.0% (0 of 203) | 0.0% to 1.9% |
+| Classify | right label | 90.0% (36 of 40) | 76.9% to 96.0% |
+| Summarize | planted facts kept | 97.3% (72 of 74) | 90.7% to 99.3% |
+| Summarize | names and numbers that are not in the source (lower is better) | 8.9% (8 of 90) | 4.6% to 16.6% |
+| Summarize | within the word limit | 12 of 12 | - |
+| Not found | said so when the text did not hold the answer | 100.0% (20 of 20) | 83.9% to 100.0% |
+| Not found | right value when the text held it | 100.0% (12 of 12) | 75.7% to 100.0% |
+
+The 95% interval is how far a score could move on another set of items of the same size (a Wilson interval on the number of items; the questions about one text are not independent, so the true range is somewhat wider). Two models whose intervals overlap widely are not told apart by this dataset.
 
 Checklist mistakes (a missed `yes`, or a `yes` that was wrong) by kind of text: code 0.8% (1 of 127), diff 2.9% (1 of 34), log 4.8% (2 of 42); by length of the text: under 3,000 characters 0.0% (0 of 35), 3,000 to 6,000 characters 1.7% (2 of 119), over 6,000 characters 4.1% (2 of 49).
 5 of 156 `no` answers came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).

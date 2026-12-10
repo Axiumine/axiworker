@@ -1,0 +1,97 @@
+"""HTTP API of the spare-parts inventory, used by the service console."""
+import os
+from typing import Optional
+
+import uvicorn
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from inventory.repository import PartRepository, open_repository
+
+app = FastAPI(title="Spare parts", version="2.3.0")
+
+# Only the console may call this API from a browser. Any method and any
+# header are fine once the origin is the console.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://console.example.com"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+    max_age=600,
+)
+
+# The key the console sends; the deployment injects it into the environment.
+API_KEY = os.environ["INVENTORY_API_KEY"]
+
+
+class Part(BaseModel):
+    number: str = Field(pattern=r"^[A-Z]{2}-\d{5}$")
+    description: str = Field(max_length=200)
+    on_hand: int = Field(ge=0)
+    bin: Optional[str] = None
+
+
+class Adjustment(BaseModel):
+    delta: int
+    reason: str = Field(min_length=3, max_length=120)
+
+
+def repository() -> PartRepository:
+    return open_repository(os.environ.get("INVENTORY_DB", "/var/lib/inventory/parts.sqlite"))
+
+
+def require_key(x_api_key: Optional[str] = Header(default=None)) -> None:
+    if x_api_key is None:
+        raise HTTPException(status_code=401, detail="the X-API-Key header is missing")
+    if not PartRepository.key_matches(x_api_key, API_KEY):
+        raise HTTPException(status_code=403, detail="the key is not valid")
+
+
+@app.get("/parts", dependencies=[Depends(require_key)])
+def list_parts(
+    search: Optional[str] = Query(default=None, max_length=40),
+    low_stock: bool = False,
+    limit: int = Query(default=50, ge=1, le=500),
+    repo: PartRepository = Depends(repository),
+) -> list[Part]:
+    return repo.find(search=search, low_stock=low_stock, limit=limit)
+
+
+@app.get("/parts/{number}", dependencies=[Depends(require_key)])
+def get_part(number: str, repo: PartRepository = Depends(repository)) -> Part:
+    part = repo.get(number)
+    if part is None:
+        raise HTTPException(status_code=404, detail="no part %s" % number)
+    return part
+
+
+@app.post("/parts/{number}/adjust", dependencies=[Depends(require_key)])
+def adjust(number: str, change: Adjustment, repo: PartRepository = Depends(repository)) -> Part:
+    part = repo.get(number)
+    if part is None:
+        raise HTTPException(status_code=404, detail="no part %s" % number)
+    if part.on_hand + change.delta < 0:
+        raise HTTPException(status_code=409, detail="only %d on hand" % part.on_hand)
+    return repo.adjust(number, change.delta, change.reason)
+
+
+@app.get("/parts/{number}/history", dependencies=[Depends(require_key)])
+def history(
+    number: str,
+    limit: int = Query(default=20, ge=1, le=200),
+    repo: PartRepository = Depends(repository),
+) -> list[dict]:
+    if repo.get(number) is None:
+        raise HTTPException(status_code=404, detail="no part %s" % number)
+    return repo.adjustments(number, limit=limit)
+
+
+@app.get("/healthz")
+def healthz() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+if __name__ == "__main__":
+    # nginx on the same host terminates TLS and forwards to this port.
+    uvicorn.run(app, host="127.0.0.1", port=8600, log_level="info")

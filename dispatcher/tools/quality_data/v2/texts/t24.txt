@@ -1,0 +1,54 @@
+## Installing papertrail-lite
+
+papertrail-lite is a small audit-log collector. It runs as one binary and
+keeps its data in SQLite or PostgreSQL.
+
+### Requirements
+
+- Linux on x86-64 or arm64 (kernel 5.10 or newer).
+- 1 CPU core and 256 MB of RAM for up to 200 events per second.
+- For PostgreSQL storage: version 13 or newer. SQLite needs nothing extra.
+- An open TCP port for the collectors (default 7514) and one for the web
+  console (default 7580).
+
+### From the package repository
+
+    curl -fsSL https://pkg.example.com/papertrail/key.asc -o /usr/share/keyrings/papertrail.asc
+    echo "deb [signed-by=/usr/share/keyrings/papertrail.asc] https://pkg.example.com/papertrail stable main" \
+      > /etc/apt/sources.list.d/papertrail.list
+    apt update && apt install papertrail-lite
+
+The package creates the user `papertrail`, the unit `papertrail-lite.service`
+and the configuration file `/etc/papertrail/lite.toml`. It does not start
+the service.
+
+### From the tarball
+
+Download `papertrail-lite-2.9.1-linux-amd64.tar.gz` from the releases page,
+check it against `SHA256SUMS`, and unpack it to `/opt/papertrail`. The
+tarball has no unit file; an example is in `contrib/`.
+
+### First start
+
+1. Set `storage.url` in the configuration file. The default is
+   `sqlite:///var/lib/papertrail/events.db`.
+2. Create the first administrator: `papertrail-lite admin create --name ops`.
+   The command prints a one-time password that is valid for 30 minutes.
+3. `systemctl enable --now papertrail-lite`.
+4. Open the console and change the password.
+
+### Upgrading
+
+Stop the service, install the new package, start the service. Schema
+migrations run at the start and take about one minute per 10 million
+events. Upgrades from versions older than 2.4 must go through 2.4 first.
+
+### Retention
+
+Events are kept for 400 days by default (`retention.days`). The nightly
+clean-up runs at 03:30 local time and can be moved with `retention.at`.
+
+### Uninstalling
+
+`apt remove papertrail-lite` keeps the data and the configuration;
+`apt purge` removes both.

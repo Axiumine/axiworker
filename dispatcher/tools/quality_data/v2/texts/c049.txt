@@ -1,0 +1,170 @@
+"""Scrapes the status pages of the print servers and exposes them as metrics.
+
+Every print server publishes a small text page (key=value lines and one line
+with a Python-style list of the queues). This collector fetches the pages of
+all servers listed in the inventory, turns them into samples and serves them
+in the Prometheus text format on a local port.
+"""
+import ast
+import logging
+import os
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import requests
+
+log = logging.getLogger("printmetrics")
+
+INVENTORY_URL = os.environ.get("PRINT_INVENTORY_URL", "https://assets.example.com/api/print-servers")
+CA_BUNDLE = os.environ.get("PRINT_CA_BUNDLE", "/etc/ssl/certs/company-ca.pem")
+SCRAPE_INTERVAL = int(os.environ.get("PRINT_SCRAPE_INTERVAL", "60"))
+LISTEN_PORT = int(os.environ.get("PRINT_METRICS_PORT", "9488"))
+
+
+class Sample:
+    """One metric value with its labels."""
+
+    def __init__(self, name, value, labels=()):
+        self.name = name
+        self.value = float(value)
+        self.labels = tuple(labels)
+
+    def render(self):
+        if not self.labels:
+            return "%s %g" % (self.name, self.value)
+        inside = ",".join('%s="%s"' % (k, str(v).replace('"', "'")) for k, v in self.labels)
+        return "%s{%s} %g" % (self.name, inside, self.value)
+
+
+def new_session():
+    """A session that checks the servers against the company authority."""
+    session = requests.Session()
+    session.verify = CA_BUNDLE
+    session.headers["User-Agent"] = "printmetrics/1.4"
+    return session
+
+
+def fetch_inventory(session):
+    """The host names of the print servers, from the asset database."""
+    response = session.get(INVENTORY_URL, timeout=10)
+    response.raise_for_status()
+    return sorted(entry["host"] for entry in response.json() if entry.get("active"))
+
+
+def parse_status(text):
+    """The key=value lines of a status page as a dict; the queues line becomes a list.
+
+    A page looks like this:
+
+        uptime_s=86412
+        jobs_done=1930
+        jobs_failed=4
+        todo_count=7
+        queues=['color-a3', 'mono-a4', 'labels']
+    """
+    values = {}
+    for line in text.splitlines():
+        key, sep, raw = line.strip().partition("=")
+        if not sep:
+            continue
+        if key == "queues":
+            try:
+                parsed = ast.literal_eval(raw)
+            except (ValueError, SyntaxError):
+                log.warning("unreadable queues line: %r", raw[:80])
+                parsed = []
+            values[key] = [str(q) for q in parsed] if isinstance(parsed, (list, tuple)) else []
+        else:
+            try:
+                values[key] = float(raw)
+            except ValueError:
+                log.debug("ignoring non-numeric value of %s", key)
+    return values
+
+
+def samples_for(host, status, extra_labels=None):
+    """The samples of one server. todo_count is what the server calls its waiting jobs."""
+    labels = [("server", host)]
+    if extra_labels:
+        labels.extend(sorted(extra_labels.items()))
+    out = [
+        Sample("print_up", 1, labels),
+        Sample("print_uptime_seconds", status.get("uptime_s", 0), labels),
+        Sample("print_jobs_done_total", status.get("jobs_done", 0), labels),
+        Sample("print_jobs_failed_total", status.get("jobs_failed", 0), labels),
+        Sample("print_jobs_waiting", status.get("todo_count", 0), labels),
+    ]
+    for queue in status.get("queues", []):
+        out.append(Sample("print_queue_info", 1, labels + [("queue", queue)]))
+    return out
+
+
+def scrape_one(session, host):
+    url = "https://%s/status.txt" % host
+    started = time.monotonic()
+    try:
+        response = session.get(url, timeout=5)
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        log.warning("%s: scrape failed: %s", host, exc.__class__.__name__)
+        return [Sample("print_up", 0, [("server", host)])]
+    took = time.monotonic() - started
+    return samples_for(host, parse_status(response.text)) + [Sample("print_scrape_seconds", took, [("server", host)])]
+
+
+class Collector:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.page = "# no scrape has finished yet\n"
+        self.session = new_session()
+
+    def run_forever(self):
+        while True:
+            started = time.monotonic()
+            try:
+                hosts = fetch_inventory(self.session)
+                samples = [s for host in hosts for s in scrape_one(self.session, host)]
+                samples.append(Sample("print_servers_known", len(hosts)))
+                page = "\n".join(s.render() for s in samples) + "\n"
+                with self.lock:
+                    self.page = page
+            except Exception:
+                log.exception("scrape round failed, keeping the last page")
+            time.sleep(max(1.0, SCRAPE_INTERVAL - (time.monotonic() - started)))
+
+    def current(self):
+        with self.lock:
+            return self.page
+
+
+def make_handler(collector):
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/metrics":
+                self.send_error(404)
+                return
+            body = collector.current().encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; version=0.0.4")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, fmt, *args):
+            log.debug("metrics request: " + fmt, *args)
+
+    return Handler
+
+
+def main():
+    logging.basicConfig(level=os.environ.get("PRINT_LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
+    collector = Collector()
+    threading.Thread(target=collector.run_forever, name="scraper", daemon=True).start()
+    server = ThreadingHTTPServer(("127.0.0.1", LISTEN_PORT), make_handler(collector))
+    log.info("serving metrics on 127.0.0.1:%d, scraping every %d s", LISTEN_PORT, SCRAPE_INTERVAL)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

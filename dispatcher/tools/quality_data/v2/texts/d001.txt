@@ -1,0 +1,103 @@
+diff --git a/dispatcher/tests/test_slot_bench.py b/dispatcher/tests/test_slot_bench.py
+--- a/dispatcher/tests/test_slot_bench.py
++++ b/dispatcher/tests/test_slot_bench.py
+@@ -158,6 +158,14 @@ class SlotBenchTest(unittest.TestCase):
+         _, prompts, _ = self.bench("--slots", "1", "--shared-prefix")
+         self.assertTrue(all(p["cache"] is True for p in prompts if "Warm up" not in p["p"]))
+ 
++    def test_cpu_mode_names_the_cpu_and_starts_the_engine_without_gpu_layers(self):
++        report, _, _ = self.bench("--cpu", "8", "--slots", "1")
++        hw = report["hardware"]
++        self.assertIn("(CPU, 8 threads)", hw["gpu"])
++        self.assertNotIn("Fake GPU", hw["gpu"])
++        self.assertTrue(hw["cpu_only"])
++        self.assertEqual(report["runs"][0]["slots"], 1)
++
+     def test_slots_limit_the_requests_in_the_engine_at_once(self):
+         _, prompts, _ = self.bench("--slots", "1")
+         self.assertEqual(max(p["peak"] for p in prompts), 1)
+diff --git a/dispatcher/tools/slot_bench.py b/dispatcher/tools/slot_bench.py
+--- a/dispatcher/tools/slot_bench.py
++++ b/dispatcher/tools/slot_bench.py
+@@ -42,16 +42,37 @@ QUESTIONS = ("Does this text contain a hard-coded password, API key or token?",
+              "Does this text swallow an exception silently?", "Does this text contain a shell command with sudo?")
+ 
+ 
+-def hardware(engine, run_as="", version=None):
++def cpu_info(threads):
++    """CPU model, thread count and RAM for a CPU-only engine (bitnet.cpp): stored in the same fields as a GPU, so the pages need no change."""
++    name = "unknown CPU"
++    try:
++        with open("/proc/cpuinfo") as f:
++            name = next((ln.split(":", 1)[1].strip() for ln in f if ln.startswith("model name")), name)
++    except OSError:
++        pass
++    mem = ""
++    try:
++        with open("/proc/meminfo") as f:
++            kb = int(next(ln for ln in f if ln.startswith("MemTotal")).split()[1])
++        mem = "%d GiB RAM" % round(kb / 1048576)
++    except (OSError, StopIteration, ValueError):
++        pass
++    return {"gpu": "%s (CPU, %d threads)" % (name, threads), "gpu_memory": mem or "system RAM", "driver": "-", "cpu_only": True}
++
++
++def hardware(engine, run_as="", version=None, cpu_threads=0):
+     """GPU model, memory and driver, and the engine's version line: what makes results comparable. No host name, user name, path or address.
+     version: a text given by the user (attach mode): the engine is not run then."""
+     info = {}
+-    try:
+-        out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader"], capture_output=True, text=True, timeout=15).stdout
+-        name, mem, drv = [x.strip() for x in out.splitlines()[0].split(",")]
+-        info.update({"gpu": name, "gpu_memory": mem, "driver": drv})
+-    except Exception:
+-        info["gpu"] = "unknown (nvidia-smi not available)"
++    if cpu_threads:
++        info.update(cpu_info(cpu_threads))
++    else:
++        try:
++            out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader"], capture_output=True, text=True, timeout=15).stdout
++            name, mem, drv = [x.strip() for x in out.splitlines()[0].split(",")]
++            info.update({"gpu": name, "gpu_memory": mem, "driver": drv})
++        except Exception:
++            info["gpu"] = "unknown (nvidia-smi not available)"
+     if version is not None:
+         info["engine_version"] = version[:120] or "unknown"
+         return info
+@@ -150,15 +171,15 @@ def request(url, prompt, max_tokens, cache_prompt=True, model="bench", key=""):
+         raise RuntimeError("the answer has no usage.prompt_tokens / usage.completion_tokens")
+ 
+ 
+-def run(target, text, mode, case, clients, per, shared):
++def run(target, text, mode, case, clients, per, shared, chunk_chars=9000):
+     """target: {"url", "model", "key", "cache": True/False, or None to send no cache_prompt field}."""
+     url = target["url"]
+     lat, toks, outs, errors, lock = [], [], [], [], threading.Lock()
+     max_tokens = 4 if mode == "yesno" else 300
+ 
+     def chunk(rng):
+-        s = rng.randrange(0, len(text) - 9000)
+-        return text[s:s + 9000]
++        s = rng.randrange(0, len(text) - chunk_chars)
++        return text[s:s + chunk_chars]
+ 
+     def worker(i):
+         # one seed per (case, client): no two requests of a whole benchmark share a chunk, so the engine's prompt cache cannot make a
+@@ -200,7 +221,7 @@ def sweep(target, text, a, result, vram):
+     """Run every --clients case against target, add the numbers to result; vram() gives the engine's GPU memory in MiB or None."""
+     peak = result["vram_mib_after_warmup"]
+     for case, c in enumerate(int(x) for x in a.clients.split(",")):
+-        result["clients_%d" % c] = run(target, text, a.mode, case, c, a.per, a.shared_prefix)
++        result["clients_%d" % c] = run(target, text, a.mode, case, c, a.per, a.shared_prefix, a.chunk_chars)
+         peak = max(peak or 0, vram() or 0) or None
+     result["vram_mib_peak"] = peak
+ 
+@@ -232,7 +253,7 @@ def attach_main(a, text):
+             sys.exit("a label (engine name, version, settings, model name) holds the attach address or the key: the report must not")
+     target = {"url": url, "model": a.request_model, "key": key, "cache": None}
+     try:
+-        request(url, text[:9000] + "\nWarm up. Answer in one line.", 8, None, a.request_model, key)
++        request(url, text[:a.chunk_chars] + "\nWarm up. Answer in one line.", 8, None, a.request_model, key)
+     except Exception as e:
+         sys.exit("the warm-up request failed: %s: %s" % (type(e).__name__, e))
+     vram = (lambda: vram_of_pid(a.vram_pid)) if a.vram_pid else (lambda: None)

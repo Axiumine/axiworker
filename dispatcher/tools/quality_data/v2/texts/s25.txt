@@ -1,0 +1,49 @@
+Design note: where to enforce the rate limits of the tenants
+Ticket: PLAT-618        Date: 2026-05-18        Author: Sofie        Status: decided
+
+Problem
+-------
+Every tenant has a request rate in its contract (for most: 600 requests per minute). Today
+each of the 12 gateway instances enforces the limit on its own with a local token bucket,
+so a tenant whose traffic is spread evenly can send up to 12 times its limit. Two tenants
+did so in April, and the search cluster behind the gateway fell over.
+
+Options
+-------
+Option A: local buckets that gossip. Every gateway keeps its token bucket and tells the
+others every 200 ms how many tokens it used. No new component and almost no latency: we
+measured 0.2 ms added at p99. But the counts are always a little old. In the load test a
+tenant at its limit got slightly more requests through than allowed, and during a simulated
+network partition between two zones the over-admission reached 30%.
+
+Option B: a central counter. The gateways ask a small service, limitd, before they pass a
+request on. limitd keeps a sliding window for every tenant in memory and runs as three
+replicas with a leader. The count is exact. The price is one more network hop: 1.8 ms
+added at p99 in the same load test, well inside the 5 ms that the gateway may spend on
+policy checks. It is also one more thing that can fail.
+
+Option C, a quota that is simply divided by the number of gateways, was dropped early: it
+punishes tenants whose traffic is uneven, and it needs no further discussion here.
+
+Decision
+--------
+We go with Option B. The limit is part of the contract, and after April we want it to be
+exact more than we want the last millisecond. The over-admission of Option A during a
+partition comes in the very situation in which the backends are in trouble already.
+
+To keep limitd from becoming a single point of failure, the gateway fails open in a
+bounded way: when limitd does not answer within 20 ms, the gateway falls back to its local
+bucket for 10 seconds and then asks again. An outage of limitd therefore degrades to what
+we have today, not to an outage of the API.
+
+What we do not do: the window is kept in memory only. After a leader change a tenant may
+get one extra window. Writing the counts to disk was judged not worth the write load.
+
+Next steps
+----------
+- 2026-06-01: limitd runs in shadow mode. It counts, and logs what it would reject; the
+  local buckets still decide.
+- 2026-06-22: enforcement is switched to limitd, tenant by tenant, provided that the
+  shadow numbers have matched the contracts for two weeks.
+- The code of the local token bucket stays, as the fallback.
+- Dashboards and the runbook for limitd: Ines, before shadow mode starts.

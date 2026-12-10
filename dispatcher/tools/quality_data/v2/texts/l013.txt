@@ -1,0 +1,67 @@
+[step 1/3] npm ci
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: 'vite-plugin-inspect@0.8.7',
+npm warn EBADENGINE   required: { node: '>=20.11' },
+npm warn EBADENGINE   current: { node: 'v20.9.0', npm: '10.1.0' }
+npm warn EBADENGINE }
+
+added 941 packages, and audited 942 packages in 21s
+
+184 packages are looking for funding
+  run `npm fund` for details
+
+2 moderate severity vulnerabilities
+
+To address all issues, run:
+  npm audit fix
+
+npm notice
+npm notice New minor version of npm available! 10.1.0 -> 10.9.0
+npm notice To update run: npm install -g npm@10.9.0
+npm notice
+[step 1/3] finished: exit status 0 (21.8 s)
+[step 2/3] npx tsc --noEmit
+[step 2/3] finished: exit status 0 (9.1 s)
+[step 3/3] npx jest --ci --coverage
+PASS src/cart/failed-payments.test.ts (5.149 s)
+PASS src/cart/totals.test.ts
+PASS src/cart/coupons.test.ts
+PASS src/catalog/search.test.ts
+PASS src/catalog/facets.test.ts
+PASS src/checkout/address-form.test.tsx (6.872 s)
+PASS src/checkout/steps.test.tsx
+PASS src/checkout/shipping-rates.test.ts
+PASS src/account/login-form.test.tsx (6.039 s)
+PASS src/account/order-history.test.tsx
+PASS src/lib/money.test.ts
+PASS src/lib/dates.test.ts
+PASS src/lib/api-client.test.ts
+PASS src/lib/storage.test.ts
+PASS src/components/price-tag.test.tsx
+PASS src/components/quantity-input.test.tsx
+PASS src/components/error-banner.test.tsx
+PASS src/i18n/plurals.test.ts
+---------------------|---------|----------|---------|---------|-------------------
+File                 | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+---------------------|---------|----------|---------|---------|-------------------
+All files            |   93.41 |     86.2 |   94.11 |   93.41 |
+ cart                |   96.42 |    88.23 |     100 |   96.42 |
+  coupons.ts         |    91.3 |       80 |     100 |    91.3 | 41-44
+  totals.ts          |     100 |    95.45 |     100 |     100 | 88
+ catalog             |   90.12 |    81.48 |   88.88 |   90.12 |
+  facets.ts          |   84.61 |    72.72 |   83.33 |   84.61 | 17,52-61
+  search.ts          |   95.23 |       90 |   93.75 |   95.23 | 120
+ checkout            |   92.85 |     87.5 |   94.44 |   92.85 |
+  shipping-rates.ts  |   89.47 |    83.33 |      90 |   89.47 | 33-36,71
+ lib                 |    95.6 |    89.74 |   97.05 |    95.6 |
+  api-client.ts      |   91.89 |    84.61 |    92.3 |   91.89 | 64,102-105
+  money.ts           |     100 |      100 |     100 |     100 |
+---------------------|---------|----------|---------|---------|-------------------
+
+Test Suites: 18 passed, 18 total
+Tests:       2 skipped, 203 passed, 205 total
+Snapshots:   14 passed, 14 total
+Time:        31.418 s
+Ran all test suites.
+[step 3/3] finished: exit status 0 (33.0 s)
+pipeline finished: 3 of 3 steps ok

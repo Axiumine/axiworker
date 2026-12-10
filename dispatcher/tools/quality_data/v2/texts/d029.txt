@@ -1,0 +1,91 @@
+diff --git a/db/schema.sql b/db/schema.sql
+index 6c0e3d9..b1f72a4 100644
+--- a/db/schema.sql
++++ b/db/schema.sql
+@@ -12,10 +12,11 @@ CREATE TABLE stores (
+ );
+ 
+ CREATE TABLE sales (
+     id        bigserial PRIMARY KEY,
+     store_id  integer NOT NULL REFERENCES stores (id),
+     sold_at   timestamptz NOT NULL,
+-    amount    numeric(12,2) NOT NULL
++    amount    numeric(12,2) NOT NULL,
++    region    text NOT NULL DEFAULT 'unknown'
+ );
+ 
+ CREATE INDEX sales_sold_at_idx ON sales (sold_at);
+diff --git a/internal/report/sales.go b/internal/report/sales.go
+index 0d7a4e2..9e31c8b 100644
+--- a/internal/report/sales.go
++++ b/internal/report/sales.go
+@@ -3,5 +3,6 @@ package report
+ import (
+ 	"context"
+ 	"database/sql"
++	"fmt"
+ 	"time"
+ )
+@@ -19,10 +20,20 @@ const totalsSQL = `SELECT store_id, sum(amount) FROM sales
+ 	WHERE sold_at >= $1 AND sold_at < $2 GROUP BY store_id ORDER BY store_id`
+ 
+ // TotalsByStore sums the sales of every store between two moments.
+ // TODO: cache the totals of closed days
+ func (r *Reports) TotalsByStore(ctx context.Context, from, to time.Time) ([]StoreTotal, error) {
+-	rows, err := r.db.QueryContext(ctx, totalsSQL, from, to)
++	return r.totals(ctx, totalsSQL, from, to)
++}
++
++// TotalsByRegion is TotalsByStore for the stores of one region.
++func (r *Reports) TotalsByRegion(ctx context.Context, region string, from, to time.Time) ([]StoreTotal, error) {
++	query := fmt.Sprintf("SELECT store_id, sum(amount) FROM sales WHERE region = '%s' AND sold_at >= $1 AND sold_at < $2 GROUP BY store_id ORDER BY store_id", region)
++	return r.totals(ctx, query, from, to)
++}
++
++func (r *Reports) totals(ctx context.Context, query string, from, to time.Time) ([]StoreTotal, error) {
++	rows, err := r.db.QueryContext(ctx, query, from, to)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	defer rows.Close()
+diff --git a/internal/report/sales_test.go b/internal/report/sales_test.go
+index 5b1e7c3..e40a8d6 100644
+--- a/internal/report/sales_test.go
++++ b/internal/report/sales_test.go
+@@ -27,4 +27,17 @@ func TestTotalsByStore(t *testing.T) {
+ 	if len(got) != 2 || got[0].StoreID != 1 || got[1].StoreID != 4 {
+ 		t.Fatalf("unexpected totals: %+v", got)
+ 	}
+ }
++
++func TestTotalsByRegion(t *testing.T) {
++	r := newReports(t)
++	insertSale(t, r, sale{store: 1, region: "north", amount: "19.90", at: day(2031, 3, 2)})
++	insertSale(t, r, sale{store: 4, region: "south", amount: "5.00", at: day(2031, 3, 2)})
++	got, err := r.TotalsByRegion(context.Background(), "north", day(2031, 3, 1), day(2031, 4, 1))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if len(got) != 1 || got[0].StoreID != 1 || got[0].Total != "19.90" {
++		t.Fatalf("unexpected totals: %+v", got)
++	}
++}
+diff --git a/internal/report/testutil_test.go b/internal/report/testutil_test.go
+index a70d2e9..3c5f1b8 100644
+--- a/internal/report/testutil_test.go
++++ b/internal/report/testutil_test.go
+@@ -14,12 +14,13 @@ type sale struct {
+ 	store  int
++	region string
+ 	amount string
+ 	at     time.Time
+ }
+ 
+ func insertSale(t *testing.T, r *Reports, s sale) {
+ 	t.Helper()
+-	_, err := r.db.Exec("INSERT INTO sales (store_id, amount, sold_at) VALUES ($1, $2, $3)", s.store, s.amount, s.at)
++	_, err := r.db.Exec("INSERT INTO sales (store_id, region, amount, sold_at) VALUES ($1, $2, $3, $4)", s.store, s.region, s.amount, s.at)
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+ }

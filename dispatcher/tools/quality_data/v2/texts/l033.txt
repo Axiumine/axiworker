@@ -1,0 +1,25 @@
+$ kubectl get events -n shop --sort-by=.lastTimestamp
+LAST SEEN  TYPE     REASON                   OBJECT                     MESSAGE
+22m        Normal   NodeHasSufficientMemory  node/node-5                Node node-5 status is now: NodeHasSufficientMemory
+22m        Normal   NodeReady                node/node-5                Node node-5 status is now: NodeReady
+18m        Normal   ScalingReplicaSet        deployment/api             Scaled up replica set api-5c7d9f5b64 to 1
+18m        Normal   SuccessfulCreate         replicaset/api-5c7d9f5b64  Created pod: api-5c7d9f5b64-8kqzn
+18m        Normal   Scheduled                pod/api-5c7d9f5b64-8kqzn   Successfully assigned shop/api-5c7d9f5b64-8kqzn to node-5
+18m        Normal   Pulling                  pod/api-5c7d9f5b64-8kqzn   Pulling image "registry.example.com/shop/api:5.0.3"
+18m        Warning  Failed                   pod/api-5c7d9f5b64-8kqzn   Failed to pull image "registry.example.com/shop/api:5.0.3": failed to do request: Head "https://registry.example.com/v2/shop/api/manifests/5.0.3": tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time 2026-12-10T08:14:02Z is after 2026-12-09T23:59:59Z
+18m        Warning  Failed                   pod/api-5c7d9f5b64-8kqzn   Error: ErrImagePull
+17m        Normal   BackOff                  pod/api-5c7d9f5b64-8kqzn   Back-off pulling image "registry.example.com/shop/api:5.0.3"
+17m        Warning  Failed                   pod/api-5c7d9f5b64-8kqzn   Error: ImagePullBackOff
+15m        Normal   SuccessfulCreate         statefulset/cache          create Pod cache-0 in StatefulSet cache successful
+15m        Normal   Scheduled                pod/cache-0                Successfully assigned shop/cache-0 to node-5
+15m        Normal   SuccessfulAttachVolume   pod/cache-0                AttachVolume.Attach succeeded for volume "pvc-41f0c2d1-a7b3-4e6c-8d1a-9f1c2e7b0a44"
+15m        Normal   Pulling                  pod/cache-0                Pulling image "mirror.example.net/library/valkey:8.0.1"
+15m        Normal   Pulled                   pod/cache-0                Successfully pulled image "mirror.example.net/library/valkey:8.0.1" in 503ms (503ms including waiting). Image size: 41204118 bytes.
+15m        Normal   Created                  pod/cache-0                Created container valkey
+15m        Normal   Started                  pod/cache-0                Started container valkey
+12m        Normal   Pulling                  pod/api-5c7d9f5b64-8kqzn   Pulling image "registry.example.com/shop/api:5.0.3"
+12m        Warning  Failed                   pod/api-5c7d9f5b64-8kqzn   Error: ErrImagePull
+9m         Normal   EnsuringLoadBalancer     service/api                Ensuring load balancer
+9m         Normal   EnsuredLoadBalancer      service/api                Ensured load balancer
+2m         Normal   BackOff                  pod/api-5c7d9f5b64-8kqzn   Back-off pulling image "registry.example.com/shop/api:5.0.3"
+2m         Warning  Failed                   pod/api-5c7d9f5b64-8kqzn   Error: ImagePullBackOff

@@ -1,0 +1,143 @@
+def load_connection(environ, file_path=None):
+    """Return a Connection, or None when Infisical is not configured at all.
+
+    The process environment overrides the connection file value by value. Setting
+    some of the required keys but not all is an error, never "not configured".
+    """
+    path = Path(file_path) if file_path else connection_file_path(environ)
+    from_file = _read_env_file(path, "infisical", must_be_private=True)
+    merged = {k: from_file[k] for k in CONNECTION_KEYS if from_file.get(k)}
+    merged.update({k: environ[k] for k in CONNECTION_KEYS if environ.get(k)})
+    if not any(k in merged for k in REQUIRED_KEYS):
+        return None
+    absent = [k for k in REQUIRED_KEYS if k not in merged]
+    if absent:
+        raise SecretError("infisical", CONFIG, "incomplete settings, missing " + ", ".join(absent))
+
+    url = merged["INFISICAL_URL"].strip().rstrip("/")
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = parts.hostname
+        parts.port  # noqa: B018 - raises ValueError on a bad port
+    except ValueError:
+        raise SecretError("infisical", CONFIG, "INFISICAL_URL is not a valid URL") from None
+    if parts.scheme not in ("http", "https") or not host:
+        raise SecretError("infisical", CONFIG, "INFISICAL_URL must be an http(s) URL with a host")
+    if parts.username or parts.password or parts.query or parts.fragment:
+        raise SecretError("infisical", CONFIG, "INFISICAL_URL must not hold credentials, query or fragment")
+    if parts.scheme == "http" and not _is_loopback(host):
+        raise SecretError("infisical", CONFIG, "INFISICAL_URL must be https (http is accepted only on loopback)")
+
+    api = merged.get("INFISICAL_API_VERSION", "v4").lower()
+    if api not in ("v3", "v4"):
+        raise SecretError("infisical", CONFIG, "INFISICAL_API_VERSION must be v3 or v4")
+    try:
+        timeout = float(merged.get("INFISICAL_TIMEOUT", DEFAULT_TIMEOUT))
+    except ValueError:
+        raise SecretError("infisical", CONFIG, "INFISICAL_TIMEOUT must be a number of seconds") from None
+    if not 0 < timeout <= 300:
+        raise SecretError("infisical", CONFIG, "INFISICAL_TIMEOUT must be between 0 and 300 seconds")
+    secret_path = merged.get("INFISICAL_SECRET_PATH", "/")
+    if not secret_path.startswith("/"):
+        raise SecretError("infisical", CONFIG, "INFISICAL_SECRET_PATH must start with /")
+    ca_file = merged.get("INFISICAL_CA_FILE")
+    if ca_file and not os.path.isfile(ca_file):
+        raise SecretError("infisical", CONFIG, f"INFISICAL_CA_FILE {ca_file} is not a file")
+    return Connection(
+        url=url,
+        client_id=merged["INFISICAL_CLIENT_ID"],
+        client_secret=merged["INFISICAL_CLIENT_SECRET"],
+        project_id=merged["INFISICAL_PROJECT_ID"],
+        environment=merged["INFISICAL_ENV"],
+        secret_path=secret_path,
+        ca_file=ca_file,
+        api=api,
+        timeout=timeout,
+    )
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow a redirect: it could carry the bearer token to another host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class InfisicalClient:
+    """Universal-auth login and secret read over the Infisical REST API."""
+
+    def __init__(self, conn: Connection):
+        self._conn = conn
+        self._token = None
+        self._token_until = 0.0
+
+    def _opener(self):
+        handlers = [_NoRedirect()]
+        if _is_loopback(self._conn.host):
+            handlers.append(urllib.request.ProxyHandler({}))
+        if self._conn.origin.startswith("https"):
+            try:
+                ctx = ssl.create_default_context(cafile=self._conn.ca_file)
+            except (OSError, ssl.SSLError) as exc:
+                raise SecretError("infisical", CONFIG, f"cannot load INFISICAL_CA_FILE: {type(exc).__name__}") from None
+            handlers.append(urllib.request.HTTPSHandler(context=ctx))
+        return urllib.request.build_opener(*handlers)
+
+    def _call(self, name, method, path, query=None, body=None, token=None):
+        """One HTTP call. Returns the decoded JSON object. Raises SecretError."""
+        conn = self._conn
+        url = conn.url + path
+        if query:
+            url += "?" + urllib.parse.urlencode(query)
+        headers = {"Accept": "application/json", "User-Agent": "axiworker-secrets"}
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        request = urllib.request.Request(url, data=data, method=method, headers=headers)
+        hidden = (conn.client_secret, token or "")
+        refused = None  # (status code, short server message) of an HTTP error answer
+        try:
+            with self._opener().open(request, timeout=conn.timeout) as resp:
+                raw = resp.read(MAX_BODY + 1)
+                status = resp.status
+        except urllib.error.HTTPError as exc:
+            detail = ""
+            try:
+                err = json.loads(exc.read(4096).decode("utf-8", "replace"))
+                if isinstance(err, dict) and isinstance(err.get("message"), str):
+                    detail = _scrub(err["message"], hidden)
+            except (ValueError, OSError):
+                pass
+            exc.close()
+            refused = (exc.code, detail)
+        except urllib.error.URLError as exc:
+            reason = exc.reason
+            if isinstance(reason, ssl.SSLCertVerificationError):
+                text = "TLS certificate not accepted (" + _scrub(str(reason.verify_message or "verify failed"), hidden) + ")"
+            elif isinstance(reason, (socket.timeout, TimeoutError)):
+                text = f"timed out after {conn.timeout:g}s"
+            elif isinstance(reason, OSError):
+                text = _scrub(reason.strerror or type(reason).__name__, hidden)
+            else:
+                text = _scrub(str(reason), hidden)
+            raise SecretError(name, UNREACHABLE, f"cannot reach {conn.origin}: {text}") from None
+        except (socket.timeout, TimeoutError):
+            raise SecretError(name, UNREACHABLE, f"cannot reach {conn.origin}: timed out after {conn.timeout:g}s") from None
+        except (http.client.HTTPException, OSError) as exc:
+            raise SecretError(name, UNREACHABLE, f"cannot reach {conn.origin}: {type(exc).__name__}") from None
+        if refused is not None:
+            self._raise_status(name, path, *refused)
+        if status != 200:
+            raise SecretError(name, SERVER, f"unexpected HTTP status {status}")
+        if len(raw) > MAX_BODY:
+            raise SecretError(name, SERVER, "response too large")
+        try:
+            obj = json.loads(raw.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            raise SecretError(name, SERVER, "response is not JSON") from None
+        if not isinstance(obj, dict):
+            raise SecretError(name, SERVER, "response is not a JSON object")
+        return obj

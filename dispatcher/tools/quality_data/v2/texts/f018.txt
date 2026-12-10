@@ -1,0 +1,61 @@
+# Training image for the forecasting models (CUDA 12.4 runtime, Python 3.11).
+# Built weekly by the platform pipeline; data scientists start notebooks and
+# batch jobs from it.
+FROM registry.example.com/mirror/nvidia-cuda:12.4.1-cudnn-runtime-ubuntu22.04
+
+ARG DEBIAN_FRONTEND=noninteractive
+ENV LANG=C.UTF-8 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON=3.11
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl git tini libgomp1 \
+ && apt-get clean
+
+# The package manager for the Python side. Its installer is the quickest way
+# to get a current version on this base image.
+RUN curl -LsSf https://tools.example.com/uv/install.sh | sh
+ENV PATH="/root/.local/bin:${PATH}"
+
+# Company root certificate: the internal package index and the artifact
+# store are signed by it. The downloads below name the bundle explicitly.
+COPY docker/corp-root-ca.crt /usr/local/share/ca-certificates/corp-root-ca.crt
+RUN update-ca-certificates
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
+    REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+
+WORKDIR /opt/forecast
+
+# Dependencies from the internal index. The index token is a build secret:
+# it is mounted for this one step and never lands in a layer or in ENV.
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=secret,id=index_token \
+    UV_INDEX_INTERNAL_PASSWORD="$(cat /run/secrets/index_token)" \
+    uv sync --frozen --no-dev --index https://pypi.internal.example.com/simple
+
+# Pretrained weights of the baseline model, checked against the manifest.
+ARG BASELINE_VERSION=2024.10.2
+RUN curl -fsS --cacert /etc/ssl/certs/ca-certificates.crt \
+      -o /opt/forecast/baseline.safetensors \
+      "https://artifacts.internal.example.com/forecast/baseline/${BASELINE_VERSION}/model.safetensors" \
+ && curl -fsS --cacert /etc/ssl/certs/ca-certificates.crt \
+      -o /tmp/baseline.sha256 \
+      "https://artifacts.internal.example.com/forecast/baseline/${BASELINE_VERSION}/model.sha256" \
+ && (cd /opt/forecast && sha256sum -c /tmp/baseline.sha256) \
+ && rm -f /tmp/baseline.sha256
+
+COPY forecast/ ./forecast/
+COPY scripts/train.sh scripts/evaluate.sh /usr/local/bin/
+
+# Notebooks are started with arbitrary user ids by the hub, and every one of
+# them has to write checkpoints and caches. Opening the tree to everybody was
+# the simplest way to make that work.
+RUN mkdir -p /workspace/checkpoints /workspace/cache /workspace/runs \
+ && chmod -R 777 /workspace
+ENV HF_HOME=/workspace/cache/hf \
+    FORECAST_RUNS_DIR=/workspace/runs
+
+WORKDIR /workspace
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["train.sh"]

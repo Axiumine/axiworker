@@ -1,0 +1,39 @@
+diff --git a/internal/store/devices.go b/internal/store/devices.go
+index a31f5c9..4e7d2b8 100644
+--- a/internal/store/devices.go
++++ b/internal/store/devices.go
+@@ -12,15 +12,22 @@ type Device struct {
+ 	ID       string
+ 	Name     string
+ 	Firmware string
++	LastSeen *time.Time
+ }
+ 
+ // Get returns one device, or ErrNotFound.
+ func (s *Store) Get(ctx context.Context, id string) (Device, error) {
+ 	var d Device
+-	row := s.db.QueryRowContext(ctx, "SELECT id, name, firmware FROM devices WHERE id = $1", id)
+-	err := row.Scan(&d.ID, &d.Name, &d.Firmware)
++	row := s.db.QueryRowContext(ctx, "SELECT id, name, firmware, last_seen FROM devices WHERE id = $1", id)
++	err := row.Scan(&d.ID, &d.Name, &d.Firmware, &d.LastSeen)
+ 	if errors.Is(err, sql.ErrNoRows) {
+ 		return Device{}, ErrNotFound
+ 	}
+ 	return d, err
+ }
++
++// Touch records that the device was heard from at this time.
++func (s *Store) Touch(ctx context.Context, id string, at time.Time) error {
++	_, err := s.db.ExecContext(ctx, "UPDATE devices SET last_seen = $2 WHERE id = $1", id, at)
++	return err
++}
+diff --git a/migrations/0042_devices_last_seen.sql b/migrations/0042_devices_last_seen.sql
+new file mode 100644
+index 0000000..8f2c61d
+--- /dev/null
++++ b/migrations/0042_devices_last_seen.sql
+@@ -0,0 +1,4 @@
++-- When a device was last heard from; NULL for devices that never reported.
++ALTER TABLE devices ADD COLUMN last_seen timestamptz;
++
++CREATE INDEX devices_last_seen_idx ON devices (last_seen);

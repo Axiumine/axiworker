@@ -1,0 +1,123 @@
+//! Durable snapshots of the in-memory index: write a new file in the target
+//! directory, flush it to the disk, rename it over the old snapshot.
+
+use std::fs::{self, File};
+use std::io::{self, BufWriter, Write};
+use std::os::unix::io::AsRawFd;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use tempfile::NamedTempFile;
+
+/// Flushes the file and its metadata to the disk. `File::sync_all` does the
+/// same; this goes through libc so that an interrupted call is tried again.
+fn fsync_retry(file: &File) -> io::Result<()> {
+    let fd = file.as_raw_fd();
+    loop {
+        let rc = unsafe { libc::fsync(fd) };
+        if rc == 0 {
+            return Ok(());
+        }
+        let err = io::Error::last_os_error();
+        if err.kind() != io::ErrorKind::Interrupted {
+            return Err(err);
+        }
+    }
+}
+
+/// One record of the index: a key and the offset of its value in the data file.
+pub struct Record {
+    pub key: String,
+    pub offset: u64,
+    pub len: u32,
+}
+
+pub struct SnapshotWriter {
+    dir: PathBuf,
+    keep: usize,
+}
+
+impl SnapshotWriter {
+    pub fn new(dir: impl Into<PathBuf>, keep: usize) -> Self {
+        SnapshotWriter { dir: dir.into(), keep: keep.max(1) }
+    }
+
+    /// Writes the records as `index-<seconds>.snap` and returns the path.
+    /// The file is complete and on the disk before it gets its final name.
+    pub fn write(&self, records: &[Record]) -> io::Result<PathBuf> {
+        fs::create_dir_all(&self.dir)?;
+        let part = NamedTempFile::new_in(&self.dir)?;
+        {
+            let mut out = BufWriter::new(part.as_file());
+            writeln!(out, "snapshot 2 {}", records.len())?;
+            for record in records {
+                if record.key.contains('\n') || record.key.contains('\t') {
+                    return Err(io::Error::new(io::ErrorKind::InvalidInput, "a key holds a tab or a line break"));
+                }
+                writeln!(out, "{}\t{}\t{}", record.key, record.offset, record.len)?;
+            }
+            out.flush()?;
+        }
+        fsync_retry(part.as_file())?;
+        let target = self.dir.join(format!("index-{}.snap", stamp()));
+        part.persist(&target).map_err(|e| e.error)?;
+        fsync_retry(&File::open(&self.dir)?)?;
+        self.remove_old()?;
+        Ok(target)
+    }
+
+    /// The snapshots of the directory, newest first.
+    pub fn list(&self) -> io::Result<Vec<PathBuf>> {
+        let mut found = Vec::new();
+        for entry in fs::read_dir(&self.dir)? {
+            let path = entry?.path();
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if name.starts_with("index-") && name.ends_with(".snap") {
+                found.push(path);
+            }
+        }
+        found.sort();
+        found.reverse();
+        Ok(found)
+    }
+
+    fn remove_old(&self) -> io::Result<()> {
+        for old in self.list()?.into_iter().skip(self.keep) {
+            fs::remove_file(old)?;
+        }
+        Ok(())
+    }
+}
+
+/// Reads a snapshot back. A file with a wrong header or a short line is refused.
+pub fn read(path: &Path) -> io::Result<Vec<Record>> {
+    let text = fs::read_to_string(path)?;
+    let bad = |what: &str| io::Error::new(io::ErrorKind::InvalidData, format!("{}: {}", path.display(), what));
+    let mut lines = text.lines();
+    let header = lines.next().ok_or_else(|| bad("empty file"))?;
+    let count: usize = match header.split(' ').collect::<Vec<_>>().as_slice() {
+        ["snapshot", "2", n] => n.parse().map_err(|_| bad("bad record count"))?,
+        _ => return Err(bad("not a snapshot of version 2")),
+    };
+    let mut records = Vec::with_capacity(count);
+    for line in lines {
+        let mut fields = line.split('\t');
+        let (Some(key), Some(offset), Some(len)) = (fields.next(), fields.next(), fields.next()) else {
+            return Err(bad("short line"));
+        };
+        records.push(Record {
+            key: key.to_string(),
+            offset: offset.parse().map_err(|_| bad("bad offset"))?,
+            len: len.parse().map_err(|_| bad("bad length"))?,
+        });
+    }
+    if records.len() != count {
+        return Err(bad("record count does not match the header"));
+    }
+    Ok(records)
+}
+
+/// Seconds since 1970, for the file name.
+fn stamp() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).expect("the system clock is before 1970").as_secs()
+}

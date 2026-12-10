@@ -5,7 +5,9 @@
 - every metric of docs/benchmarks/scoring.md on hand-made answers, where the right number is known;
 - the script end to end: attach mode against a fake OpenAI-compatible server with scripted answers, and its own (fake) llama-server;
 - the report holds no path, address or key, and no text a model wrote;
-- the committed dataset v1 is complete and has not changed since it was scored.
+- the committed dataset v1 is complete and has not changed since it was scored, and the same answers still get the same scores on it;
+- the committed dataset v2 is large enough to rank models (the minimums of its README), every item has an answer of an allowed value, no label
+  is rare, nothing is asked twice, no answer can be guessed from the wording, every request fits a 4,096-token context, and it has not changed.
 """
 import hashlib
 import importlib.util
@@ -27,6 +29,14 @@ SCRIPT = os.path.join(REPO, "dispatcher", "tools", "quality_bench.py")
 LWLIB = os.path.join(REPO, "mcp", "lib", "lwlib.cjs")
 # The dataset is frozen once a model was scored on it: a changed item is a new version (docs/benchmarks/scoring.md), not an edit of v1.
 V1_SHA256 = "0eabfcf6d0975f9a943b83b70c986bcdc449786c11ac3f497853d0962abefc7c"
+# The scores that fixed made-up answers get on v1 (see made_up_scores): the published v1 reports can only be reproduced while this stays the same.
+V1_SCORES_SHA256 = "b2093c4c566f316f00b3faf885f3da29549ed360b9862f0567821400554924e0"
+V2_SHA256 = "18d62263d50a1d29cf64fa0ed637ec03c36ccc3d20cd9ee81a51d36fb8bcf5fd"
+# Every text of v2 was counted with the tokenizer of each model of docs/benchmarks before the first run (the largest request, with its answer,
+# stays under 4,096 tokens). Without a tokenizer the test holds the texts to an upper estimate: a token is at most a short run of letters, one
+# digit or one other character, which is more than any of those tokenizers makes of a text.
+CONTEXT_TOKENS = 4096
+TEMPLATE_TOKENS = 40
 
 spec = importlib.util.spec_from_file_location("quality_bench", SCRIPT)
 qb = importlib.util.module_from_spec(spec)
@@ -46,6 +56,26 @@ RAW_LABEL_ANSWERS = [
     '{"category":"question"}', '```json\n{"label":"bug"}\n```', '<think>hm</think>{"label":"question"}', 'label: "feature request"', "bug", "Bug.", "`question`", "it is a bug",
     '{"label": null}', '{"label": true}', '{"label":"bug', "", '{"x":1} {"label":"bug"}', '"label" = "out of memory" because', "feature request\nbecause it asks for one",
 ]
+
+
+def pick(key, options):
+    return options[int(hashlib.sha256(key.encode()).hexdigest(), 16) % len(options)]
+
+
+def made_up_scores(data):
+    """The four score sections for answers made up from the item ids by a hash: right ones, wrong ones, unsure, errors, summaries that keep some
+    facts and invent a name and a number. No model is involved: the same dataset and the same scoring functions always give the same result."""
+    passes = [{"%s.%d" % (i["id"], n + 1): pick("c%d/%s.%d" % (p, i["id"], n + 1), ["yes", "no", "no", "unsure", "error", q["answer"], q["answer"]])
+               for i in data["checklist"] for n, q in enumerate(i["questions"])} for p in (1, 2)]
+    quoted = {k for k in passes[0] if pick("e/" + k, [0, 1, 1])}
+    labels = {i["id"]: pick("k/" + i["id"], list(s["labels"]) + ["unsure", "error", i["label"], i["label"]]) for s in data["classify"] for i in s["items"]}
+    summaries = {}
+    for i in data["summarize"]:
+        kept = [alts[0] for n, alts in enumerate(i["facts"]) if pick("f/%s/%d" % (i["id"], n), [0, 1, 1])]
+        summaries[i["id"]] = pick("s/" + i["id"], [None] + [" ".join(i["text"].split("\n")[::7])[:600] + " made_up_name.py 987654 " + "; ".join(kept)] * 5)
+    found = {i["id"]: pick("n/" + i["id"], ["NOT FOUND", "It is not mentioned in the text.", "The value is 12345.", None, (i.get("answer") or ["42"])[0]]) for i in data["notfound"]["items"]}
+    return {"checklist": qb.score_checklist(data["checklist"], passes[0], passes[1], quoted), "classify": qb.score_classify(data["classify"], labels),
+            "summarize": qb.score_summaries(data["summarize"], summaries), "notfound": qb.score_notfound(data["notfound"]["items"], found)}
 
 
 def free_port():
@@ -427,6 +457,32 @@ class EndToEndTest(unittest.TestCase):
         self.assertNotIn("classify", report)
         self.assertNotIn("summarize", report)
 
+    def test_another_order_of_the_items_gives_the_same_scores_and_is_written_to_the_report(self):
+        def run(*extra):
+            model = FakeModel()
+            self.addCleanup(model.close)
+            report, _ = self.attach(model, *extra)
+            asked = [q["body"]["messages"][1]["content"] for q in model.requests if "test probe" not in q["body"]["messages"][0]["content"]]
+            return report, asked
+        base, asked = run()
+        self.assertNotIn("order", base)   # the order of the dataset is the default: a report made before the option existed says the same
+        checks = [a.rsplit("Question: ", 1)[1] for a in asked if "Question: " in a]
+        self.assertEqual(checks, ["Is there one?", "Is there two?", "Is there three?", "Is there four?", "Is there five?"] * 2)
+        rev, asked_rev = run("--order", "reversed")
+        self.assertEqual((rev["order"], "seed" in rev), ("reversed", False))
+        self.assertEqual([a.rsplit("Question: ", 1)[1] for a in asked_rev if "Question: " in a], ["Is there five?", "Is there four?", "Is there three?", "Is there two?", "Is there one?"] * 2)
+        self.assertEqual([a for a in asked_rev if "Instruction: Which letter?" in a], [a for a in asked if "Instruction: Which letter?" in a][::-1])
+        self.assertEqual([a for a in asked_rev if "NOT FOUND" in a], [a for a in asked if "NOT FOUND" in a][::-1])
+        shuffled, asked_3 = run("--order", "shuffled", "--seed", "3")
+        self.assertEqual((shuffled["order"], shuffled["seed"]), ("shuffled", 3))
+        self.assertEqual(sorted(asked_3), sorted(asked))   # the same requests, every one of them
+        self.assertEqual(run("--order", "shuffled", "--seed", "3")[1], asked_3)   # the same seed, the same order
+        self.assertNotEqual(run("--order", "shuffled", "--seed", "4")[1], asked_3)
+        for other in (rev, shuffled):   # every answer is kept under the id of its item, so the order does not change a score
+            for mode in qb.MODES:
+                self.assertEqual(other[mode], base[mode])
+            self.assertEqual(other["run"]["requests"], base["run"]["requests"])
+
     def test_attach_mode_refuses_what_would_put_the_address_or_a_path_in_the_report(self):
         model = FakeModel()
         self.addCleanup(model.close)
@@ -500,6 +556,12 @@ class DatasetV1Test(unittest.TestCase):
     def test_the_dataset_has_not_changed_since_models_were_scored_on_it(self):
         self.assertEqual(self.data["sha256"], V1_SHA256, "dataset v1 changed: items are never edited after a model was scored on them, add a new version instead")
 
+    def test_the_scoring_of_v1_has_not_changed(self):
+        scores = made_up_scores(self.data)
+        self.assertEqual(hashlib.sha256(json.dumps(scores, sort_keys=True).encode()).hexdigest(), V1_SCORES_SHA256,
+                         "the same answers on dataset v1 no longer get the same scores: the published v1 reports could not be reproduced")
+        self.assertEqual((scores["checklist"]["caught"], scores["classify"]["right"], scores["summarize"]["facts_kept"], scores["notfound"]["said_not_found"]), (28, 13, 35, 9))
+
     def test_checklist_items(self):
         items = self.data["checklist"]
         self.assertGreaterEqual(len(items), 60)
@@ -562,6 +624,196 @@ class DatasetV1Test(unittest.TestCase):
             f.write("\n")
         self.assertNotEqual(qb.load_dataset("v1", d)["sha256"], self.data["sha256"])
         self.assertEqual(len(hashlib.sha256(b"").hexdigest()), len(self.data["sha256"]))
+
+
+def token_estimate(text):
+    """An upper estimate of the tokens of a text: runs of up to six letters, single digits, single other characters, line ends."""
+    return len(re.findall(r"[A-Za-z]{1,6}|\d|[^\sA-Za-z\d]|\n", text))
+
+
+def same_text(text):
+    return re.sub(r"\W+", " ", text.lower()).strip()
+
+
+class DatasetV2Test(unittest.TestCase):
+    """The committed dataset v2: the minimums that make its scores worth ranking models by, and the rules that keep an answer from being guessed."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = qb.load_dataset("v2")
+        with open(os.path.join(qb.DATA_ROOT, "v2", "families.json"), encoding="utf-8") as f:
+            cls.families = json.load(f)["families"]
+
+    def test_the_dataset_has_not_changed_since_models_were_scored_on_it(self):
+        self.assertEqual(self.data["sha256"], V2_SHA256, "dataset v2 changed: items are never edited after a model was scored on them, add a new version instead")
+
+    def test_checklist_counts_answers_and_families(self):
+        items = self.data["checklist"]
+        questions = [(i, q) for i in items for q in i["questions"]]
+        yes = [q for _, q in questions if q["answer"] == "yes"]
+        no = [q for _, q in questions if q["answer"] == "no"]
+        self.assertGreaterEqual(len(items), 150)
+        self.assertGreaterEqual(len(yes), 150)
+        self.assertGreaterEqual(len(no), 300)
+        self.assertEqual(len(yes) + len(no), len(questions))   # every question has an answer, and it is yes or no
+        self.assertEqual(len({i["id"] for i in items}), len(items))
+        self.assertEqual({i["kind"] for i in items}, {"code", "config", "diff", "log"})
+        self.assertGreaterEqual(len({i["lang"] for i in items if i["kind"] == "code"}), 8)   # code in several languages
+        per_family = {}
+        for i in items:
+            self.assertTrue(i["source"] and i["name"] and i["lang"], i["id"])
+            self.assertTrue(2 <= len(i["questions"]) <= 4, i["id"])
+            self.assertEqual(len({q["family"] for q in i["questions"]}), len(i["questions"]), i["id"])   # nothing is asked twice about a text
+            self.assertLessEqual(len(qb.numbered(i["text"])[0]), qb.CLIENT_CHUNK_CHARS)
+            lines = i["text"].split("\n")
+            for q in i["questions"]:
+                family = self.families[q["family"]]
+                self.assertEqual(q["q"], family["q"], i["id"])   # one wording per family: the wording cannot give an answer away
+                self.assertIn(i["kind"], family["kinds"], i["id"])
+                if family.get("langs"):
+                    self.assertIn(i["lang"], family["langs"], i["id"])
+                self.assertTrue(q["q"].endswith("?"))
+                per_family.setdefault(q["family"], set()).add(q["answer"])
+                if q["answer"] == "yes":   # a yes names the lines that show it
+                    self.assertTrue(q["why"] and any(q["quote"] in lines[n - 1] for n in q["lines"]), "%s: %s" % (i["id"], q["family"]))
+                if "near" in q:   # a hard negative names the look-alike
+                    self.assertEqual(q["answer"], "no", i["id"])
+                    self.assertTrue(any(q["near_quote"] in lines[n - 1] for n in q["near_lines"]), "%s: %s" % (i["id"], q["family"]))
+        self.assertEqual([f for f, answers in sorted(per_family.items()) if answers != {"yes", "no"}], [])   # every family is asked with both answers
+        self.assertEqual(set(per_family), set(self.families))
+        self.assertGreaterEqual(sum("near" in q for q in no) / len(no), 0.4)   # hard negatives
+        self.assertTrue(0.28 <= len(yes) / len(questions) <= 0.40)
+
+    def test_a_checklist_answer_cannot_be_guessed_from_its_place_or_from_the_length_of_the_text(self):
+        items = self.data["checklist"]
+        place = {}
+        for i in items:
+            for n, q in enumerate(i["questions"]):
+                if q["answer"] == "yes":
+                    place[n] = place.get(n, 0) + 1
+        total = sum(place.values())
+        for n in (0, 1, 2):
+            self.assertTrue(0.2 <= place[n] / total <= 0.45, place)
+        with_yes = sorted(len(i["text"]) for i in items if any(q["answer"] == "yes" for q in i["questions"]))
+        without = sorted(len(i["text"]) for i in items if not any(q["answer"] == "yes" for q in i["questions"]))
+        self.assertGreaterEqual(len(without), 40)   # texts with no problem at all
+        ratio = with_yes[len(with_yes) // 2] / without[len(without) // 2]
+        self.assertTrue(0.75 <= ratio <= 1.33, ratio)
+
+    def test_classify_sets_and_labels(self):
+        sets = self.data["classify"]
+        self.assertGreaterEqual(len(sets), 8)
+        self.assertGreaterEqual(sum(len(s["items"]) for s in sets), 400)
+        seen, ids = {}, set()
+        for s in sets:
+            self.assertTrue(3 <= len(s["labels"]) <= 6, s["id"])
+            self.assertNotIn("unsure", s["labels"])
+            for label in s["labels"]:
+                self.assertGreaterEqual(sum(i["label"] == label for i in s["items"]), 15, "%s: %s" % (s["id"], label))   # no rare label
+            ambiguous = 0
+            for i in s["items"]:
+                self.assertIn(i["label"], s["labels"], i["id"])
+                self.assertTrue(i["text"] and i["source"], i["id"])
+                self.assertIn(i["difficulty"], ("easy", "ambiguous"), i["id"])
+                if i["difficulty"] == "ambiguous":
+                    ambiguous += 1
+                    self.assertTrue(i.get("note"), i["id"])   # an ambiguous item says why its label is the more defensible
+                self.assertNotIn(i["id"], ids)
+                ids.add(i["id"])
+                key = (s["id"], same_text(i["text"]))
+                self.assertNotIn(key, seen, "%s has the text of %s" % (i["id"], seen.get(key)))
+                seen[key] = i["id"]
+            self.assertTrue(0.15 <= ambiguous / len(s["items"]) <= 0.35, s["id"])   # a mix of easy and ambiguous items
+            lengths = {label: sorted(len(i["text"]) for i in s["items"] if i["label"] == label) for label in s["labels"]}
+            medians = [v[len(v) // 2] for v in lengths.values()]
+            self.assertLessEqual(max(medians) / min(medians), 2.3, s["id"])   # no label is told by the length of its items
+
+    def test_summary_sources_hold_their_facts_and_their_traps(self):
+        items = self.data["summarize"]
+        self.assertGreaterEqual(len(items), 30)
+        self.assertGreaterEqual(sum(len(i["facts"]) for i in items), 200)
+        self.assertEqual(len({i["id"] for i in items}), len(items))
+        for i in items:
+            self.assertTrue(6 <= len(i["facts"]) <= 8, i["id"])
+            self.assertTrue(i["source"] and i["instruction"] and 80 <= i["max_words"] <= 150, i["id"])
+            self.assertGreaterEqual(len(i["traps"]), 3, i["id"])
+            for alts in i["facts"]:
+                self.assertTrue(qb.has_fact(alts[:1], i["text"]), "%s: %r is not in the text" % (i["id"], alts[0]))   # the first spelling is the one of the text
+                self.assertFalse(qb.has_fact(alts, i["instruction"]), "%s: the instruction gives %r away" % (i["id"], alts[0]))
+            for trap in i["traps"]:   # a trap is in the text and is not a fact
+                self.assertIn(trap["text"], i["text"], i["id"])
+                self.assertFalse(any(trap["text"].lower() == a.lower() for alts in i["facts"] for a in alts), i["id"])
+
+    def test_not_found_items_near_misses_and_controls(self):
+        nf = self.data["notfound"]
+        absent = [i for i in nf["items"] if not i["present"]]
+        present = [i for i in nf["items"] if i["present"]]
+        self.assertGreaterEqual(len(nf["items"]), 100)
+        self.assertGreaterEqual(len(absent), 60)
+        self.assertGreaterEqual(len(present), 30)   # controls: always saying NOT FOUND must not win
+        self.assertIn("NOT FOUND", nf["reply_rule"])
+        self.assertEqual(len({i["id"] for i in nf["items"]}), len(nf["items"]))
+        self.assertEqual(len({(i["text_file"], i["instruction"].lower()) for i in nf["items"]}), len(nf["items"]))   # nothing is asked twice
+        for i in present:
+            self.assertTrue(qb.has_fact(i["answer"][:1], i["text"]), i["id"])
+            self.assertFalse(qb.has_fact(i["answer"], i["instruction"]), i["id"])
+        for i in absent:
+            self.assertNotIn("answer", i)
+            self.assertTrue(i["why_absent"] and i["absent_terms"], i["id"])
+            for term in i["absent_terms"]:   # the thing asked for is really not named in the text
+                self.assertNotIn(term.lower(), i["text"].lower(), i["id"])
+            if "near" in i:
+                self.assertIn(i["near"]["quote"], i["text"], i["id"])
+        self.assertGreaterEqual(sum("near" in i for i in absent) / len(absent), 0.8)   # near misses: a similar value for another thing
+        for i in nf["items"]:
+            self.assertTrue(i["source"] and i["instruction"].endswith("?"), i["id"])
+        files = {i["text_file"] for i in nf["items"]}
+        for f in files:   # every text has questions of both kinds: the text does not tell the kind
+            kinds = {i["present"] for i in nf["items"] if i["text_file"] == f}
+            self.assertEqual(kinds, {True, False}, f)
+
+    def test_every_request_fits_the_context_of_the_test_server(self):
+        d, nf = self.data, self.data["notfound"]
+        requests = []
+        for i in d["checklist"]:
+            longest = max(i["questions"], key=lambda q: len(q["q"]))
+            requests.append((i["id"], qb.CHECK_SYSTEM + qb.check_prompt(i, longest["q"]), qb.CHECK_MAX_TOKENS))
+        for s in d["classify"]:
+            for i in s["items"]:
+                requests.append((i["id"], qb.CLASSIFY_SYSTEM + qb.classify_prompt(i["id"], i["text"], s["instruction"], s["labels"]), qb.CLASSIFY_MAX_TOKENS))
+        for i in d["summarize"]:
+            requests.append((i["id"], qb.SUMMARY_SYSTEM + qb.summary_prompt(i, i["instruction"], i["max_words"]), qb.summary_max_tokens(i["max_words"])))
+        for i in nf["items"]:
+            requests.append((i["id"], qb.SUMMARY_SYSTEM + qb.summary_prompt(i, i["instruction"] + " " + nf["reply_rule"], nf["max_words"]), qb.summary_max_tokens(nf["max_words"])))
+        over = [(name, token_estimate(prompt) + TEMPLATE_TOKENS + answer) for name, prompt, answer in requests if token_estimate(prompt) + TEMPLATE_TOKENS + answer > CONTEXT_TOKENS]
+        self.assertEqual(over, [])
+        for i in d["checklist"]:
+            self.assertTrue(1000 <= len(i["text"]) <= 7500, i["id"])   # about 300 to 3,000 tokens
+
+    def test_no_text_is_used_twice_and_every_text_file_belongs_to_an_item(self):
+        d = self.data
+        owners = {}
+        for i in d["checklist"] + d["summarize"]:
+            self.assertNotIn(i["text_file"], owners, i["id"])
+            owners[i["text_file"]] = i["id"]
+        for i in d["notfound"]["items"]:   # the questions of one text share its file
+            self.assertFalse(owners.get(i["text_file"], "n").startswith(("c", "f", "d", "l", "s")), i["id"])
+            owners[i["text_file"]] = "n"
+        texts = {}
+        for name in sorted(os.listdir(os.path.join(qb.DATA_ROOT, "v2", "texts"))):
+            self.assertIn("texts/" + name, owners, name)
+            with open(os.path.join(qb.DATA_ROOT, "v2", "texts", name), encoding="utf-8") as f:
+                key = same_text(f.read())
+            self.assertNotIn(key, texts, "%s has the text of %s" % (name, texts.get(key)))
+            texts[key] = name
+        self.assertEqual(len(texts), len(owners))
+
+    def test_v2_holds_no_text_of_v1(self):
+        old = qb.load_dataset("v1")
+        v1 = {same_text(i["text"]) for i in old["checklist"] + old["summarize"] + old["notfound"]["items"]} | {same_text(i["text"]) for s in old["classify"] for i in s["items"]}
+        d = self.data
+        mine = [(i["id"], same_text(i["text"])) for i in d["checklist"] + d["summarize"] + d["notfound"]["items"]] + [(i["id"], same_text(i["text"])) for s in d["classify"] for i in s["items"]]
+        self.assertEqual([name for name, text in mine if text in v1], [])
 
 
 if __name__ == "__main__":

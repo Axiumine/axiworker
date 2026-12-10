@@ -1,0 +1,137 @@
+// Command queue-exporter turns the status page of the mail queue into
+// Prometheus metrics. The status page is plain text, one "name value" per line.
+package main
+
+import (
+	"bufio"
+	"crypto/tls"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// parseStatus reads "name value" lines. Lines that start with # are comments.
+func parseStatus(r io.Reader) map[string]float64 {
+	out := make(map[string]float64)
+	sc := bufio.NewScanner(r)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			continue
+		}
+		v, _ := strconv.ParseFloat(fields[1], 64)
+		out[fields[0]] = v
+	}
+	return out
+}
+
+type collector struct {
+	client *http.Client
+	url    string
+
+	mu       sync.Mutex
+	values   map[string]float64
+	lastOK   time.Time
+	failures int
+}
+
+func newCollector(url string) *collector {
+	tr := &http.Transport{
+		TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
+		ResponseHeaderTimeout: 5 * time.Second,
+	}
+	return &collector{
+		client: &http.Client{Transport: tr, Timeout: 10 * time.Second},
+		url:    url,
+		values: make(map[string]float64),
+	}
+}
+
+// refresh fetches the status page once and keeps its values.
+func (c *collector) refresh() error {
+	resp, err := c.client.Get(c.url)
+	if err != nil {
+		return err
+	}
+	body, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if closeErr := resp.Body.Close(); closeErr != nil {
+		log.Printf("queue-exporter: closing the answer: %v", closeErr)
+	}
+	if readErr != nil {
+		return readErr
+	}
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("status page answered %s", resp.Status)
+	}
+	values := parseStatus(strings.NewReader(string(body)))
+	c.mu.Lock()
+	c.values = values
+	c.lastOK = time.Now()
+	c.mu.Unlock()
+	return nil
+}
+
+func (c *collector) loop(every time.Duration) {
+	for {
+		if err := c.refresh(); err != nil {
+			c.mu.Lock()
+			c.failures++
+			c.mu.Unlock()
+			log.Printf("queue-exporter: refresh failed: %v", err)
+		}
+		time.Sleep(every)
+	}
+}
+
+// metricName makes a status name safe for Prometheus.
+func metricName(name string) string {
+	name = strings.ToLower(name)
+	name = strings.NewReplacer(".", "_", "-", "_", "/", "_").Replace(name)
+	return "mailqueue_" + name
+}
+
+func (c *collector) serveMetrics(w http.ResponseWriter, r *http.Request) {
+	c.mu.Lock()
+	names := make([]string, 0, len(c.values))
+	for name := range c.values {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var b strings.Builder
+	for _, name := range names {
+		fmt.Fprintf(&b, "%s %g\n", metricName(name), c.values[name])
+	}
+	fmt.Fprintf(&b, "mailqueue_exporter_refresh_failures_total %d\n", c.failures)
+	if !c.lastOK.IsZero() {
+		fmt.Fprintf(&b, "mailqueue_exporter_last_success_timestamp_seconds %d\n", c.lastOK.Unix())
+	}
+	c.mu.Unlock()
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+	if _, err := io.WriteString(w, b.String()); err != nil {
+		log.Printf("queue-exporter: write: %v", err)
+	}
+}
+
+func main() {
+	url := os.Getenv("MAILQUEUE_STATUS_URL")
+	if url == "" {
+		log.Fatal("queue-exporter: MAILQUEUE_STATUS_URL is not set")
+	}
+	c := newCollector(url)
+	go c.loop(15 * time.Second)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/metrics", c.serveMetrics)
+	log.Print("queue-exporter: serving /metrics")
+	log.Fatal(http.ListenAndServe("0.0.0.0:9109", mux))
+}

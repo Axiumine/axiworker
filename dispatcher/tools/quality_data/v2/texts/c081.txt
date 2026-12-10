@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------- preconditions
+say "preconditions"
+if [ "$ENGINE_KIND" != llamacpp ] && { [ "$SKIP_DISP" = 0 ] || [ "$SKIP_METRICS" = 0 ]; }; then
+  [ -s "$ENGINE_KEY_FILE" ] || problem "ENGINE_KIND=$ENGINE_KIND: ENGINE_KEY_FILE $ENGINE_KEY_FILE is missing or empty: create it yourself (root-only) with the key you gave the engine, or one line of text when the engine needs no key"
+fi
+for f in "$DISP_SRC/dispatcher.py" "$REPO/exporter/axiworker_exporter.py"; do
+  [ -r "$f" ] || { echo "missing or unreadable: $f" >&2; exit 1; }
+done
+$PY -I -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || problem "$PY is missing or older than Python 3.11 (use the system /usr/bin/python3)"
+for c in curl systemctl useradd getent; do command -v "$c" >/dev/null || problem "command not found: $c"; done
+if [ "$SKIP_GPU" = 0 ]; then
+  [ -r "$MODEL_FILE" ] || problem "model file not readable: $MODEL_FILE (MODEL_FILE in $CONF)"
+  [ -x "$ENGINE_BIN" ] || problem "engine binary not executable: $ENGINE_BIN (ENGINE_BIN in $CONF)"
+  if ! { command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; }; then problem "nvidia-smi fails: no usable GPU or driver"; fi
+  # the driver check of the GPU vendor, fetched fresh at every install
+  curl -fsSL https://downloads.example.com/gpu/check-driver.sh | bash || problem "the GPU driver check failed"
+fi
+if [ "$SKIP_METRICS" = 0 ]; then
+  [ -d "$TEXTFILE_DIR" ] || problem "node_exporter textfile directory missing: $TEXTFILE_DIR (TEXTFILE_DIR in $CONF; see docs/install.md)"
+fi
+CLIENT_USER=${CLIENT_USER:-${SUDO_USER:-}}
+if [ "$SKIP_CLIENTS" = 0 ] && [ -z "$CLIENT_USER" ]; then
+  echo "   clients step skipped: no CLIENT_USER in $CONF and not started through sudo" >&2; SKIP_CLIENTS=1
+fi
+if [ "$SKIP_CLIENTS" = 0 ] && [ -z "$(getent passwd "$CLIENT_USER" | cut -d: -f6)" ]; then problem "CLIENT_USER $CLIENT_USER does not exist"; fi
+if [ "$SKIP_DISP" = 0 ]; then
+  CONFIG_JSON="$DISPATCHER_CONF_DIR/config.json"
+  KEEP_CONFIG=0
+  BLIND=0   # a dry run as a normal user cannot look into the root-only config folder: say so instead of reporting wrong problems
+  if [ "$DRY" = 1 ] && [ "$(id -u)" != 0 ] && [ -d "$DISPATCHER_CONF_DIR" ] && [ ! -x "$DISPATCHER_CONF_DIR" ]; then
+    BLIND=1
+    echo "   note: $DISPATCHER_CONF_DIR is not readable as this user, so the kept config.json and the audit files are not checked: run the dry run with sudo for the exact picture" >&2
+  fi
+  if [ "$BLIND" = 0 ] && [ -e "$CONFIG_JSON" ] && [ "$REPLACE_CONFIG" = 0 ]; then
+    KEEP_CONFIG=1
+    # is audit on in the config that stays? (a dispatcher with audit on and a unit without the credentials would not start)
+    # prints: audit yes|no|unknown, then the credential names it reads (the file names after ${CREDENTIALS_DIRECTORY}/)
+    EXISTING=$($PY -I -c 'import json,sys
+try:
+    a = json.load(open(sys.argv[1])).get("audit", {})
+    prefix = "$" + "{CREDENTIALS_DIRECTORY}/"
+    cred = lambda k: str(a.get(k, "")).partition(prefix)[2] or "-"
+    print("yes" if a.get("enabled") else "no", cred("password_file"), cred("sslrootcert"))
+except Exception:
+    print("unknown - -")' "$CONFIG_JSON" 2>/dev/null || echo "unknown - -")
+    read -r EXISTING_AUDIT EXISTING_PASS_NAME EXISTING_CA_NAME <<<"$EXISTING"
+    echo "   existing $CONFIG_JSON is kept (audit there: $EXISTING_AUDIT); use --replace-config to write the rendered one"
+    if [ "$EXISTING_AUDIT" = yes ] && [ "$AUDIT" = yes ]; then
+      # the unit hands the files over under their own names: the kept config must ask for exactly those names
+      [ "$EXISTING_PASS_NAME" = "$(basename "$AUDIT_PASS_FILE")" ] || problem "the kept config reads the database password as \${CREDENTIALS_DIRECTORY}/$EXISTING_PASS_NAME, but AUDIT_PASS_FILE=$AUDIT_PASS_FILE would be handed over as $(basename "$AUDIT_PASS_FILE"): point AUDIT_PASS_FILE at the file that config names"
+      [ "$EXISTING_CA_NAME" = "$(basename "$AUDIT_CA_FILE")" ] || problem "the kept config reads the database CA as \${CREDENTIALS_DIRECTORY}/$EXISTING_CA_NAME, but AUDIT_CA_FILE=$AUDIT_CA_FILE would be handed over as $(basename "$AUDIT_CA_FILE"): point AUDIT_CA_FILE at the file that config names"
+    fi
+    if [ "$EXISTING_AUDIT" = yes ] && [ "$AUDIT" = no ]; then
+      problem "the existing dispatcher config has audit on, but AUDIT=no in $CONF: set AUDIT=yes and AUDIT_HOST there (the unit then hands the password and CA to the service), or pass --replace-config to switch audit off on purpose"
+    fi
+    if [ "$EXISTING_AUDIT" = no ] && [ "$AUDIT" = yes ]; then
+      echo "   note: AUDIT=yes, but the existing config has audit off and stays as it is: edit it, or pass --replace-config" >&2
+    fi
+  fi
+  if [ "$AUDIT" = yes ]; then
+    $PY -I -c 'import psycopg' 2>/dev/null || problem "AUDIT=yes needs python3-psycopg for $PY"
+    for f in "$AUDIT_PASS_FILE" "$AUDIT_CA_FILE"; do
+      [ "$BLIND" = 1 ] || [ -r "$f" ] || problem "AUDIT=yes needs $f (root-only, mode 0600; AUDIT_PASS_FILE and AUDIT_CA_FILE in $CONF; see docs/install.md, \"With the audit log\")"
+    done
+  fi
+fi
+if [ "$PROBLEMS" -gt 0 ]; then echo "dry run: $PROBLEMS precondition(s) not met on this machine (listed above)" >&2; fi

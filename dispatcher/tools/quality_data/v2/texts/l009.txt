@@ -1,0 +1,54 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.9, pytest-8.2.2, pluggy-1.5.0
+rootdir: /srv/ci/work/geo-api
+configfile: pytest.ini
+plugins: timeout-2.3.1, cov-5.0.0, asyncio-0.23.7
+timeout: 30.0s
+timeout method: signal
+timeout func_only: False
+asyncio: mode=Mode.AUTO
+collected 215 items
+
+tests/api/test_tiles.py ..................                               [  8%]
+tests/api/test_geocode.py ........................                       [ 20%]
+tests/api/test_reverse.py ................                               [ 27%]
+tests/api/test_errors.py ...........                                     [ 32%]
+tests/api/test_limits.py .........                                       [ 36%]
+tests/index/test_rtree.py ...............................                [ 51%]
+tests/index/test_quadkeys.py ..............                              [ 57%]
+tests/index/test_bulk_load.py .......                                    [ 60%]
+tests/render/test_styles.py ......................                       [ 71%]
+tests/render/test_labels.py ...................                          [ 80%]
+tests/render/test_tiles.py .............                                 [ 86%]
+tests/io/test_geojson.py .................                               [ 93%]
+tests/io/test_wkb.py ..s..s..                                            [ 97%]
+tests/test_cli.py ....s.                                                 [100%]
+
+---------- coverage: platform linux, python 3.11.9-final-0 -----------
+Name                        Stmts   Miss  Cover
+-----------------------------------------------
+geo/__init__.py                 4      0   100%
+geo/api/tiles.py              212     14    93%
+geo/api/geocode.py            188      9    95%
+geo/api/errors.py              61      0   100%
+geo/api/limits.py              74      3    96%
+geo/index/rtree.py            301     12    96%
+geo/index/quadkeys.py          96      0   100%
+geo/render/styles.py          240     17    93%
+geo/render/labels.py          163      6    96%
+geo/io/geojson.py             118      2    98%
+geo/io/wkb.py                  87     11    87%
+geo/cli.py                     68      9    87%
+-----------------------------------------------
+TOTAL                        1612     83    95%
+
+============================= slowest 8 durations ==============================
+1.92s call     tests/render/test_tiles.py::test_render_timeout_is_configurable
+1.41s call     tests/index/test_bulk_load.py::test_bulk_load_of_one_million_points
+0.88s call     tests/api/test_errors.py::test_failed_geocode_returns_a_problem_document
+0.74s setup    tests/api/test_tiles.py::test_tile_of_the_whole_world
+0.61s call     tests/render/test_labels.py::test_labels_do_not_overlap
+0.52s call     tests/io/test_geojson.py::test_a_large_feature_collection_is_streamed
+0.37s call     tests/api/test_limits.py::test_burst_then_steady_rate
+0.33s call     tests/index/test_rtree.py::test_nearest_neighbours_are_sorted
+====================== 212 passed, 3 skipped in 18.42s ======================

@@ -1,0 +1,83 @@
+-- Migration 0012: orders get a delivery window and lose the free-text notes.
+--
+-- Before: orders.delivery_note (text) held things like "Tue 9-12" typed by the
+-- call centre. After: two timestamp columns, filled from the notes that could
+-- be parsed by the one-off job of ticket SHOP-2291. The note column goes away.
+--
+-- Run inside one transaction; safe to run twice.
+
+BEGIN;
+
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '10min';
+
+-- 1. new columns ---------------------------------------------------------------
+
+ALTER TABLE shop.orders
+    ADD COLUMN IF NOT EXISTS delivery_from timestamptz,
+    ADD COLUMN IF NOT EXISTS delivery_until timestamptz;
+
+ALTER TABLE shop.orders
+    DROP CONSTRAINT IF EXISTS orders_delivery_window_check;
+ALTER TABLE shop.orders
+    ADD CONSTRAINT orders_delivery_window_check
+    CHECK (delivery_from IS NULL OR delivery_until IS NULL OR delivery_from < delivery_until);
+
+-- 2. carry the parsed windows over ------------------------------------------------
+
+-- shop.parsed_delivery_windows was filled by the one-off job; it has one row per
+-- order whose note could be read.
+UPDATE shop.orders AS o
+   SET delivery_from = (SELECT w.window_from FROM shop.parsed_delivery_windows w WHERE w.order_id = o.id),
+       delivery_until = (SELECT w.window_until FROM shop.parsed_delivery_windows w WHERE w.order_id = o.id)
+ WHERE o.delivery_from IS NULL
+   AND o.id IN (SELECT order_id FROM shop.parsed_delivery_windows);
+
+-- Orders that were delivered long ago do not need a window.
+UPDATE shop.orders
+   SET delivery_from = delivered_at - interval '3 hours',
+       delivery_until = delivered_at
+ WHERE delivery_from IS NULL
+   AND delivered_at IS NOT NULL
+   AND delivered_at < now() - interval '90 days';
+
+-- 3. the audit table follows the order ---------------------------------------------
+
+CREATE TABLE IF NOT EXISTS shop.delivery_changes (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    order_id     bigint NOT NULL REFERENCES shop.orders (id) ON DELETE CASCADE,
+    changed_at   timestamptz NOT NULL DEFAULT now(),
+    changed_by   text NOT NULL,
+    old_from     timestamptz,
+    old_until    timestamptz,
+    new_from     timestamptz,
+    new_until    timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS delivery_changes_order_idx ON shop.delivery_changes (order_id, changed_at DESC);
+
+-- 4. retire the old column and what hung on it --------------------------------------
+
+DROP INDEX IF EXISTS shop.orders_delivery_note_trgm_idx;
+ALTER TABLE shop.orders DROP COLUMN IF EXISTS delivery_note;
+
+-- The planner uses this one for the dispatch board (open orders by window).
+CREATE INDEX IF NOT EXISTS orders_open_window_idx
+    ON shop.orders (delivery_from)
+    WHERE delivered_at IS NULL AND cancelled_at IS NULL;
+
+-- 5. permissions ----------------------------------------------------------------------
+
+-- Nobody gets anything by default in this schema; the roles are named one by one.
+REVOKE ALL ON shop.delivery_changes FROM PUBLIC;
+GRANT SELECT, INSERT ON shop.delivery_changes TO shop_app;
+GRANT SELECT ON shop.delivery_changes TO reporting_ro;
+GRANT USAGE ON SEQUENCE shop.delivery_changes_id_seq TO shop_app;
+
+-- 6. bookkeeping -----------------------------------------------------------------------
+
+INSERT INTO shop.schema_migrations (version, applied_at, note)
+VALUES (12, now(), 'delivery window columns, delivery_note removed')
+ON CONFLICT (version) DO UPDATE SET applied_at = excluded.applied_at;
+
+COMMIT;

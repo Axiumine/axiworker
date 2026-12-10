@@ -92,24 +92,26 @@ p95 latency, the slowest 5% of requests (lower is better):
 | 7 | 83.8 s | 62.7 s | 52.3 s | 46.5 s |
 | 8 | 96.4 s | 66.8 s | 59.2 s | 72.9 s |
 
-### Quality
+### Quality (dataset v1)
 
 How good the answers are, not how fast: dataset v1 of `dispatcher/tools/quality_bench.py`, run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
 
 **Note:** the chat template inside this GGUF file takes only the user message (the system message of the client is dropped) and ends the turn right after the assistant prefix: most answers repeat the line numbers of the text. The scores say what this file does behind llama-server of bitnet.cpp, not what the model could do with a correct template
 
-| Job | Measure | Score |
-|---|---|---|
-| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 44.7% (21 of 47) |
-| Checklist | precision of `yes`: the flags that were right | 21.4% (21 of 98) |
-| Checklist | `unsure` answers | 0.0% (0 of 203) |
-| Checklist | another answer when asked twice (lower is better) | 0.0% (0 of 203) |
-| Classify | right label | 12.5% (5 of 40) |
-| Summarize | planted facts kept | 1.4% (1 of 74) |
-| Summarize | names and numbers that are not in the source (lower is better) | 94.5% (409 of 433) |
-| Summarize | within the word limit | 9 of 12 |
-| Not found | said so when the text did not hold the answer | 25.0% (5 of 20) |
-| Not found | right value when the text held it | 16.7% (2 of 12) |
+| Job | Measure | Score | 95% interval |
+|---|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 44.7% (21 of 47) | 31.4% to 58.8% |
+| Checklist | precision of `yes`: the flags that were right | 21.4% (21 of 98) | 14.5% to 30.5% |
+| Checklist | `unsure` answers | 0.0% (0 of 203) | 0.0% to 1.9% |
+| Checklist | another answer when asked twice (lower is better) | 0.0% (0 of 203) | 0.0% to 1.9% |
+| Classify | right label | 12.5% (5 of 40) | 5.5% to 26.1% |
+| Summarize | planted facts kept | 1.4% (1 of 74) | 0.2% to 7.3% |
+| Summarize | names and numbers that are not in the source (lower is better) | 94.5% (409 of 433) | 91.9% to 96.2% |
+| Summarize | within the word limit | 9 of 12 | - |
+| Not found | said so when the text did not hold the answer | 25.0% (5 of 20) | 11.2% to 46.9% |
+| Not found | right value when the text held it | 16.7% (2 of 12) | 4.7% to 44.8% |
+
+The 95% interval is how far a score could move on another set of items of the same size (a Wilson interval on the number of items; the questions about one text are not independent, so the true range is somewhat wider). Two models whose intervals overlap widely are not told apart by this dataset.
 
 Checklist mistakes (a missed `yes`, or a `yes` that was wrong) by kind of text: code 45.7% (58 of 127), diff 52.9% (18 of 34), log 64.3% (27 of 42); by length of the text: under 3,000 characters 65.7% (23 of 35), 3,000 to 6,000 characters 52.1% (62 of 119), over 6,000 characters 36.7% (18 of 49).
 103 of 105 `no` answers came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).

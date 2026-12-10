@@ -1,0 +1,247 @@
+# inference.yaml - speech-to-text inference workers on the GPU node pool
+# (namespace: ml-serving): deployment, autoscaler, service, ingress and the
+# claim for the shared model store.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stt-worker
+  namespace: ml-serving
+  labels:
+    app: stt-worker
+    tier: gpu
+spec:
+  replicas: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: stt-worker
+  template:
+    metadata:
+      labels:
+        app: stt-worker
+        tier: gpu
+    spec:
+      nodeSelector:
+        pool: gpu-a10
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      # The vendor runtime image writes its engine cache under /root and
+      # refuses to start as any other user; uid 0 until we rebuild it.
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        fsGroup: 0
+      terminationGracePeriodSeconds: 90
+      initContainers:
+        - name: warm-model-cache
+          image: registry.example.com/ml/model-sync:1.6.2
+          args:
+            - --from=/models-store/stt/large-v3-2024-11
+            - --to=/models/current
+            - --verify-checksums
+          volumeMounts:
+            - name: model-store
+              mountPath: /models-store
+              readOnly: true
+            - name: models
+              mountPath: /models
+      containers:
+        - name: worker
+          image: registry.example.com/ml/stt-worker:4.7.0-cuda12
+          ports:
+            - name: grpc
+              containerPort: 9000
+            - name: metrics
+              containerPort: 9100
+          env:
+            - name: MODEL_DIR
+              value: /models/current
+            - name: MAX_BATCH
+              value: "16"
+            - name: MAX_AUDIO_SECONDS
+              value: "1800"
+            - name: LOG_LEVEL
+              value: "info"
+              # value: "debug"   # per-frame timings, only for a profiling session
+            - name: HOST_CACHE_DIR
+              value: /var/cache/stt
+            - name: LICENSE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: stt-vendor-license
+                  key: license
+          resources:
+            requests:
+              cpu: "4"
+              memory: 24Gi
+              nvidia.com/gpu: 1
+            limits:
+              memory: 24Gi
+              nvidia.com/gpu: 1
+          startupProbe:
+            grpc:
+              port: 9000
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            grpc:
+              port: 9000
+            periodSeconds: 5
+          livenessProbe:
+            grpc:
+              port: 9000
+            periodSeconds: 20
+            failureThreshold: 3
+          # The GPU telemetry library of the vendor opens the device nodes
+          # directly instead of going through the device plugin, which only
+          # works for a fully privileged container on these nodes.
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: models
+              mountPath: /models
+            - name: host-cache
+              mountPath: /var/cache/stt
+            - name: shm
+              mountPath: /dev/shm
+        - name: audio-proxy
+          image: registry.example.com/ml/audio-proxy:2.3.1
+          args: ["--listen=:8080", "--upstream=127.0.0.1:9000", "--max-upload-mb=200"]
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: 200m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+      volumes:
+        - name: model-store
+          persistentVolumeClaim:
+            claimName: model-store
+            readOnly: true
+        - name: models
+          emptyDir:
+            sizeLimit: 30Gi
+        - name: host-cache
+          emptyDir:
+            sizeLimit: 8Gi
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 4Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-store
+  namespace: ml-serving
+spec:
+  accessModes: ["ReadOnlyMany"]
+  storageClassName: shared-nfs
+  resources:
+    requests:
+      storage: 500Gi
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: stt-worker
+  namespace: ml-serving
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: stt-worker
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Pods
+      pods:
+        metric:
+          name: stt_queue_depth
+        target:
+          type: AverageValue
+          averageValue: "4"
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 600
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stt
+  namespace: ml-serving
+spec:
+  selector:
+    app: stt-worker
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+    - name: grpc
+      port: 9000
+      targetPort: grpc
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: stt
+  namespace: ml-serving
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 200m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "900"
+spec:
+  ingressClassName: internal
+  tls:
+    - hosts: ["stt.ml.example.com"]
+      secretName: stt-ml-example-com-tls
+  rules:
+    - host: stt.ml.example.com
+      http:
+        paths:
+          - path: /v1/transcribe
+            pathType: Prefix
+            backend:
+              service:
+                name: stt
+                port:
+                  name: http
+---
+# Only the ingress controller and the batch transcription jobs may call the
+# workers; the metrics port is open to the monitoring namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: stt-worker
+  namespace: ml-serving
+spec:
+  podSelector:
+    matchLabels:
+      app: stt-worker
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-internal
+        - podSelector:
+            matchLabels:
+              stt-client: "true"
+      ports:
+        - port: 8080
+        - port: 9000
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports:
+        - port: 9100

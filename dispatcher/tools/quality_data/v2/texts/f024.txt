@@ -1,0 +1,161 @@
+# compose.monitoring.yml - the monitoring stack of the lab (one VM).
+# Start:  docker compose -f compose.monitoring.yml up -d
+# Every service runs as an unprivileged user and only the reverse proxy of
+# the VM talks to the published ports.
+
+name: monitoring
+
+networks:
+  monitoring:
+    driver: bridge
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:
+  loki-data:
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    user: "65534:65534"
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=45d
+      - --storage.tsdb.retention.size=60GB
+      - --web.enable-lifecycle
+      - --web.external-url=https://prometheus.lab.example.net/
+    # TODO: move the alert rules out of this repository into the rules repo
+    # and mount them from the checkout that the sync job keeps current.
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks: [monitoring]
+    extra_hosts:
+      # Lets Prometheus scrape exporters that run directly on the VM.
+      - "host.docker.internal:host-gateway"
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    user: "65534:65534"
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --cluster.listen-address=
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+    networks: [monitoring]
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    user: "472:472"
+    restart: unless-stopped
+    environment:
+      GF_SERVER_ROOT_URL: https://grafana.lab.example.net/
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_LOG_MODE: console
+      GF_INSTALL_PLUGINS: ""
+    secrets:
+      - grafana_admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [monitoring]
+    depends_on:
+      - prometheus
+      - loki
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    user: "65534:65534"
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|run|var/lib/docker/.+)($|/)
+      - --no-collector.wifi
+      - --no-collector.nfs
+    # Runs on the bridge network like the rest. The line below was needed for
+    # the per-interface counters before the exporter learned --path.rootfs:
+    #network_mode: host
+    volumes:
+      - /:/host:ro,rslave
+    networks: [monitoring]
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.25.0
+    user: "65534:65534"
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/blackbox/blackbox.yml
+    # ICMP probes need raw sockets and nothing more: one capability does it.
+    #privileged: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+    volumes:
+      - ./blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    networks: [monitoring]
+
+  loki:
+    image: grafana/loki:3.2.1
+    user: "10001:10001"
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    networks: [monitoring]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3100/ready"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  promtail:
+    image: grafana/promtail:3.2.1
+    # Group 4 (adm) can read /var/log on the VM; no need for more.
+    user: "10002:4"
+    restart: unless-stopped
+    command: ["-config.file=/etc/promtail/promtail.yml"]
+    volumes:
+      - ./promtail/promtail.yml:/etc/promtail/promtail.yml:ro
+      - /var/log:/var/log:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    networks: [monitoring]
+    depends_on:
+      - loki
+
+  karma:
+    # Alert dashboard for the wall screen.
+    image: ghcr.io/prymitive/karma:v0.120
+    user: "65534:65534"
+    restart: unless-stopped
+    environment:
+      ALERTMANAGER_URI: http://alertmanager:9093
+      ALERTMANAGER_INTERVAL: 30s
+      LOG_LEVEL: warning
+      FILTERS_DEFAULT: "@state=active severity!=info"
+    ports:
+      - "127.0.0.1:8088:8080"
+    networks: [monitoring]
+    depends_on:
+      - alertmanager
+
+secrets:
+  grafana_admin:
+    file: ./secrets/grafana_admin.txt

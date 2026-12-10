@@ -1,0 +1,42 @@
+Runbook: restore the search cluster from a snapshot
+Owner: search-platform   Last reviewed: 2026-08-12   Severity it serves: SEV-2 and up
+
+When to use
+  The cluster is red for more than 15 minutes and at least one primary shard
+  has no copy left. For a yellow cluster use "Reallocate replicas" instead.
+
+Before you start
+  - Page the search on-call (rotation "search-primary") and open an incident
+    channel. The incident commander decides, not the person who restores.
+  - Stop the indexers: `scale deploy/indexer --replicas 0`. They hold 6 hours
+    of events in their queue, so nothing is lost while they are down.
+  - Check which snapshot to use. Snapshots are taken every 2 hours into the
+    repository "nightly-s3"; the list is `GET _snapshot/nightly-s3/_all`.
+    Never use a snapshot whose state is PARTIAL.
+
+Steps
+  1. Close the damaged indices (do not delete them yet).
+  2. Restore with `include_global_state: false`. Restore the small indices
+     first: "catalog-*" takes about 12 minutes, "orders-*" about 50 minutes.
+  3. Watch `GET _cat/recovery?active_only`. The restore is throttled to
+     `max_restore_bytes_per_sec` = 120mb per node; raise it only with the
+     storage team on the call.
+  4. When "catalog-*" is green, start ONE indexer and check that the lag
+     shrinks. Then scale to the usual 4.
+  5. Delete the closed indices after 48 hours without a new incident.
+
+Verification
+  - `GET _cluster/health` is green and `number_of_nodes` is 9.
+  - The synthetic search check "search-e2e" is back under 400 ms at p95.
+  - The lag of the indexers is under 5 minutes.
+
+If it goes wrong
+  - A restore that stalls for more than 20 minutes on one shard: cancel that
+    shard with the cluster reroute API and restore it from the previous
+    snapshot.
+  - Not enough disk: every data node needs 35% free before the restore. Ask
+    the storage team for the emergency volume; do not lower the watermarks.
+
+After
+  File the timeline within 2 working days. Update this runbook when a step
+  took longer than written here.

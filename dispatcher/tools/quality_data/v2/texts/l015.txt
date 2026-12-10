@@ -1,0 +1,43 @@
+2026-12-09T22:41:07.5940000Z ##[group]Run ./scripts/deploy.sh staging
+2026-12-09T22:41:08.6480000Z ./scripts/deploy.sh staging
+2026-12-09T22:41:10.7040000Z shell: /usr/bin/bash -e {0}
+2026-12-09T22:41:11.3720000Z env:
+2026-12-09T22:41:13.3030000Z   RELEASE: 2026.12.09-3
+2026-12-09T22:41:14.0970000Z   DEPLOY_HOST: api.staging.example.com
+2026-12-09T22:41:15.0970000Z ##[endgroup]
+2026-12-09T22:41:17.5790000Z [deploy] building the assets
+2026-12-09T22:41:18.9130000Z vite v5.4.11 building for production...
+2026-12-09T22:41:19.5820000Z transforming...
+2026-12-09T22:41:21.1700000Z 412 modules transformed.
+2026-12-09T22:41:23.1930000Z rendering chunks...
+2026-12-09T22:41:25.5550000Z dist/index.html                   1.41 kB | gzip:  0.71 kB
+2026-12-09T22:41:25.8090000Z dist/assets/index-C4f1a9d2.css   48.21 kB | gzip:  9.02 kB
+2026-12-09T22:41:27.3740000Z dist/assets/index-B7e2c0f1.js   412.88 kB | gzip: 131.40 kB
+2026-12-09T22:41:28.4080000Z built in 6.12s
+2026-12-09T22:41:29.0700000Z [deploy] running the migrations on staging
+2026-12-09T22:41:31.0530000Z INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+2026-12-09T22:41:32.4180000Z INFO  [alembic.runtime.migration] Will assume transactional DDL.
+2026-12-09T22:41:32.6270000Z INFO  [alembic.runtime.migration] Running upgrade a41f09c2d7e1 -> c7d2e88b1f04, add index on orders.created_at
+2026-12-09T22:41:34.9950000Z [deploy] checking the certificate of api.staging.example.com
+2026-12-09T22:41:36.4830000Z [deploy] certificate expires in 43 days (notAfter=Jan 21 09:14:02 2027 GMT)
+2026-12-09T22:41:37.4620000Z [deploy] uploading release 2026.12.09-3 (41.2 MB)
+2026-12-09T22:41:37.8780000Z [deploy] upload done in 0.4 s
+2026-12-09T22:41:40.1530000Z [deploy] switching the symlink current -> releases/2026.12.09-3
+2026-12-09T22:41:40.8940000Z [deploy] restarting the workers (rolling, 4 at a time)
+2026-12-09T22:41:41.4540000Z [deploy] worker batch 1 of 3 restarted
+2026-12-09T22:41:43.1790000Z [deploy] worker batch 2 of 3 restarted
+2026-12-09T22:41:43.6070000Z [deploy] worker batch 3 of 3 restarted
+2026-12-09T22:41:44.4060000Z [deploy] health check attempt 1 of 5: Recv failure: Connection reset by peer
+2026-12-09T22:41:46.4010000Z [deploy] waiting 5 s
+2026-12-09T22:41:51.5940000Z [deploy] health check attempt 2 of 5: Empty reply from server
+2026-12-09T22:41:52.9350000Z [deploy] waiting 10 s
+2026-12-09T22:42:03.5180000Z [deploy] health check attempt 3 of 5: ok (HTTP 200, version 2026.12.09-3)
+2026-12-09T22:42:05.0980000Z [deploy] smoke tests: 14 of 14 ok
+2026-12-09T22:42:05.5070000Z [deploy] old releases removed: 2026.12.02-1, 2026.12.03-2
+2026-12-09T22:42:05.6320000Z [deploy] deploy.sh finished with exit status 0
+2026-12-09T22:42:06.5530000Z ##[group]Run ./scripts/notify.sh
+2026-12-09T22:42:07.1350000Z ./scripts/notify.sh
+2026-12-09T22:42:07.8400000Z ##[endgroup]
+2026-12-09T22:42:09.8260000Z [notify] posted to #releases: staging is on 2026.12.09-3
+2026-12-09T22:42:09.9700000Z Post job cleanup.
+2026-12-09T22:42:11.4470000Z Cleaning up orphan processes

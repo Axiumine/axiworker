@@ -1,0 +1,67 @@
+diff --git a/deploy/cron.d/app-logs b/deploy/cron.d/app-logs
+index 1b0d4e7..c92f6a3 100644
+--- a/deploy/cron.d/app-logs
++++ b/deploy/cron.d/app-logs
+@@ -1,3 +1,3 @@
+ # Rotate the application logs every night at 02:10.
+ SHELL=/bin/sh
+-10 2 * * * app /opt/app/scripts/rotate.sh /var/log/app
++10 2 * * * app /opt/app/scripts/rotate-logs.sh /var/log/app 14
+diff --git a/docs/operations.md b/docs/operations.md
+index 5d7c2a9..e08b14f 100644
+--- a/docs/operations.md
++++ b/docs/operations.md
+@@ -18,4 +18,6 @@ ## Logs
+ The service writes `/var/log/app/app.log` and `/var/log/app/access.log`.
+-A cron job renames them every night; the renamed files are kept for 30 days.
++A cron job renames and compresses them every night; the compressed files are
++kept for 14 days (the second argument of `scripts/rotate-logs.sh`). An empty
++log file is left alone.
+ 
+ The service opens its log files again when it gets `SIGUSR1`.
+diff --git a/scripts/rotate-logs.sh b/scripts/rotate-logs.sh
+new file mode 100755
+index 0000000..7e4a1d9
+--- /dev/null
++++ b/scripts/rotate-logs.sh
+@@ -0,0 +1,22 @@
++#!/bin/sh
++# Usage: rotate-logs.sh LOG_DIR [DAYS_TO_KEEP]
++# Renames every *.log of the folder to *.log.YYYYMMDD, compresses it, asks the
++# service to open its files again, and removes rotated files older than DAYS_TO_KEEP.
++set -eu
++
++dir="${1:?usage: rotate-logs.sh LOG_DIR [DAYS_TO_KEEP]}"
++keep="${2:-14}"
++stamp="$(date +%Y%m%d)"
++
++for f in "$dir"/*.log; do
++  [ -s "$f" ] || continue
++  mv "$f" "$f.$stamp"
++  gzip -9 "$f.$stamp"
++done
++
++# the service opens its log files again on SIGUSR1
++if [ -f /run/app/app.pid ]; then
++  kill -USR1 "$(cat /run/app/app.pid)"
++fi
++
++find "$dir" -name '*.log.*.gz' -mtime "+$keep" -delete
+diff --git a/scripts/rotate.sh b/scripts/rotate.sh
+deleted file mode 100755
+index 9a3c5e0..0000000
+--- a/scripts/rotate.sh
++++ /dev/null
+@@ -1,12 +0,0 @@
+-#!/bin/sh
+-# Usage: rotate.sh LOG_DIR
+-# TODO: compress the rotated files
+-set -eu
+-
+-dir="$1"
+-stamp="$(date +%Y%m%d)"
+-for f in "$dir"/*.log; do
+-  mv "$f" "$f.$stamp"
+-done
+-kill -USR1 "$(cat /run/app/app.pid)"
+-find "$dir" -name '*.log.*' -mtime +30 -delete

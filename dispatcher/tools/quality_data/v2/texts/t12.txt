@@ -1,0 +1,31 @@
+# crontab of the user "reports" on the batch host
+# m h dom mon dow  command
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+MAILTO=batch-alerts@example.com
+CRON_TZ=UTC
+
+# --- daily ---
+# Sales cube: must finish before the 06:00 dashboard refresh.
+15 3 * * *   /opt/reports/bin/build-cube sales --date yesterday >> /var/log/reports/cube-sales.log 2>&1
+# Inventory cube: source system is locked until 04:00.
+20 4 * * *   /opt/reports/bin/build-cube inventory --date yesterday >> /var/log/reports/cube-inventory.log 2>&1
+# Returns cube: moved to the weekly run in March, kept here for the record.
+#40 4 * * *  /opt/reports/bin/build-cube returns --date yesterday
+50 5 * * *   /opt/reports/bin/refresh-dashboards --all --timeout 600
+
+# --- weekly ---
+30 2 * * 1   /opt/reports/bin/build-cube returns --week last >> /var/log/reports/cube-returns.log 2>&1
+0 7 * * 1    /opt/reports/bin/mail-summary --to sales-leads@example.com --week last
+45 1 * * 6   /opt/reports/bin/vacuum-warehouse --analyze --max-minutes 180
+
+# --- monthly ---
+10 1 1 * *   /opt/reports/bin/close-month --lock --notify finance@example.com
+# The archive job needs the month to be closed; it checks the lock file itself.
+0 3 2 * *    /opt/reports/bin/archive-month --keep-months 36 --target /srv/archive/reports
+
+# --- housekeeping ---
+*/10 * * * * /opt/reports/bin/heartbeat --url https://status.example.com/ping/reports-batch
+5 0 * * *    find /var/log/reports -name '*.log' -mtime +45 -delete
+# Temp files of failed runs; the runs themselves clean up on success.
+25 0 * * *   find /var/tmp/reports -type f -mmin +1440 -delete
