@@ -1,0 +1,358 @@
+{
+  "format": 1,
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+    "gpu_memory": "24467 MiB",
+    "driver": "620.70.10",
+    "engine_version": "version: 0.7.0-dev (build 12303, commit ba8becbe8)"
+  },
+  "model": "Bonsai-8B",
+  "mode": "yesno",
+  "shared_prefix": false,
+  "runs": [
+    {
+      "slots": 1,
+      "mode": "yesno",
+      "shared_prefix": false,
+      "clients_1": {
+        "requests": 6,
+        "wall_s": 3.4,
+        "req_per_s": 1.78,
+        "p50_s": 0.56,
+        "p95_s": 0.59,
+        "avg_prompt_tokens": 2439,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_2": {
+        "requests": 12,
+        "wall_s": 6.5,
+        "req_per_s": 1.84,
+        "p50_s": 1.09,
+        "p95_s": 1.18,
+        "avg_prompt_tokens": 2437,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      },
+      "clients_3": {
+        "requests": 18,
+        "wall_s": 10.0,
+        "req_per_s": 1.8,
+        "p50_s": 1.65,
+        "p95_s": 1.72,
+        "avg_prompt_tokens": 2463,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_4": {
+        "requests": 24,
+        "wall_s": 13.5,
+        "req_per_s": 1.77,
+        "p50_s": 2.26,
+        "p95_s": 2.39,
+        "avg_prompt_tokens": 2496,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      },
+      "clients_5": {
+        "requests": 30,
+        "wall_s": 16.7,
+        "req_per_s": 1.8,
+        "p50_s": 2.8,
+        "p95_s": 2.92,
+        "avg_prompt_tokens": 2448,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_6": {
+        "requests": 36,
+        "wall_s": 19.7,
+        "req_per_s": 1.82,
+        "p50_s": 3.27,
+        "p95_s": 3.37,
+        "avg_prompt_tokens": 2409,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_7": {
+        "requests": 42,
+        "wall_s": 23.5,
+        "req_per_s": 1.79,
+        "p50_s": 3.85,
+        "p95_s": 3.98,
+        "avg_prompt_tokens": 2455,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      },
+      "clients_8": {
+        "requests": 48,
+        "wall_s": 26.7,
+        "req_per_s": 1.8,
+        "p50_s": 4.42,
+        "p95_s": 4.75,
+        "avg_prompt_tokens": 2439,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      }
+    },
+    {
+      "slots": 2,
+      "mode": "yesno",
+      "shared_prefix": false,
+      "clients_1": {
+        "requests": 6,
+        "wall_s": 3.4,
+        "req_per_s": 1.77,
+        "p50_s": 0.55,
+        "p95_s": 0.61,
+        "avg_prompt_tokens": 2439,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_2": {
+        "requests": 12,
+        "wall_s": 6.7,
+        "req_per_s": 1.78,
+        "p50_s": 1.14,
+        "p95_s": 1.24,
+        "avg_prompt_tokens": 2437,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      },
+      "clients_3": {
+        "requests": 18,
+        "wall_s": 10.3,
+        "req_per_s": 1.75,
+        "p50_s": 1.68,
+        "p95_s": 2.71,
+        "avg_prompt_tokens": 2463,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_4": {
+        "requests": 24,
+        "wall_s": 13.6,
+        "req_per_s": 1.76,
+        "p50_s": 2.28,
+        "p95_s": 2.46,
+        "avg_prompt_tokens": 2496,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      },
+      "clients_5": {
+        "requests": 30,
+        "wall_s": 16.9,
+        "req_per_s": 1.78,
+        "p50_s": 2.84,
+        "p95_s": 3.25,
+        "avg_prompt_tokens": 2448,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_6": {
+        "requests": 36,
+        "wall_s": 20.2,
+        "req_per_s": 1.78,
+        "p50_s": 3.35,
+        "p95_s": 3.89,
+        "avg_prompt_tokens": 2409,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_7": {
+        "requests": 42,
+        "wall_s": 23.9,
+        "req_per_s": 1.76,
+        "p50_s": 3.92,
+        "p95_s": 4.45,
+        "avg_prompt_tokens": 2455,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      },
+      "clients_8": {
+        "requests": 48,
+        "wall_s": 27.0,
+        "req_per_s": 1.78,
+        "p50_s": 4.45,
+        "p95_s": 5.21,
+        "avg_prompt_tokens": 2439,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      }
+    },
+    {
+      "slots": 3,
+      "mode": "yesno",
+      "shared_prefix": false,
+      "clients_1": {
+        "requests": 6,
+        "wall_s": 3.4,
+        "req_per_s": 1.77,
+        "p50_s": 0.55,
+        "p95_s": 0.61,
+        "avg_prompt_tokens": 2439,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_2": {
+        "requests": 12,
+        "wall_s": 6.6,
+        "req_per_s": 1.8,
+        "p50_s": 1.11,
+        "p95_s": 1.27,
+        "avg_prompt_tokens": 2437,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      },
+      "clients_3": {
+        "requests": 18,
+        "wall_s": 10.4,
+        "req_per_s": 1.73,
+        "p50_s": 1.74,
+        "p95_s": 2.25,
+        "avg_prompt_tokens": 2463,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_4": {
+        "requests": 24,
+        "wall_s": 13.8,
+        "req_per_s": 1.74,
+        "p50_s": 1.95,
+        "p95_s": 2.93,
+        "avg_prompt_tokens": 2496,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      },
+      "clients_5": {
+        "requests": 30,
+        "wall_s": 17.0,
+        "req_per_s": 1.76,
+        "p50_s": 2.44,
+        "p95_s": 4.09,
+        "avg_prompt_tokens": 2448,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      },
+      "clients_6": {
+        "requests": 36,
+        "wall_s": 19.5,
+        "req_per_s": 1.85,
+        "p50_s": 3.1,
+        "p95_s": 4.2,
+        "avg_prompt_tokens": 2409,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_7": {
+        "requests": 42,
+        "wall_s": 23.2,
+        "req_per_s": 1.81,
+        "p50_s": 3.73,
+        "p95_s": 4.87,
+        "avg_prompt_tokens": 2455,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_8": {
+        "requests": 48,
+        "wall_s": 27.1,
+        "req_per_s": 1.77,
+        "p50_s": 4.43,
+        "p95_s": 5.42,
+        "avg_prompt_tokens": 2439,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      }
+    },
+    {
+      "slots": 4,
+      "mode": "yesno",
+      "shared_prefix": false,
+      "clients_1": {
+        "requests": 6,
+        "wall_s": 3.4,
+        "req_per_s": 1.78,
+        "p50_s": 0.54,
+        "p95_s": 0.6,
+        "avg_prompt_tokens": 2439,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_2": {
+        "requests": 12,
+        "wall_s": 6.7,
+        "req_per_s": 1.79,
+        "p50_s": 1.12,
+        "p95_s": 1.25,
+        "avg_prompt_tokens": 2437,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      },
+      "clients_3": {
+        "requests": 18,
+        "wall_s": 10.5,
+        "req_per_s": 1.72,
+        "p50_s": 1.68,
+        "p95_s": 2.26,
+        "avg_prompt_tokens": 2463,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_4": {
+        "requests": 24,
+        "wall_s": 13.8,
+        "req_per_s": 1.73,
+        "p50_s": 1.88,
+        "p95_s": 3.13,
+        "avg_prompt_tokens": 2496,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      },
+      "clients_5": {
+        "requests": 30,
+        "wall_s": 16.6,
+        "req_per_s": 1.81,
+        "p50_s": 2.25,
+        "p95_s": 5.06,
+        "avg_prompt_tokens": 2448,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_6": {
+        "requests": 36,
+        "wall_s": 20.1,
+        "req_per_s": 1.79,
+        "p50_s": 2.82,
+        "p95_s": 4.77,
+        "avg_prompt_tokens": 2409,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 5
+      },
+      "clients_7": {
+        "requests": 42,
+        "wall_s": 23.5,
+        "req_per_s": 1.79,
+        "p50_s": 3.32,
+        "p95_s": 5.64,
+        "avg_prompt_tokens": 2455,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      },
+      "clients_8": {
+        "requests": 48,
+        "wall_s": 26.8,
+        "req_per_s": 1.79,
+        "p50_s": 4.06,
+        "p95_s": 6.47,
+        "avg_prompt_tokens": 2439,
+        "avg_answer_tokens": 2,
+        "answer_tok_per_s_total": 4
+      }
+    }
+  ],
+  "date": "2026-12-09",
+  "note": "yes/no checks, 6 requests per client, max_tokens 4; unique prompts per client and run, engine prompt cache off; one run per setting",
+  "quantization": "Q1_0",
+  "engine": "llama.cpp (PrismML build 12303)"
+}

@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+    "gpu_memory": "24467 MiB",
+    "driver": "620.70.10",
+    "engine_version": "version: 0.7.0-dev (build 12303, commit ba8becbe8)"
+  },
+  "model": "Bonsai-8B",
+  "date": "2026-12-09",
+  "note": "GPU memory of the test llama-server, from nvidia-smi after the warm-up request and after the load; context 8,192 tokens per slot, all layers on the GPU",
+  "runs": [
+    {
+      "slots": 1,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 2542,
+      "vram_mib_peak": 2544
+    },
+    {
+      "slots": 2,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 3694,
+      "vram_mib_peak": 3702
+    },
+    {
+      "slots": 3,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 4846,
+      "vram_mib_peak": 4852
+    },
+    {
+      "slots": 4,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 5998,
+      "vram_mib_peak": 6006
+    }
+  ],
+  "quantization": "Q1_0",
+  "engine": "llama.cpp (PrismML build 12303)"
+}

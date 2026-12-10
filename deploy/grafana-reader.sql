@@ -1,6 +1,6 @@
 -- Read-only login for Grafana on the dispatcher request log.
--- Grafana shows every request of the local LLM worker on the dashboard "Local worker: every request"
--- (grafana/make-localworker-requests-dashboard.py). It reads dispatcher.request_log in database llm_dispatcher
+-- Grafana shows every request of the local LLM worker on the dashboard "Axiworker: every request"
+-- (grafana/make-axiworker-requests-dashboard.py). It reads dispatcher.request_log in database llm_dispatcher
 -- through a PostgreSQL datasource whose uid is axiworker-pg unless you pass --pg-uid to the generator.
 --
 -- Run it as an admin (for example postgres) on the primary of your PostgreSQL server, connected to llm_dispatcher;

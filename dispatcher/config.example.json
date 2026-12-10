@@ -12,7 +12,7 @@
   },
 
   "queues": {
-    "_comment": "One queue per model: each queue has its own upstream, its own model names and one request in flight. The worker has one, LIGHT; add a second block for a second model. The order matters for GET /v1/models: clients without a configured model pick the first one.",
+    "_comment": "One queue per model: each queue has its own upstream, its own model names and `parallel` requests in flight (default 1; it must equal the engine's -np). The worker has one, LIGHT; add a second block for a second model. The order matters for GET /v1/models: clients without a configured model pick the first one.",
     "LIGHT": {
       "upstream": "http://127.0.0.1:8091",
       "upstream_key_file": "${CREDENTIALS_DIRECTORY}/up-light.key",
@@ -23,6 +23,7 @@
       "client_max_queue": 32,
       "key_max_queue": 150,
       "max_tokens": 4096,
+      "parallel": 1,
       "initial_service_s": 3,
       "upstream_timeout_s": 600,
       "connect_timeout_s": 3

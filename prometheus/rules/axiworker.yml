@@ -1,0 +1,74 @@
+# Axiworker: the small model behind the dispatcher queue (dashboard "Axiworker", or "Axiworker (other engines)" for vLLM, SGLang, ...).
+# Only AxiworkerSlowDecode is llama.cpp specific; every other rule works with any engine (docs/alerts.md).
+# Every series below reaches Prometheus through ONE node_exporter textfile (axiworker.prom), written by the exporter timer
+# axiworker-metrics. The expressions select by metric name only, with no job or instance filter, so they work whatever your
+# scrape job and host names are; an alert keeps the `instance` label of its series where the expression does not aggregate it away.
+# A host that is switched off loses its series (stale), so none of these rules fires for it; a dead exporter on a live host is
+# caught by AxiworkerMetricsStale. The dispatcher queue is LIGHT only; class 1 is the interactive agent sessions, whose deadline
+# is 300 s (queued: dropped and answered 504).
+groups:
+  - name: axiworker
+    rules:
+      - alert: AxiworkerDown
+        expr: |
+          dispatcher_upstream_up == 0
+          or axiworker_scrape_success == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Axiworker is down: {{ if $labels.target }}the exporter cannot read {{ $labels.target }}{{ else }}the dispatcher cannot reach the model of queue {{ $labels.queue }}{{ end }} (journalctl -u dispatcher on {{ $labels.instance }}); sessions get 503 or fall back"
+      - alert: AxiworkerQueueWaitHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket[5m]))) > 60
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 wait in the Axiworker queue is {{ $value | humanizeDuration }} (class 1 requests are dropped after 300 s): the model is saturated or stuck, see dashboard Axiworker"
+      - alert: AxiworkerQueueLong
+        expr: sum(dispatcher_queue_length) > 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} requests wait in the Axiworker queue (more than 20 for 5 minutes): too many sessions or a slow model"
+      - alert: AxiworkerDeadlineDrops
+        expr: |
+          sum by (queue, reason) (increase(dispatcher_requests_dropped_total{reason=~"deadline.*"}[10m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} request(s) of queue {{ $labels.queue }} hit their deadline ({{ $labels.reason }}) in the last 10 minutes: the callers got HTTP 504"
+      - alert: AxiworkerModelSaturated
+        # busy share of the model = service seconds per second / number of slots (queues.<name>.parallel, 1 when the dispatcher does not export it)
+        expr: |
+          sum by (queue) (rate(dispatcher_service_seconds_sum[5m]))
+            / on (queue) (max by (queue) (dispatcher_queue_parallel) or (0 * sum by (queue) (rate(dispatcher_service_seconds_sum[5m])) + 1))
+          > 0.9
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The model of queue {{ $labels.queue }} is busy {{ $value | humanizePercentage }} of the time (all of its slots, on average) for 15 minutes: the queue keeps growing (above 80% it already does)"
+      - alert: AxiworkerMetricsStale
+        expr: time() - node_textfile_mtime_seconds{file=~".*/axiworker.prom"} > 120
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "axiworker.prom was last written {{ $value | humanizeDuration }} ago: the exporter stopped (journalctl -u axiworker-metrics on {{ $labels.instance }}), the dashboard and the other Axiworker alerts are blind"
+      # Rule of the project: the model always runs on the GPU (decode on the CPU is about 41 tok/s, the GPU 150+).
+      # Speed over the last 15 minutes = generated tokens / seconds spent generating. The llama.cpp gauge
+      # predicted_tokens_seconds is NOT used: llama.cpp resets it at every /metrics read, so it is 0 whenever nothing was
+      # decoded since the previous scrape, and sparse traffic would keep it below the threshold.
+      - alert: AxiworkerSlowDecode
+        expr: |
+          sum(rate(axiworker_llamacpp_tokens_predicted_total[15m]))
+            / sum(rate(axiworker_llamacpp_tokens_predicted_seconds_total[15m])) < 80
+          and sum(rate(axiworker_llamacpp_tokens_predicted_total[15m])) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The Axiworker decodes only {{ $value | humanize }} tokens/s (the GPU does 150+, the CPU about 41): the model may have fallen back to the CPU, check nvidia-smi and journalctl -u axiworker-llm"

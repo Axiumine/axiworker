@@ -1,0 +1,95 @@
+# Benchmarks
+
+Measured numbers about the Axiworker. The tests, the method and how to read the tables are in [tests.md](tests.md); the results are one folder per model, one page per GPU, and in each page a chapter for every quantization and inference engine tested:
+
+```
+docs/benchmarks/<model>/<gpu>.md                          the page of one GPU
+docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-*.json  the numbers behind it
+```
+
+We want the same tests on other GPUs, models and quantizations, so the numbers can be compared. See "Send your result" below.
+
+## Results
+
+Requests per second with the most clients tested (higher is better). The default of Axiworker is 1 slot.
+
+<!-- bench-table:start -->
+| Model | Quantization | Engine | GPU (memory) | Test, most clients, requests/s | 1 slot | 2 slots | 3 slots | 4 slots | engine default | Page |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12303) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.80 | 1.78 | 1.77 | 1.79 | - | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12303) |
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12303) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.84 | 0.94 | 1.00 | 1.03 | - | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12303) |
+| Qwen3-4B-Instruct-2507 | BF16 | SGLang | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | - | - | - | - | 3.85 | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#bf16-sglang) |
+| Qwen3-4B-Instruct-2507 | BF16 | SGLang | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | - | - | - | - | 0.54 | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#bf16-sglang) |
+| Qwen3-4B-Instruct-2507 | BF16 | vLLM | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | - | - | - | - | 3.93 | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#bf16-vllm) |
+| Qwen3-4B-Instruct-2507 | BF16 | vLLM | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | - | - | - | - | 1.31 | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#bf16-vllm) |
+| Qwen3-4B-Instruct-2507 | F16 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 2.26 | 2.42 | 2.37 | 2.32 | - | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#f16-llamacpp-prismml-build-12335) |
+| Qwen3-4B-Instruct-2507 | F16 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.28 | 0.47 | 0.62 | 0.72 | - | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#f16-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-4B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 2.50 | 2.39 | 2.39 | 2.15 | - | [page](ternary-bonsai-2-4b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-4B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.73 | 0.95 | 1.06 | 1.12 | - | [page](ternary-bonsai-2-4b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2.5-27B | Q2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 0.49 | 0.47 | - | - | - | [page](ternary-bonsai-2-5-27b/rtx-pro-4000-blackwell.md#q2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2.5-27B | Q2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.14 | 0.19 | - | - | - | [page](ternary-bonsai-2-5-27b/rtx-pro-4000-blackwell.md#q2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.76 | 1.69 | 1.69 | 1.66 | - | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.45 | 0.65 | 0.74 | 0.79 | - | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-8B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | yes/no checks, 8 clients | 1.59 | 1.63 | 1.72 | 1.74 | - | [page](ternary-bonsai-8b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-8B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell (24467 MiB) | summaries, 8 clients | 0.56 | 0.76 | 0.90 | 0.97 | - | [page](ternary-bonsai-8b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+<!-- bench-table:end -->
+
+A "-" in a table is not a missing result: llama.cpp is measured per slot count (1 to 4 slots), while vLLM and SGLang decide their own concurrency, so their numbers are in the "engine default" column and the slot columns do not apply (and the other way round).
+
+Models: [bonsai-8b](bonsai-8b/README.md), [ternary-bonsai-8b](ternary-bonsai-8b/README.md), [ternary-bonsai-2-4b](ternary-bonsai-2-4b/README.md), [ternary-bonsai-2-9b](ternary-bonsai-2-9b/README.md), [ternary-bonsai-2-5-27b](ternary-bonsai-2-5-27b/README.md), [qwen3-4b-instruct-2507](qwen3-4b-instruct-2507/README.md). A row is added when a result passes the checks below.
+
+**Ternary-Bonsai and the engine build.** The ternary models load with the PrismML build 12335 (4B and 9B in PQ2_0, 27B in Q2_0). The build 12303 could not read them ("failed to read tensor data"), and the file `Ternary-Bonsai-8B-Q2_0.gguf` fails on both builds although it matches its published checksum; the 8B model was measured with its `PQ2_0` file. The 27B model was run with 1 and 2 slots and 1, 2, 4 and 8 clients, 3 requests per client, because of its size.
+
+## Send your result
+
+You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script starts its own server on a spare port (default 8095), so your running worker is not touched. It takes about 10 minutes per test.
+
+1. Get the repository and run the tests (replace the paths; `--quantization` is found in the file name when you leave it out):
+
+   ```
+   python3 -I dispatcher/tools/slot_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --root . \
+     --mode yesno --slots 1,2,3,4 --clients 1,2,3,4,5,6,7,8 --per 6 --engine-name "llama.cpp" --out result-yesno.json
+   python3 -I dispatcher/tools/slot_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --root . \
+     --mode summary --slots 1,2,3,4 --clients 1,2,3,4,5,6,7,8 --per 4 --engine-name "llama.cpp" --out result-summary.json
+   python3 -I dispatcher/tools/slot_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --root . \
+     --mode summary --slots 1,2,3,4 --clients 1 --per 1 --engine-name "llama.cpp" --out result-vram.json
+   ```
+
+   The third run is only for the GPU memory (VRAM) per slot count. If the engine files belong to another user, add `--run-as thatuser` (the script then starts the engine through `sudo -n -u thatuser`).
+
+   **Another engine (vLLM, SGLang, TensorRT-LLM, any OpenAI-compatible server):** start it yourself with prefix caching off, then attach. There is no slot sweep (the engine batches on its own); say how you started it in `--settings`. It has been run on a real vLLM 0.35.0 and SGLang 1.0.0 (see "Inference engines" in [tests.md](tests.md)):
+
+   ```
+   python3 -I dispatcher/tools/slot_bench.py --attach http://127.0.0.1:8000 --request-model NAME_THE_SERVER_EXPECTS --engine-name vLLM \
+     --engine-version 0.x.y --settings "max-num-seqs 32, prefix caching off" --model-name MODEL --quantization Q4_K_M --root . \
+     --mode yesno --clients 1,2,3,4,5,6,7,8 --per 6 [--api-key-file key.txt] [--vram-pid PID] --out result-yesno.json
+   ```
+
+   Run it again with `--mode summary --per 4 --out result-summary.json`. The address and the key are not written to the files.
+2. Let the machine be quiet while it runs: no other GPU work, no benchmark on a shared card.
+3. Open the JSON files and read them. They hold the GPU name and memory, the driver, the engine version line, the model name, the quantization and the numbers. They hold no host name, user name or path. Remove anything you do not want public.
+4. Send it as a pull request (below). Without a GitHub account for PRs, open an issue with the form [Benchmark result](../../issues/new?template=benchmark.yml) and paste the files; a maintainer does the steps below for you.
+
+### The pull request, step by step
+
+These are the rules; a pull request that follows them is merged quickly.
+
+1. Branch from `dev` (never from `main` or `staging`), one result set per pull request.
+2. Put the files, exactly as the script wrote them, here (folder names are lower case; use an existing model or GPU folder when there is one, else make a new one):
+   - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-yesno.json`
+   - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-summary.json`
+   - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-vram.json` (llama.cpp only, the third run)
+
+   For example `docs/benchmarks/bonsai-8b/data/rtx-4090/Q1_0/llama-cpp-yesno.json`. `<engine>` is the engine as a file name (`llama-cpp`, `vllm`, `sglang`); add the build when two builds of an engine are compared (`llama-cpp-prism-b12335`).
+3. Run `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md` and commit what it rewrites (the GPU page, the model page, the two tables). Check it with `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md --check` and `python3 -I -m unittest discover -s dispatcher/tests -p test_bench_page.py`; CI runs them again.
+4. Add one line to "Benchmark credits" in the top README: your GitHub name (or "anonymous"), the GPU, the model, the quantization and the engine. Contributors of accepted results are named there and nowhere else; say "anonymous" to stay out of the list.
+5. Commit with a signed commit and a message like `docs(benchmarks): <model> on <GPU>` (150 characters at most, see CONTRIBUTING.md). Open the pull request into `dev`.
+6. Check the files for anything private before you push: the JSON holds the GPU name and memory, the driver, the engine version line, the model name, the quantization and the numbers, and no host name, user name or path. The CI job "Private references scan" fails the pull request otherwise.
+
+**Thanks.** We read every result; the ones that pass the checks go into the tables and your name into the credits. A result that is clearly different from the others for the same setup is not rejected: we ask you to run it again, and if it repeats, it stays (that is how we learn about a driver or an engine version that matters).
+
+What makes a result comparable: the same script version, the same test, the model, quantization and engine named in the issue, a quiet machine, and the numbers as the script wrote them. We do not edit the numbers; we may ask you to run again if a value looks off (for example a GPU that was also used by something else).
+
+## Check the script
+
+See "Check the script" in [tests.md](tests.md): a test that runs everywhere with a fake engine, an opt-in test on a real GPU, and a test that the pages match their data.

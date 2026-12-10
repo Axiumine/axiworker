@@ -1,5 +1,5 @@
 {
-  "_comment": "LIGHT-only dispatcher config, rendered from deploy/templates/dispatcher.config.json.in by install-localworker.sh. One queue (the local model on 127.0.0.1:@MODEL_PORT@), audit log only when AUDIT=yes in axiworker.conf. One queue per model; a second model would be a second block. Installed to @DISPATCHER_CONF_DIR@/config.json. Key files hold one key per line and are never read from this file.",
+  "_comment": "LIGHT-only dispatcher config, rendered from deploy/templates/dispatcher.config.json.in by install-axiworker.sh. One queue (the local model on 127.0.0.1:@MODEL_PORT@), audit log only when AUDIT=yes in axiworker.conf. One queue per model; a second model would be a second block. Installed to @DISPATCHER_CONF_DIR@/config.json. Key files hold one key per line and are never read from this file.",
   "listen": {
     "host": "127.0.0.1",
     "port": @QUEUE_PORT@
@@ -24,13 +24,14 @@
         "light",
         "light-model"
       ],
-      "max_queue": 200,
+      "max_queue": @MAX_QUEUE@,
       "class_max_queue": {
-        "3": 100
+        "3": @CLASS3_MAX_QUEUE@
       },
-      "client_max_queue": 32,
-      "key_max_queue": 150,
-      "max_tokens": 4096,
+      "client_max_queue": @CLIENT_MAX_QUEUE@,
+      "key_max_queue": @KEY_MAX_QUEUE@,
+      "max_tokens": @MAX_TOKENS@,
+      "parallel": @MODEL_PARALLEL@,
       "initial_service_s": 1,
       "upstream_timeout_s": 600,
       "connect_timeout_s": 3
@@ -53,7 +54,7 @@
     "class2_every": 4
   },
   "burst": {
-    "_comment": "A client keeps the slot for up to max_requests consecutive requests or max_seconds. grace_s: how long the slot waits for the next request of a client that usually follows up at once (0 = off). overdue_factor: another client that waited longer than factor x waiting clients x average service time cuts the burst.",
+    "_comment": "With parallel 1 (one slot), a client keeps the slot for up to max_requests consecutive requests or max_seconds. grace_s: how long the slot waits for the next request of a client that usually follows up at once (0 = off). overdue_factor: another client that waited longer than factor x waiting clients x average service time cuts the burst. With parallel above 1 there are no bursts: each freed slot goes to the next client in the round.",
     "max_requests": 4,
     "max_seconds": 10,
     "overdue_factor": 2.0,
@@ -69,9 +70,9 @@
     "body_timeout_s": 30,
     "write_timeout_s": 30,
     "keepalive_timeout_s": 60,
-    "max_connections": 1024,
+    "max_connections": @MAX_CONNECTIONS@,
     "max_idle_connections": 128,
-    "max_connections_per_key": 96
+    "max_connections_per_key": @MAX_CONNECTIONS_PER_KEY@
   },
   "poll_interval_s": 5,
   "trusted_proxies": [

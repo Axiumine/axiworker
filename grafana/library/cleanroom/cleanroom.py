@@ -8,10 +8,10 @@ What it builds, all on 127.0.0.1 with random ports, nothing of your real Grafana
   3,600 SYNTHETIC rows (ids, times, counts; no prompts or answers) and a login that can only SELECT;
 - Prometheus (Docker) with 6 hours of SYNTHETIC history written by `promtool tsdb create-blocks-from openmetrics` and a scrape job
   against a tiny server in this process, so the data is live too (series: synth.py);
-- Grafana (Docker, anonymous admin on loopback only), two datasources, and the two files of grafana/dashboards/library/ imported through
+- Grafana (Docker, anonymous admin on loopback only), two datasources, and the three files of grafana/dashboards/library/ imported through
   POST /api/dashboards/import with the inputs DS_PROMETHEUS and DS_POSTGRESQL mapped, as the import page does.
 Then, for each panel and variable query, the same query goes through /api/ds/query and must return data without an error; with
---screenshots a Playwright container opens both dashboards in the real UI, reports panels that show an error or no data, and writes
+--screenshots a Playwright container opens all three dashboards in the real UI, reports panels that show an error or no data, and writes
 the PNG files. Containers and the database are removed at the end, also after a failure. Exit status 0 = every panel renders data.
 Needs: docker, promtool, PostgreSQL server binaries (default /usr/lib/postgresql/*/bin) and network access to pull the images once.
 """
@@ -305,8 +305,9 @@ def main():
         time.sleep(20)
 
         total = 0
-        for name, inputs in (("localworker", {"DS_PROMETHEUS": ("prometheus", PROM_DS)}),
-                             ("localworker-requests", {"DS_POSTGRESQL": ("grafana-postgresql-datasource", PG_DS)})):
+        for name, inputs in (("axiworker", {"DS_PROMETHEUS": ("prometheus", PROM_DS)}),
+                             ("axiworker-engine", {"DS_PROMETHEUS": ("prometheus", PROM_DS)}),
+                             ("axiworker-requests", {"DS_POSTGRESQL": ("grafana-postgresql-datasource", PG_DS)})):
             dash = json.load(open(os.path.join(a.dashboards, name + ".json")))
             assert set(i["name"] for i in dash["__inputs"]) == set(inputs), "library inputs differ from the ones this test maps"
             body = {"dashboard": dash, "overwrite": True, "folderId": 0,

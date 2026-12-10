@@ -7,7 +7,7 @@ Each session has at most one request in flight and waits between requests, so th
 (5 sessions, 3 s pause, about 1.7 requests a second at 0.2 s each) the model is busy roughly a third of the time. The result is a report of the YES answers to review by hand.
 The answers are unverified hints of a small model, never findings.
 
-    python3 -I dispatcher/tools/repo_audit_load.py --key-file /etc/localworker/key --duration 300
+    python3 -I dispatcher/tools/repo_audit_load.py --key-file /etc/axiworker/key --duration 300
 
 Nothing is sent that is not a chunk of a tracked file of the repository you point it at; the report holds file names, line ranges and
 YES/NO, never file contents or model text. Standard library only. The key is read from a file and never printed.

@@ -1,0 +1,3643 @@
+{
+ "uid": "axiworker",
+ "title": "Axiworker",
+ "tags": [
+  "Axiumine",
+  "axiworker",
+  "llm"
+ ],
+ "editable": false,
+ "description": "The local LLM worker (small quantised model on any inference engine that exposes llama.cpp-style metrics; the reference setup is llama.cpp) behind the dispatcher queue: how long sessions wait, load, problems, model speed, GPU, health. Needs the Axiworker exporter and dispatcher metrics in Prometheus.",
+ "timezone": "browser",
+ "refresh": "15s",
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "graphTooltip": 1,
+ "schemaVersion": 41,
+ "version": 1,
+ "links": [
+  {
+   "title": "Axiworker: every request",
+   "type": "link",
+   "url": "/d/axiworker-requests",
+   "keepTime": true
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "type": "query",
+    "name": "instance",
+    "label": "Instance",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "axiworker-prometheus"
+    },
+    "description": "The node_exporter instance that carries the worker's metrics (the textfile of the exporter). All = every instance.",
+    "query": {
+     "query": "label_values(axiworker_scrape_success, instance)",
+     "refId": "instance"
+    },
+    "definition": "label_values(axiworker_scrape_success, instance)",
+    "refresh": 2,
+    "multi": true,
+    "includeAll": true,
+    "allValue": ".*",
+    "sort": 1,
+    "hide": 0,
+    "regex": "",
+    "skipUrlSync": false,
+    "current": {
+     "selected": true,
+     "text": [
+      "All"
+     ],
+     "value": [
+      "$__all"
+     ]
+    },
+    "options": []
+   }
+  ]
+ },
+ "annotations": {
+  "list": []
+ },
+ "panels": [
+  {
+   "type": "row",
+   "title": "Waiting in the queue",
+   "id": 1,
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 0
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Waiting now",
+   "id": 2,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Requests waiting in the queue right now, all priority classes together. 0 is the goal; the model takes one request per slot (one slot by default). Alert AxiworkerQueueLong above 20 for 5 minutes.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 0,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(dispatcher_queue_length{instance=~\"$instance\"})",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "area",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "yellow",
+        "value": 1
+       },
+       {
+        "color": "orange",
+        "value": 10
+       },
+       {
+        "color": "red",
+        "value": 20
+       }
+      ]
+     },
+     "noValue": "no data yet",
+     "decimals": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Oldest waiter now",
+   "id": 3,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "How long the request that has waited longest has been waiting. A class 1 request (an interactive session) is dropped and answered HTTP 504 after 300 s, so red (240 s) means drops are close.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 4,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "max(dispatcher_queue_oldest_wait_seconds{instance=~\"$instance\"})",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "area",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 60
+       },
+       {
+        "color": "red",
+        "value": 240
+       }
+      ]
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Queue wait p50 (5 min)",
+   "id": 4,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Half of the requests that started in the last 5 minutes waited less than this. 'no requests': none started in the window. Time from arrival to getting the slot, from the histogram dispatcher_queue_wait_seconds.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 8,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "mappings": [
+      {
+       "type": "special",
+       "options": {
+        "match": "nan",
+        "result": {
+         "text": "no requests",
+         "color": "text",
+         "index": 9
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 15
+       },
+       {
+        "color": "red",
+        "value": 30
+       }
+      ]
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Queue wait p95 (5 min)",
+   "id": 5,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "19 requests in 20 waited less than this (last 5 minutes). This is the number to watch: alert AxiworkerQueueWaitHigh fires above 60 s for 10 minutes. Bucket interpolation, so it is exact only to the bucket width.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 12,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "mappings": [
+      {
+       "type": "special",
+       "options": {
+        "match": "nan",
+        "result": {
+         "text": "no requests",
+         "color": "text",
+         "index": 9
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 30
+       },
+       {
+        "color": "red",
+        "value": 60
+       }
+      ]
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Queue wait p99 (5 min)",
+   "id": 6,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "The unluckiest 1 request in 100 waited more than this (last 5 minutes). Approaches 300 s (the class 1 deadline) when sessions start to be dropped.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 16,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.99, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "mappings": [
+      {
+       "type": "special",
+       "options": {
+        "match": "nan",
+        "result": {
+         "text": "no requests",
+         "color": "text",
+         "index": 9
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 120
+       },
+       {
+        "color": "red",
+        "value": 300
+       }
+      ]
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Average wait (5 min)",
+   "id": 7,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Mean wait of the requests that started in the last 5 minutes (sum / count of the histogram). A few very long waits pull it up, so compare with p50 and p95.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 20,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(dispatcher_queue_wait_seconds_sum{instance=~\"$instance\"}[5m])) / sum(rate(dispatcher_queue_wait_seconds_count{instance=~\"$instance\"}[5m]))",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "mappings": [
+      {
+       "type": "special",
+       "options": {
+        "match": "nan",
+        "result": {
+         "text": "no requests",
+         "color": "text",
+         "index": 9
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 15
+       },
+       {
+        "color": "red",
+        "value": 30
+       }
+      ]
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Wait time over time",
+   "id": 8,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Wait before the model took the request: percentiles over a 5 minute window, plus the age of the oldest request still waiting (that one is live, the percentiles only count requests that already started). Lines near 300 s mean class 1 drops.",
+   "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 0,
+    "y": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "A",
+     "legendFormat": "p50"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "B",
+     "legendFormat": "p95"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.99, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "C",
+     "legendFormat": "p99"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "max(dispatcher_queue_oldest_wait_seconds{instance=~\"$instance\"})",
+     "refId": "D",
+     "legendFormat": "oldest waiter now"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "p50"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "p95"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "orange"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "p99"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "oldest waiter now"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "purple"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Queue length by priority",
+   "id": 9,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Requests waiting, by priority class: 1 = interactive agent sessions, 2 = automated jobs, 3 = batch (only when 1 and 2 are empty). Stacked, so the top is the total.",
+   "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 12,
+    "y": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum by (priority) (dispatcher_queue_length{instance=~\"$instance\"})",
+     "refId": "A",
+     "legendFormat": "class {{priority}}"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      }
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "heatmap",
+   "title": "Queue wait distribution",
+   "id": 10,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Each column is a moment, each row a wait time (log scale, seconds), the colour is how many requests per second waited that long. A dark band that moves up means waits are growing; a band at the bottom means the queue is empty.",
+   "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 0,
+    "y": 14
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[$__rate_interval]))",
+     "refId": "A",
+     "legendFormat": "{{le}}",
+     "format": "heatmap"
+    }
+   ],
+   "options": {
+    "calculate": false,
+    "cellGap": 1,
+    "showValue": "never",
+    "rowsFrame": {
+     "layout": "le"
+    },
+    "color": {
+     "mode": "scheme",
+     "scheme": "Oranges",
+     "fill": "dark-orange",
+     "scale": "exponential",
+     "exponent": 0.5,
+     "steps": 64,
+     "reverse": false
+    },
+    "yAxis": {
+     "axisPlacement": "left",
+     "unit": "s",
+     "reverse": false
+    },
+    "tooltip": {
+     "mode": "single",
+     "yHistogram": false,
+     "showColorScale": false
+    },
+    "legend": {
+     "show": true
+    },
+    "filterValues": {
+     "le": 1e-09
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "scaleDistribution": {
+       "type": "log",
+       "log": 2
+      }
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Wait vs service",
+   "id": 11,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Average time a request waits (queue) against the average time the model works on it (service), 5 minute window. Wait much larger than service means the model is the bottleneck: each request in front of you costs one service time.",
+   "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 12,
+    "y": 14
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(dispatcher_queue_wait_seconds_sum{instance=~\"$instance\"}[5m])) / sum(rate(dispatcher_queue_wait_seconds_count{instance=~\"$instance\"}[5m]))",
+     "refId": "A",
+     "legendFormat": "average wait in the queue"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) / sum(rate(dispatcher_service_seconds_count{instance=~\"$instance\"}[5m]))",
+     "refId": "B",
+     "legendFormat": "average service at the model"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "row",
+   "title": "Load",
+   "id": 12,
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 23
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Model busy (5 min)",
+   "id": 13,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Share of its slots the model keeps busy: the rate of dispatcher_service_seconds_sum divided by the number of slots (dispatcher_queue_parallel, 1 with one slot); the busiest queue. Above 80% the queue grows, because requests arrive in bursts; at 100% it never drains. Alert AxiworkerModelSaturated above 90% for 15 minutes.",
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 0,
+    "y": 24
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "max(sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) / on (queue) (max by (queue) (dispatcher_queue_parallel{instance=~\"$instance\"}) or (0 * sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) + 1)))",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "area",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.8
+       },
+       {
+        "color": "red",
+        "value": 0.9
+       }
+      ]
+     },
+     "noValue": "no data yet",
+     "decimals": 0,
+     "min": 0,
+     "max": 1
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Requests in the system now",
+   "id": 14,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Requests the dispatcher holds right now: the ones at the model (in flight, at most one per slot) plus the ones waiting.",
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 6,
+    "y": 24
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(dispatcher_in_flight{instance=~\"$instance\"}) + sum(dispatcher_queue_length{instance=~\"$instance\"})",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "area",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "noValue": "no data yet",
+     "decimals": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Active sessions (15 min)",
+   "id": 15,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Agent sessions (clients) that got at least one answer in the last 15 minutes. The first answer of a brand-new session only shows from its second one (a counter has to start before it can grow). Clients over the 200 limit share the name 'other' and are not counted.",
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 12,
+    "y": 24
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "count(sum by (client) (increase(dispatcher_client_requests_total{instance=~\"$instance\",outcome=\"served\",client!=\"other\"}[15m])) > 0) or (0 * count(dispatcher_client_requests_total{instance=~\"$instance\"}))",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "noValue": "no data yet",
+     "decimals": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Served per minute (5 min)",
+   "id": 16,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Requests answered by the model per minute, last 5 minutes. A drop while the queue is long means the model is slow or stuck.",
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 18,
+    "y": 24
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(dispatcher_requests_served_total{instance=~\"$instance\"}[5m])) * 60",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "none",
+    "graphMode": "area",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "suffix:req/min",
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "noValue": "no data yet",
+     "decimals": 1
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Model busy over time",
+   "id": 17,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Share of its slots the model keeps busy (service seconds per second divided by the number of slots), 5 minute window. Orange from 80%: the queue starts to grow; red from 90%: the alert AxiworkerModelSaturated is close.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 0,
+    "y": 28
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) / on (queue) (max by (queue) (dispatcher_queue_parallel{instance=~\"$instance\"}) or (0 * sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) + 1))",
+     "refId": "A",
+     "legendFormat": "{{queue}}"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "thresholdsStyle": {
+       "mode": "line+area"
+      }
+     },
+     "noValue": "no data yet",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.8
+       },
+       {
+        "color": "red",
+        "value": 0.9
+       }
+      ]
+     },
+     "min": 0,
+     "max": 1
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Requests in the system",
+   "id": 18,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Requests the dispatcher holds: at most one per slot at the model (in flight), the rest waiting. The top of the stack is how many sessions are blocked on the model.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 8,
+    "y": 28
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(dispatcher_in_flight{instance=~\"$instance\"})",
+     "refId": "A",
+     "legendFormat": "in flight (at the model)"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(dispatcher_queue_length{instance=~\"$instance\"})",
+     "refId": "B",
+     "legendFormat": "waiting in the queue"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      }
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Served per minute",
+   "id": 19,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Requests answered by the model per minute (5 minute rate), by priority class. This is the throughput; compare it with how many sessions are active.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 16,
+    "y": 28
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum by (priority) (rate(dispatcher_requests_served_total{instance=~\"$instance\"}[5m])) * 60",
+     "refId": "A",
+     "legendFormat": "class {{priority}}"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "suffix:req/min",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      }
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Top 10 sessions, requests per minute",
+   "id": 20,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "The 10 sessions with the most answered requests per minute at each moment (5 minute rate). One line is one agent session. The set changes over time, so more than 10 names can appear in the legend.",
+   "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 0,
+    "y": 36
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "topk(10, sum by (client) (rate(dispatcher_client_requests_total{instance=~\"$instance\",outcome=\"served\",client!=\"other\"}[5m])) * 60 > 0)",
+     "refId": "A",
+     "legendFormat": "{{client}}"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "suffix:req/min",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "bargauge",
+   "title": "Requests per session, selected time range",
+   "id": 21,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Answered requests of each session over the time range picked at the top right (the 20 busiest). Shows who uses the model most; sessions beyond the 200 limit share 'other' and are left out.",
+   "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 12,
+    "y": 36
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sort_desc(topk(20, sum by (client) (increase(dispatcher_client_requests_total{instance=~\"$instance\",outcome=\"served\",client!=\"other\"}[$__range])) > 0))",
+     "refId": "A",
+     "legendFormat": "{{client}}",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "gradient",
+    "showUnfilled": true,
+    "valueMode": "color",
+    "namePlacement": "left",
+    "minVizHeight": 12,
+    "sizing": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "decimals": 0,
+     "noValue": "no data yet",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#2563eb"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#2563eb",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "row",
+   "title": "Problems",
+   "id": 22,
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 45
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Dropped by reason",
+   "id": 23,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Requests that left without an answer. In the queue: deadline (waited too long, HTTP 504), disconnected (the client hung up), cancelled. At the model: deadline_running, aborted, cancelled_running. shutdown: the service stopped. Any deadline is a bad sign.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 0,
+    "y": 46
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum by (reason) (increase(dispatcher_requests_dropped_total{instance=~\"$instance\"}[$__rate_interval]))",
+     "refId": "A",
+     "legendFormat": "{{reason}}"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 60,
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "drawStyle": "bars"
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Rejected by reason",
+   "id": 24,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Requests refused at the door: queue_full and class_limit (too many waiting, HTTP 429), client_limit (one session has too many waiting), key_limit (too many connections of one key), upstream_down (the model is down, HTTP 503).",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 8,
+    "y": 46
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum by (reason) (increase(dispatcher_requests_rejected_total{instance=~\"$instance\"}[$__rate_interval]))",
+     "refId": "A",
+     "legendFormat": "{{reason}}"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 60,
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "drawStyle": "bars"
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Upstream errors by kind",
+   "id": 25,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Failures talking to the inference engine: connect (cannot connect), timeout, bad_response, auth (key refused), http_5xx (the model itself answered 5xx).",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 16,
+    "y": 46
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum by (kind) (increase(dispatcher_upstream_errors_total{instance=~\"$instance\"}[$__rate_interval]))",
+     "refId": "A",
+     "legendFormat": "{{kind}}"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 60,
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "drawStyle": "bars"
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Authentication failures",
+   "id": 26,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Requests refused with HTTP 401 (missing or wrong key). Normally 0; a steady count is a client with an old key.",
+   "gridPos": {
+    "h": 8,
+    "w": 6,
+    "x": 0,
+    "y": 54
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "increase(dispatcher_auth_failures_total{instance=~\"$instance\"}[$__rate_interval])",
+     "refId": "A",
+     "legendFormat": "401"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 60,
+      "showPoints": "never",
+      "spanNulls": true,
+      "drawStyle": "bars"
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Responses by HTTP code",
+   "id": 27,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Answers sent to the clients, by status code. 200 is fine. 429 queue full (orange), 503 model down or shutting down (red), 504 deadline passed (purple) are the ones to look at.",
+   "gridPos": {
+    "h": 8,
+    "w": 10,
+    "x": 6,
+    "y": 54
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum by (code) (increase(dispatcher_responses_total{instance=~\"$instance\"}[$__rate_interval]))",
+     "refId": "A",
+     "legendFormat": "{{code}}"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 60,
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "drawStyle": "bars"
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "200"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "401"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "yellow"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "429"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "orange"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "503"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "504"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "purple"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Burst continued vs cut",
+   "id": 28,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "With one slot (the default), a session that holds the slot keeps it for up to 4 requests or 10 s, so its requests share the engine's prompt cache. continued: the slot stayed with the same session. cut no_followup: it sent nothing more. cut overdue: another session waited too long and took over.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 16,
+    "y": 54
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(increase(dispatcher_burst_continued_total{instance=~\"$instance\"}[$__rate_interval]))",
+     "refId": "A",
+     "legendFormat": "continued"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum by (reason) (increase(dispatcher_burst_cut_total{instance=~\"$instance\"}[$__rate_interval]))",
+     "refId": "B",
+     "legendFormat": "cut: {{reason}}"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 60,
+      "showPoints": "never",
+      "spanNulls": true,
+      "drawStyle": "bars"
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "row",
+   "title": "Model (inference engine)",
+   "id": 29,
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 62
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Tokens per second",
+   "id": 30,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Work done by the model, averaged over 5 minutes: prompt tokens processed (prefill, not counting the ones reused from the cache) and tokens generated (decode). Both are counted over wall time, so idle time lowers them; the speed panels below are per busy second.",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 63
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(axiworker_llamacpp_prompt_tokens_total{instance=~\"$instance\"}[5m]))",
+     "refId": "A",
+     "legendFormat": "prompt tokens processed/s"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(axiworker_llamacpp_tokens_predicted_total{instance=~\"$instance\"}[5m]))",
+     "refId": "B",
+     "legendFormat": "generated tokens/s"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Prompt-cache reuse",
+   "id": 31,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Share of the prompt tokens that were found in the engine's cache instead of being processed again: cached / (cached + processed). High is good: requests over the same file chunk share a prefix, which is why a session keeps the slot for a burst.",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 63
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(axiworker_llamacpp_prompt_tokens_cached_total{instance=~\"$instance\"}[5m])) / (sum(rate(axiworker_llamacpp_prompt_tokens_cached_total{instance=~\"$instance\"}[5m])) + sum(rate(axiworker_llamacpp_prompt_tokens_total{instance=~\"$instance\"}[5m])))",
+     "refId": "A",
+     "legendFormat": "last 5 minutes"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(axiworker_llamacpp_prompt_tokens_cached_total{instance=~\"$instance\"}) / (sum(axiworker_llamacpp_prompt_tokens_cached_total{instance=~\"$instance\"}) + sum(axiworker_llamacpp_prompt_tokens_total{instance=~\"$instance\"}))",
+     "refId": "B",
+     "legendFormat": "since the server started"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0,
+     "max": 1
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Decode speed",
+   "id": 32,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Generation speed in tokens per second while the model is decoding. The first line is generated tokens over time spent generating (5 minute window), the second is the engine gauge. The engine (llama.cpp) resets this gauge at every /metrics read, so it is the average since the exporter's previous read and 0 whenever nothing was decoded in between; zeros are hidden here. It must stay on the GPU: on the reference setup the CPU does about 41 tok/s.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 0,
+    "y": 71
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(axiworker_llamacpp_tokens_predicted_total{instance=~\"$instance\"}[5m])) / sum(rate(axiworker_llamacpp_tokens_predicted_seconds_total{instance=~\"$instance\"}[5m]))",
+     "refId": "A",
+     "legendFormat": "last 5 minutes, per busy second"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "axiworker_llamacpp_predicted_tokens_seconds{instance=~\"$instance\"} > 0",
+     "refId": "B",
+     "legendFormat": "engine gauge (since the last read)"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Prefill speed",
+   "id": 33,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Speed at which the model reads the prompt, tokens per second (cached tokens not counted). Long prompts make a request slow before the first token. The engine (llama.cpp) resets this gauge at every /metrics read, so it is the average since the exporter's previous read and 0 whenever nothing was decoded in between; zeros are hidden here.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 8,
+    "y": 71
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(axiworker_llamacpp_prompt_tokens_total{instance=~\"$instance\"}[5m])) / sum(rate(axiworker_llamacpp_prompt_seconds_total{instance=~\"$instance\"}[5m]))",
+     "refId": "A",
+     "legendFormat": "last 5 minutes, per busy second"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "axiworker_llamacpp_prompt_tokens_seconds{instance=~\"$instance\"} > 0",
+     "refId": "B",
+     "legendFormat": "engine gauge (since the last read)"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Requests inside the engine",
+   "id": 34,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "processing: requests the model works on now (0 to the number of slots; 0 or 1 with one slot). deferred: requests the engine holds back because all slots are busy; it should stay 0, because the dispatcher never lets more requests through than there are slots.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 16,
+    "y": 71
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(axiworker_llamacpp_requests_processing{instance=~\"$instance\"})",
+     "refId": "A",
+     "legendFormat": "processing"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(axiworker_llamacpp_requests_deferred{instance=~\"$instance\"})",
+     "refId": "B",
+     "legendFormat": "deferred"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "stepAfter"
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Slot busy",
+   "id": 35,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "1 while the slot is generating or reading a prompt, 0 when idle, one line per slot (one line with the default of one slot). Time at 1 is the model busy; the panel 'Model busy' says the same from the dispatcher side.",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 79
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "axiworker_llama_slot_processing{instance=~\"$instance\"}",
+     "refId": "A",
+     "legendFormat": "slot {{slot}}"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 40,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "stepAfter"
+     },
+     "noValue": "no data yet",
+     "min": 0,
+     "max": 1
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Longest context vs context size",
+   "id": 36,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "The longest request the model has handled since it started (prompt plus answer tokens) against the context size of one slot. When the first line reaches the second, requests are cut or refused for length.",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 79
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "max(axiworker_llamacpp_n_tokens_max{instance=~\"$instance\"})",
+     "refId": "A",
+     "legendFormat": "longest sequence seen (prompt + answer)"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "max(axiworker_llama_slot_context_tokens{instance=~\"$instance\"})",
+     "refId": "B",
+     "legendFormat": "context size of a slot"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "row",
+   "title": "GPU",
+   "id": 37,
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 87
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Worker decode speed",
+   "id": 38,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Must stay on the GPU: a CPU decodes about 41 tok/s on the reference setup. Generated tokens over time spent generating, last 15 minutes. Red below 80, orange below 120, green from 120 (the GPU is expected at 150+). 'idle': nothing was decoded in 15 minutes. Alert AxiworkerSlowDecode below 80 for 15 minutes.",
+   "gridPos": {
+    "h": 8,
+    "w": 4,
+    "x": 0,
+    "y": 88
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(axiworker_llamacpp_tokens_predicted_total{instance=~\"$instance\"}[15m])) / sum(rate(axiworker_llamacpp_tokens_predicted_seconds_total{instance=~\"$instance\"}[15m]))",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "area",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "suffix:tok/s",
+     "mappings": [
+      {
+       "type": "special",
+       "options": {
+        "match": "nan",
+        "result": {
+         "text": "idle",
+         "color": "text",
+         "index": 9
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 80
+       },
+       {
+        "color": "green",
+        "value": 120
+       }
+      ]
+     },
+     "noValue": "no data yet",
+     "decimals": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "GPU memory",
+   "id": 39,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Memory of the whole card (NVIDIA DCGM exporter), for scale. It holds everything on the card: the Axiworker (about 2.5 to 3 GB expected for the reference model) and any other GPU user. Not filtered by the instance variable.",
+   "gridPos": {
+    "h": 8,
+    "w": 5,
+    "x": 4,
+    "y": 88
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "max(DCGM_FI_DEV_FB_USED) * 1048576",
+     "refId": "A",
+     "legendFormat": "in use"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "max(DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE) * 1048576",
+     "refId": "B",
+     "legendFormat": "card total"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "GPU utilisation",
+   "id": 40,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "How busy the whole card is (share of the time a kernel runs), not only the worker. Compare with 'Model busy'.",
+   "gridPos": {
+    "h": 8,
+    "w": 5,
+    "x": 9,
+    "y": 88
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "max(DCGM_FI_DEV_GPU_UTIL)",
+     "refId": "A",
+     "legendFormat": "util"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0,
+     "max": 100
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "GPU power",
+   "id": 41,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Power drawn by the whole card. A decoding worker shows as a rise above the idle level.",
+   "gridPos": {
+    "h": 8,
+    "w": 5,
+    "x": 14,
+    "y": 88
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "max(DCGM_FI_DEV_POWER_USAGE)",
+     "refId": "A",
+     "legendFormat": "power"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "watt",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "GPU temperature",
+   "id": 42,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Temperature of the whole card. Sustained values near the card's limit make it slow down.",
+   "gridPos": {
+    "h": 8,
+    "w": 5,
+    "x": 19,
+    "y": 88
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "max(DCGM_FI_DEV_GPU_TEMP)",
+     "refId": "A",
+     "legendFormat": "temperature"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "row",
+   "title": "Health",
+   "id": 43,
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 96
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Dispatcher",
+   "id": 44,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "The exporter could read /metrics of the dispatcher on its last run. FAILED: the dispatcher is stopped or does not answer (journalctl -u dispatcher).",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 0,
+    "y": 97
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "axiworker_scrape_success{instance=~\"$instance\",target=\"dispatcher\"}",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "OK",
+         "color": "green",
+         "index": 0
+        },
+        "0": {
+         "text": "FAILED",
+         "color": "red",
+         "index": 1
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Model server",
+   "id": 45,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "The dispatcher's own health check of the inference engine (dispatcher_upstream_up). DOWN: new requests get HTTP 503 at once instead of waiting. Alert AxiworkerDown after 2 minutes.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 4,
+    "y": 97
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "min(dispatcher_upstream_up{instance=~\"$instance\"})",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "UP",
+         "color": "green",
+         "index": 0
+        },
+        "0": {
+         "text": "DOWN",
+         "color": "red",
+         "index": 1
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Engine metrics",
+   "id": 46,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "The exporter could read /metrics and /slots of the engine (llama.cpp format) on its last run. FAILED: the model service is stopped (journalctl -u axiworker-llm).",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 8,
+    "y": 97
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "axiworker_scrape_success{instance=~\"$instance\",target=\"llama\"}",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "OK",
+         "color": "green",
+         "index": 0
+        },
+        "0": {
+         "text": "FAILED",
+         "color": "red",
+         "index": 1
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Exporter freshness",
+   "id": 47,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Age of axiworker.prom, the file the exporter rewrites on every run. Red above 120 s: the exporter stopped and every other panel here is stale. Alert AxiworkerMetricsStale.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 12,
+    "y": 97
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "time() - node_textfile_mtime_seconds{instance=~\"$instance\",file=~\".*/axiworker.prom\"}",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 60
+       },
+       {
+        "color": "red",
+        "value": 120
+       }
+      ]
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Text file read errors",
+   "id": 48,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "node_exporter could not parse one of its textfiles (any file in the folder, not only axiworker.prom). ERROR: the file is half written or malformed.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 16,
+    "y": 97
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "max(node_textfile_scrape_error{instance=~\"$instance\"})",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "none",
+         "color": "green",
+         "index": 0
+        },
+        "1": {
+         "text": "ERROR",
+         "color": "red",
+         "index": 1
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "stat",
+   "title": "GPU memory in use",
+   "id": 49,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "DCGM FB used is the whole card and includes the worker: about 2.5 to 3 GB of it is expected to be the reference model (llama.cpp with a 1-bit model and its cache). A value far below that while the model is UP means it runs on the CPU. Not filtered by the instance variable.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 20,
+    "y": 97
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "max(DCGM_FI_DEV_FB_USED) * 1048576",
+     "refId": "A",
+     "legendFormat": ""
+    }
+   ],
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "noValue": "no data yet"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Exporter scrape time, by target",
+   "id": 50,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "How long the exporter took to read each target on its last run. Seconds here mean the model or dispatcher answers slowly (a busy engine still answers /metrics).",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 101
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "axiworker_scrape_duration_seconds{instance=~\"$instance\"}",
+     "refId": "A",
+     "legendFormat": "{{target}}"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Exporter freshness over time",
+   "id": 51,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Seconds since the exporter last wrote its file (and since the run it reports). A sawtooth below the exporter interval is healthy; a line that only climbs means it stopped.",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 101
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "time() - node_textfile_mtime_seconds{instance=~\"$instance\",file=~\".*/axiworker.prom\"}",
+     "refId": "A",
+     "legendFormat": "age of axiworker.prom"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "time() - axiworker_exporter_run_timestamp_seconds{instance=~\"$instance\"}",
+     "refId": "B",
+     "legendFormat": "age of the last exporter run"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "row",
+   "title": "Speed per request (from the dispatcher)",
+   "id": 52,
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 109
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Prefill speed per request, p50 / p95",
+   "id": 53,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "How fast the model read the prompt of a request, tokens per second (tokens taken from the cache not counted). One observation per request that reported timings (the engine's own measurement of that request), histogram over 5 minutes, interpolated inside the buckets, so exact only to the bucket width. The speed panels in the row 'Model (inference engine)' divide total tokens by total busy time (big requests weigh more); these show how the speed of single requests is spread. p50: the typical request; p95: 19 requests in 20 were slower. About 4,700 to 5,100 tok/s was normal on the reference GPU (a recent NVIDIA card). No line: no request in the window.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 0,
+    "y": 110
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(dispatcher_prefill_tokens_per_second_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "A",
+     "legendFormat": "p50"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(dispatcher_prefill_tokens_per_second_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "B",
+     "legendFormat": "p95"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "suffix:tok/s",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "p50"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "p95"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#2563eb"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Decode speed per request, p50 / p95",
+   "id": 54,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "How fast the model generated the answer of a request, tokens per second. One observation per request that reported timings (the engine's own measurement of that request), histogram over 5 minutes, interpolated inside the buckets, so exact only to the bucket width. The speed panels in the row 'Model (inference engine)' divide total tokens by total busy time (big requests weigh more); these show how the speed of single requests is spread. 300+ was normal on the reference GPU, about 41 on its CPU; the alert AxiworkerSlowDecode fires when it stays under 80.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 8,
+    "y": 110
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(dispatcher_decode_tokens_per_second_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "A",
+     "legendFormat": "p50"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(dispatcher_decode_tokens_per_second_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "B",
+     "legendFormat": "p95"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "suffix:tok/s",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "p50"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "p95"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#2563eb"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Tokens per second, in and out",
+   "id": 55,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Tokens per second of wall time, averaged over 5 minutes, summed over the requests the dispatcher saw: in = prompt tokens the model had to read, in (cache) = prompt tokens it already had, out = tokens generated. Idle time lowers all three; the speed panels next to it are per request.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 16,
+    "y": 110
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(dispatcher_prompt_tokens_total{instance=~\"$instance\"}[5m]))",
+     "refId": "A",
+     "legendFormat": "prompt tokens processed"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(dispatcher_prompt_cached_tokens_total{instance=~\"$instance\"}[5m]))",
+     "refId": "B",
+     "legendFormat": "prompt tokens from the cache"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(dispatcher_completion_tokens_total{instance=~\"$instance\"}[5m]))",
+     "refId": "C",
+     "legendFormat": "tokens generated"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "End to end time, p50 / p95 / p99",
+   "id": 56,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Wait in the queue plus time at the model: what the caller saw from sending the request to the last byte (histogram dispatcher_request_total_seconds, 5 minute window, bucket interpolation). Compare with 'Wait time over time' above: the gap between the two is the delivery time.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 0,
+    "y": 118
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(dispatcher_request_total_seconds_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "A",
+     "legendFormat": "p50"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(dispatcher_request_total_seconds_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "B",
+     "legendFormat": "p95"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "histogram_quantile(0.99, sum by (le) (rate(dispatcher_request_total_seconds_bucket{instance=~\"$instance\"}[5m])))",
+     "refId": "C",
+     "legendFormat": "p99"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "p50"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "p95"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "orange"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "p99"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Cache hit ratio (per-request counters)",
+   "id": 57,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Share of the prompt tokens that came from the engine's cache instead of being read again, from the per-request counters of the dispatcher, last 5 minutes. Same idea as 'Prompt-cache reuse' in the row 'Model', but counted request by request. High is good: a session that keeps the slot for a burst reuses its prefix.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 8,
+    "y": 118
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(rate(dispatcher_prompt_cached_tokens_total{instance=~\"$instance\"}[5m])) / (sum(rate(dispatcher_prompt_cached_tokens_total{instance=~\"$instance\"}[5m])) + sum(rate(dispatcher_prompt_tokens_total{instance=~\"$instance\"}[5m])))",
+     "refId": "A",
+     "legendFormat": "cached / (cached + processed)"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true
+     },
+     "noValue": "no data yet",
+     "min": 0,
+     "max": 1
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Requests without timings",
+   "id": 58,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Requests for which the engine returned no timings (for example a cut stream or an error), so no speed could be measured and they are missing from the speed histograms; their tokens may be missing from the counters too. Normally 0.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 16,
+    "y": 118
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(increase(dispatcher_timings_missing_total{instance=~\"$instance\"}[$__rate_interval]))",
+     "refId": "A",
+     "legendFormat": "no timings"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 60,
+      "showPoints": "never",
+      "spanNulls": true,
+      "drawStyle": "bars"
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "text",
+   "title": "Exact values per request",
+   "id": 59,
+   "gridPos": {
+    "h": 3,
+    "w": 24,
+    "x": 0,
+    "y": 126
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "The exact **wait, delivery time and speed of every single request**, per session, are on the dashboard [Axiworker: every request](/d/axiworker-requests) (the dispatcher writes one row per request to PostgreSQL). The panels in this row come from the dispatcher's own counters and histograms, one observation per request: they show how the speed is spread and how it moves, but not which session or which request."
+   }
+  }
+ ]
+}

@@ -1,0 +1,111 @@
+{
+ "format": 1,
+ "hardware": {
+  "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+  "gpu_memory": "24467 MiB",
+  "driver": "620.70.10",
+  "engine_version": "0.35.0"
+ },
+ "model": "Qwen3-4B-Instruct-2507",
+ "quantization": "BF16",
+ "engine": "vLLM",
+ "mode": "summary",
+ "shared_prefix": false,
+ "attached": true,
+ "settings": "max-num-seqs 32, prefix caching off, max-model-len 8192, bf16",
+ "prompt_cache": "engine default",
+ "runs": [
+  {
+   "slots": null,
+   "settings": "max-num-seqs 32, prefix caching off, max-model-len 8192, bf16",
+   "attached": true,
+   "mode": "summary",
+   "shared_prefix": false,
+   "prompt_cache": "engine default",
+   "vram_mib_after_warmup": 11960,
+   "clients_1": {
+    "requests": 4,
+    "wall_s": 14.0,
+    "req_per_s": 0.29,
+    "p50_s": 3.63,
+    "p95_s": 3.63,
+    "avg_prompt_tokens": 2417,
+    "avg_answer_tokens": 189,
+    "answer_tok_per_s_total": 54
+   },
+   "clients_2": {
+    "requests": 8,
+    "wall_s": 15.6,
+    "req_per_s": 0.51,
+    "p50_s": 3.8,
+    "p95_s": 3.98,
+    "avg_prompt_tokens": 2459,
+    "avg_answer_tokens": 189,
+    "answer_tok_per_s_total": 97
+   },
+   "clients_3": {
+    "requests": 12,
+    "wall_s": 16.2,
+    "req_per_s": 0.74,
+    "p50_s": 4.01,
+    "p95_s": 4.38,
+    "avg_prompt_tokens": 2398,
+    "avg_answer_tokens": 177,
+    "answer_tok_per_s_total": 131
+   },
+   "clients_4": {
+    "requests": 16,
+    "wall_s": 18.0,
+    "req_per_s": 0.89,
+    "p50_s": 4.35,
+    "p95_s": 5.33,
+    "avg_prompt_tokens": 2381,
+    "avg_answer_tokens": 185,
+    "answer_tok_per_s_total": 164
+   },
+   "clients_5": {
+    "requests": 20,
+    "wall_s": 20.3,
+    "req_per_s": 0.99,
+    "p50_s": 4.62,
+    "p95_s": 5.78,
+    "avg_prompt_tokens": 2458,
+    "avg_answer_tokens": 184,
+    "answer_tok_per_s_total": 182
+   },
+   "clients_6": {
+    "requests": 24,
+    "wall_s": 22.0,
+    "req_per_s": 1.09,
+    "p50_s": 5.04,
+    "p95_s": 6.34,
+    "avg_prompt_tokens": 2508,
+    "avg_answer_tokens": 185,
+    "answer_tok_per_s_total": 202
+   },
+   "clients_7": {
+    "requests": 28,
+    "wall_s": 22.8,
+    "req_per_s": 1.23,
+    "p50_s": 5.64,
+    "p95_s": 6.37,
+    "avg_prompt_tokens": 2447,
+    "avg_answer_tokens": 182,
+    "answer_tok_per_s_total": 224
+   },
+   "clients_8": {
+    "requests": 32,
+    "wall_s": 24.4,
+    "req_per_s": 1.31,
+    "p50_s": 5.83,
+    "p95_s": 7.63,
+    "avg_prompt_tokens": 2433,
+    "avg_answer_tokens": 182,
+    "answer_tok_per_s_total": 240
+   },
+   "vram_mib_peak": 11960
+  }
+ ],
+ "date": "2026-12-09",
+ "note": "summaries, 4 requests per client, max_tokens 300; unique prompts per client and run, prefix/radix cache off; one run per setting; VRAM is the whole process including the KV cache the engine reserves at start (a fixed fraction of the GPU), not a minimum"
+}

@@ -41,7 +41,7 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(v["QUEUE_PORT"], "8090")
         self.assertEqual(v["DISPATCHER_DIR"], "/opt/axiworker/dispatcher")
         self.assertEqual((v["SERVICE_USER"], v["STATE_NAME"], v["AUDIT"], v["AUDIT_REQUEST_LOG"]), ("llmdisp", "axiworker/dispatcher", "no", "no"))
-        self.assertEqual(v["CLIENT_KEY_FILE"], "/etc/localworker/key")
+        self.assertEqual(v["CLIENT_KEY_FILE"], "/etc/axiworker/key")
         self.assertEqual(v["ENGINE_LIB_PATH"], "/m:/usr/local/cuda/lib64")
         self.assertEqual(v["CLIENT_USER"], "")
         self.assertEqual(list(v), cfg.NAMES)
@@ -148,6 +148,125 @@ class ConfigTest(unittest.TestCase):
         with self.assertRaisesRegex(cfg.ConfigError, "unknown placeholder @NOPE@"):
             cfg.render("x @NOPE@", v)
 
+    def test_limits_have_the_old_defaults_and_reach_the_rendered_config(self):
+        v = self.load(REQUIRED)
+        self.assertEqual([v[k] for k in ("MAX_QUEUE", "CLIENT_MAX_QUEUE", "KEY_MAX_QUEUE", "CLASS3_MAX_QUEUE", "MAX_TOKENS", "MAX_CONNECTIONS", "MAX_CONNECTIONS_PER_KEY")],
+                         ["200", "32", "150", "100", "4096", "1024", "96"])
+        v = self.load(REQUIRED + "CLIENT_MAX_QUEUE=8\nMAX_CONNECTIONS_PER_KEY=40\nCLASS3_MAX_QUEUE=7\n")
+        c = json.loads(cfg.render(read(os.path.join(HERE, "templates", "dispatcher.config.json.in")), cfg.derived(v)))
+        self.assertEqual(c["queues"]["LIGHT"]["client_max_queue"], 8)
+        self.assertEqual(c["queues"]["LIGHT"]["class_max_queue"]["3"], 7)
+        self.assertEqual(c["limits"]["max_connections_per_key"], 40)
+        self.assertEqual(c["queues"]["LIGHT"]["max_queue"], 200)
+
+    def test_model_parallel_key_and_context_per_slot(self):
+        v = self.load(REQUIRED)
+        self.assertEqual((v["MODEL_PARALLEL"], v["MODEL_CONTEXT"]), ("1", "16384"))
+        self.assertEqual(cfg.derived(v)["MODEL_CONTEXT_TOTAL"], "16384")
+        v = self.load(REQUIRED + "MODEL_PARALLEL=4\nMODEL_CONTEXT=8192\n")
+        self.assertEqual(cfg.derived(v)["MODEL_CONTEXT_TOTAL"], "32768")
+        for bad in ("0", "17", "-1", "two", "1.5"):
+            with self.assertRaises(cfg.ConfigError, msg=bad):
+                self.load(REQUIRED + "MODEL_PARALLEL=%s\n" % bad)
+        self.assertEqual(self.load(REQUIRED + "MODEL_PARALLEL=16\n")["MODEL_PARALLEL"], "16")
+        self.assertEqual(self.load(REQUIRED + "MODEL_PARALLEL=\n")["MODEL_PARALLEL"], "1")      # empty = default, like the other keys
+
+    def test_unit_and_dispatcher_config_follow_model_parallel(self):
+        tdir = os.path.join(HERE, "templates")
+        unit, conf = read(os.path.join(tdir, "axiworker-llm.service.in")), read(os.path.join(tdir, "dispatcher.config.json.in"))
+        default = cfg.derived(self.load(REQUIRED))
+        self.assertIn("-c 16384 -np 1 -ngl 99", cfg.render(unit, default))                       # the default is the old single slot
+        self.assertEqual(json.loads(cfg.render(conf, default))["queues"]["LIGHT"]["parallel"], 1)
+        four = cfg.derived(self.load(REQUIRED + "MODEL_PARALLEL=4\nMODEL_CONTEXT=8192\n"))
+        self.assertIn("-c 32768 -np 4 -ngl 99", cfg.render(unit, four))
+        self.assertEqual(json.loads(cfg.render(conf, four))["queues"]["LIGHT"]["parallel"], 4)
+
+    def test_apply_limits_sets_parallel_and_leaves_a_missing_one_at_one(self):
+        config = {"queues": {"LIGHT": {"parallel": 1}}}
+        changed = cfg.apply_limits(config, self.load(REQUIRED + "MODEL_PARALLEL=3\n"))
+        self.assertEqual(config["queues"]["LIGHT"]["parallel"], 3)
+        self.assertIn("queues.LIGHT.parallel: 1 -> 3", changed)
+        self.assertEqual(cfg.apply_limits(config, self.load(REQUIRED + "MODEL_PARALLEL=3\n")), [])
+        cfg.apply_limits(config, self.load(REQUIRED))                                           # back to the default: written, not dropped
+        self.assertEqual(config["queues"]["LIGHT"]["parallel"], 1)
+        fresh = {"queues": {"LIGHT": {"max_queue": 200}}}
+        cfg.apply_limits(fresh, self.load(REQUIRED))
+        self.assertNotIn("parallel", fresh["queues"]["LIGHT"])                                  # missing key = 1: nothing to write
+        cfg.apply_limits(fresh, self.load(REQUIRED + "MODEL_PARALLEL=2\n"))
+        self.assertEqual(fresh["queues"]["LIGHT"]["parallel"], 2)
+
+    def test_limit_values_are_checked(self):
+        for bad in ("0", "-1", "abc", "100001", ""):
+            if bad == "":
+                continue
+            with self.assertRaises(cfg.ConfigError, msg=bad):
+                self.load(REQUIRED + "MAX_QUEUE=%s\n" % bad)
+        with self.assertRaises(cfg.ConfigError):
+            self.load(REQUIRED + "MAX_CONNECTIONS=10001\n")
+
+    def test_apply_limits_changes_only_the_limits(self):
+        v = self.load(REQUIRED + "KEY_MAX_QUEUE=60\nMAX_CONNECTIONS=512\n")
+        config = {"audit": {"enabled": True, "host": "x"}, "queues": {"LIGHT": {"max_queue": 200, "client_max_queue": 32, "key_max_queue": 150,
+                  "class_max_queue": {"3": 100}, "upstream": "http://u", "max_tokens": 4096}}, "limits": {"max_connections": 1024, "max_body_bytes": 5}}
+        changed = cfg.apply_limits(config, v)
+        self.assertEqual(config["queues"]["LIGHT"]["key_max_queue"], 60)
+        self.assertEqual(config["limits"]["max_connections"], 512)
+        self.assertEqual(config["limits"]["max_body_bytes"], 5)
+        self.assertEqual(config["queues"]["LIGHT"]["upstream"], "http://u")
+        self.assertEqual(config["audit"], {"enabled": True, "host": "x"})
+        self.assertEqual(len(changed), 3)   # two set in the file, and max_connections_per_key was missing: written with its default
+        self.assertEqual(cfg.apply_limits(config, v), [])   # a second run changes nothing
+
+    def test_apply_limits_command_line(self):
+        conf = self.conf(REQUIRED + "MAX_QUEUE=50\n")
+        src, out = os.path.join(self.dir.name, "in.json"), os.path.join(self.dir.name, "out.json")
+        with open(src, "w") as f:
+            json.dump({"audit": {"enabled": False}, "queues": {"LIGHT": {"max_queue": 200}}}, f)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(cfg.main([conf, "--apply-limits", src, out]), 0)
+        self.assertEqual(json.load(open(out))["queues"]["LIGHT"]["max_queue"], 50)
+        self.assertEqual(json.load(open(out))["audit"], {"enabled": False})
+        self.assertIn("max_queue: 200 -> 50", err.getvalue())
+
+    def test_engine_kind_and_url(self):
+        v = self.load(REQUIRED)
+        self.assertEqual((v["ENGINE_KIND"], v["ENGINE_URL"]), ("llamacpp", "http://127.0.0.1:8091"))
+        v = self.load(REQUIRED + "MODEL_PORT=8000\nENGINE_KIND=vllm\n")
+        self.assertEqual((v["ENGINE_KIND"], v["ENGINE_URL"]), ("vllm", "http://127.0.0.1:8000"))
+        v = self.load(REQUIRED + "ENGINE_KIND=sglang\nENGINE_URL=http://localhost:30000\n")
+        self.assertEqual(v["ENGINE_URL"], "http://localhost:30000")
+        for kind in ("llamacpp", "vllm", "sglang", "generic"):
+            self.assertEqual(self.load(REQUIRED + "ENGINE_KIND=%s\n" % kind)["ENGINE_KIND"], kind)
+        for line in ("ENGINE_KIND=trtllm", "ENGINE_KIND=VLLM", "ENGINE_KIND=llama.cpp", "ENGINE_URL=http://example.org:8000",
+                     "ENGINE_URL=http://127.0.0.1", "ENGINE_URL=http://127.0.0.1:8000/metrics", "ENGINE_URL=ftp://127.0.0.1:8000",
+                     "ENGINE_URL=http://127.0.0.1:99999", "ENGINE_URL=http://127.0.0.1.evil.org:80", "ENGINE_URL=127.0.0.1:8000"):
+            with self.subTest(line):
+                with self.assertRaises(cfg.ConfigError):
+                    self.load(REQUIRED + line + "\n")
+
+    def test_model_file_and_engine_bin_are_llama_cpp_only(self):
+        only_key = "ENGINE_KEY_FILE=/m/engine.key\n"
+        with self.assertRaises(cfg.ConfigError):
+            self.load(only_key)                              # llamacpp (the default) still needs both
+        with self.assertRaises(cfg.ConfigError):
+            self.load(only_key + "ENGINE_KIND=llamacpp\n")
+        for kind in ("vllm", "sglang", "generic"):
+            v = self.load(only_key + "ENGINE_KIND=%s\n" % kind)
+            self.assertEqual((v["MODEL_FILE"], v["ENGINE_BIN"]), (cfg.NOT_USED, cfg.NOT_USED))
+        v = self.load(only_key + "ENGINE_KIND=vllm\nMODEL_FILE=/m/x.gguf\n")   # a given value is kept
+        self.assertEqual(v["MODEL_FILE"], "/m/x.gguf")
+        with self.assertRaises(cfg.ConfigError):
+            self.load("ENGINE_KIND=vllm\n")                  # the key file stays required
+
+    def test_metrics_unit_gets_the_engine(self):
+        text = read(os.path.join(HERE, "templates", "axiworker-metrics.service.in"))
+        out = cfg.render(text, cfg.derived(self.load(REQUIRED + "ENGINE_KIND=vllm\nMODEL_PORT=8000\n")))
+        self.assertIn("--engine vllm \\\n  --engine-url http://127.0.0.1:8000 \\\n  --engine-key-file ${CREDENTIALS_DIRECTORY}/engine.key", out)
+        out = cfg.render(text, cfg.derived(self.load(REQUIRED)))
+        self.assertIn("--engine llamacpp", out)
+        self.assertIn("--engine-url http://127.0.0.1:8091", out)
+
     def test_example_documents_every_key_and_is_valid(self):
         text = read(os.path.join(HERE, "axiworker.conf.example"))
         for name in cfg.NAMES:
@@ -174,7 +293,7 @@ class ConfigTest(unittest.TestCase):
     def test_command_line(self):
         path = self.conf(REQUIRED)
         out = os.path.join(self.dir.name, "unit")
-        self.assertEqual(cfg.main([path, "--render", os.path.join(HERE, "templates", "localworker-llm.service.in"), out]), 0)
+        self.assertEqual(cfg.main([path, "--render", os.path.join(HERE, "templates", "axiworker-llm.service.in"), out]), 0)
         self.assertTrue(os.path.getsize(out) > 100)
         self.assertEqual(cfg.main([path, "--render", os.path.join(HERE, "templates", "dispatcher.config.json.in"), out]), 0)
         json.loads(read(out))

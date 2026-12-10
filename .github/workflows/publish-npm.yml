@@ -1,0 +1,50 @@
+name: Publish npm package
+
+# Publishes mcp/ as the npm package "axiworker" when a GitHub release is published (releases are tagged on main only).
+# The workflow only STAGES the version (npm stage publish): the owner approves it with 2FA (npm stage approve) and only then it goes public.
+# Needs the secret NPM_TOKEN (a stage-only npm token is enough; it cannot publish by itself). The tag must be v<version of mcp/package.json>.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write   # npm provenance
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - name: The tag matches the package version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          test "$TAG" = "v$v" || { echo "release tag $TAG does not match package version v$v" >&2; exit 1; }
+      - name: Tests
+        env:
+          AXIWORKER_LIVE: "0"
+        run: npm test
+      - name: Stage for publishing (the owner approves with 2FA)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm install -g npm@12
+          npm stage publish --provenance --access public
+          npm stage list axiworker

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 'use strict';
-// Tests for the localworker MCP server. Part A: unit + end-to-end tests against a mock HTTP server (no real model).
-// Part B: optional live smoke test, only if LOCALWORKER_URL (default http://127.0.0.1:8091/v1) answers; a handful of requests.
+// Tests for the axiworker MCP server. Part A: unit + end-to-end tests against a mock HTTP server (no real model).
+// Part B: optional live smoke test, only if AXIWORKER_URL (default http://127.0.0.1:8091/v1) answers; a handful of requests.
 //   Usage:  node test.cjs                                  (A, and B when the default endpoint is up)
-//           LOCALWORKER_URL=http://127.0.0.1:11434/v1 LOCALWORKER_MODEL=qwen2.5-coder:7b node test.cjs
-//           LOCALWORKER_LIVE=0 node test.cjs               (A only)
+//           AXIWORKER_URL=http://127.0.0.1:11434/v1 AXIWORKER_MODEL=qwen2.5-coder:7b node test.cjs
+//           AXIWORKER_LIVE=0 node test.cjs               (A only)
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -112,7 +112,7 @@ function startMock(opts) {
     resolve({ mock, url: `http://127.0.0.1:${port}/v1`, port, close: stop, stop, start: () => new Promise((r) => server.listen(port, '127.0.0.1', r)) });
   }));
 }
-const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL: url, LOCALWORKER_KEY_FILE: '', LOCALWORKER_ROOTS: TMP, ...(env || {}) }); cfg.backoffBaseMs = 20; cfg.backoffCapMs = 200; if (tweak) tweak(cfg); return L.createContext(cfg); };   // fast backoff for tests
+const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ AXIWORKER_URL: url, AXIWORKER_KEY_FILE: '', AXIWORKER_ROOTS: TMP, ...(env || {}) }); cfg.backoffBaseMs = 20; cfg.backoffCapMs = 200; if (tweak) tweak(cfg); return L.createContext(cfg); };   // fast backoff for tests
 
 (async () => {
   console.log('\nA. unit + mock-server tests');
@@ -142,11 +142,11 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
 
   // ---------------------------------------------------------------- sensitive paths
   await test('sensitive paths are refused (home-relative, ~/.claude, names, system dirs, symlinks)', () => {
-    const must = [`${HOME}/.ssh/id_rsa`, `${HOME}/.ssh/config`, `${HOME}/.gnupg/pubring.kbx`, `${HOME}/.config/gh/hosts.yml`, `${HOME}/.config/gcloud/credentials.db`, `${HOME}/.config/rclone/rclone.conf`, `${HOME}/.docker/config.json`, `${HOME}/.aws/credentials`, `${HOME}/.config/localworker/config.json`,
+    const must = [`${HOME}/.ssh/id_rsa`, `${HOME}/.ssh/config`, `${HOME}/.gnupg/pubring.kbx`, `${HOME}/.config/gh/hosts.yml`, `${HOME}/.config/gcloud/credentials.db`, `${HOME}/.config/rclone/rclone.conf`, `${HOME}/.docker/config.json`, `${HOME}/.aws/credentials`, `${HOME}/.config/axiworker/config.json`,
       `${HOME}/.claude.json`, `${HOME}/.claude.json.backup`, `${HOME}/.claude/backups/.claude.json.backup.1733400000`, `${HOME}/.claude/settings.json`, `${HOME}/.claude/settings.json.bak`, `${HOME}/.claude/history.jsonl`, `${HOME}/.claude/projects/-home-x/abc.jsonl`, `${HOME}/.claude/file-history/a/b`,
       `${HOME}/.claude/shell-snapshots/s.sh`, `${HOME}/.claude/session-env/x`, `${HOME}/.claude/paste-cache/x`, `${HOME}/.claude/.credentials.json`, `${HOME}/.claude/plugins/x.json`, `${HOME}/.claude`,
       '/srv/app/.env', '/srv/app/.env.local', '/srv/app/.envrc', '/srv/app/.credentials.json.bak', '/srv/app/.credentials', '/srv/app/prod.env', '/x/.npmrc', '/x/.pgpass', '/x/server.key', '/x/cert.PEM', '/x/id_ed25519', '/x/AuthKey.p8', '/x/putty.ppk', '/x/db.kdbx', '/x/ssh_host_rsa_key', '/x/.claude.json.backup.5',
-      '/proc/self/environ', '/proc/1/cmdline', '/sys/kernel/x', '/dev/mem', '/run/secrets/db_password', '/etc/ssl/private/x', '/etc/ssh/sshd_config', '/root/.bashrc', '/etc/shadow', '/etc/localworker/key'];
+      '/proc/self/environ', '/proc/1/cmdline', '/sys/kernel/x', '/dev/mem', '/run/secrets/db_password', '/etc/ssl/private/x', '/etc/ssh/sshd_config', '/root/.bashrc', '/etc/shadow', '/etc/axiworker/key'];
     for (const p of must) assert.ok(L.sensitiveReason(p), p);
     const fine = ['/srv/app/envelope.js', '/srv/app/README.md', `${HOME}/.claude/hooks/x.cjs`, `${HOME}/.claude/skills/a/SKILL.md`, `${HOME}/.claude/commands/c.md`, `${HOME}/.claude/agents/a.md`, `${HOME}/.claude/plans/p.md`, '/x/monkey.txt', '/x/keyboard.ts', `${HOME}/.sshfoo/x`, '/x/pem.md', '/x/shadow.ts', '/x/monkey', '/runner/x', '/etc/hosts', '/devices/x'];
     for (const p of fine) assert.ok(!L.sensitiveReason(p), p);
@@ -173,7 +173,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     fs.writeFileSync(path.join(d, 'bin.js'), Buffer.from([0x61, 0, 0x62])); fs.writeFileSync(path.join(d, 'big.js'), Buffer.alloc(2 * 1024 * 1024 + 1, 0x61));
     write('proj2/model.pkl', '(dp0\nS\'a\'\np1\nI1\ns.\n'); fs.symlinkSync(path.join(TMP, 'proj2/model.pkl'), path.join(TMP, 'proj2/innocent.js'));
     write('proj/.env', 'SECRET=1\n'); write('proj/key.js', '-----BEGIN RSA PRIVATE KEY-----\nabc\n'); write('proj/empty.js', ''); // private-refs: ignore
-    const cfg = L.makeConfig({ LOCALWORKER_ROOTS: TMP });
+    const cfg = L.makeConfig({ AXIWORKER_ROOTS: TMP });
     const names = (g) => g.map((x) => path.relative(d, x));
     assert.deepStrictEqual(names(L.expandGlob(`${d}/**/*.js`, 100)).sort(), ['a.js', 'big.js', 'bin.js', 'empty.js', 'key.js', 'sub/b.js']);
     assert.deepStrictEqual(names(L.expandGlob(`${d}/**/*.{js,ts}`, 100)).filter((x) => x.endsWith('.ts')), ['sub/deep/c.ts']);
@@ -190,7 +190,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
   });
   await test('maxFiles cap is reported, not silent', () => {
     for (let i = 0; i < 6; i++) write(`many/f${i}.txt`, 'x\n');
-    const cfg = L.makeConfig({ LOCALWORKER_MAX_FILES: '3', LOCALWORKER_ROOTS: TMP });
+    const cfg = L.makeConfig({ AXIWORKER_MAX_FILES: '3', AXIWORKER_ROOTS: TMP });
     const r = L.loadSources({ files: [`${TMP}/many/*.txt`] }, cfg);
     assert.strictEqual(r.sources.length, 3); assert.ok(r.skipped.some((s) => /more than 3 files/.test(s.reason)));
   });
@@ -281,7 +281,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     ctx.close();
   });
   await test('local_checklist: long file is chunked, hit deep in the file keeps its absolute line number', async () => {
-    const ctx = mkctx(M.url, { LOCALWORKER_CTX_CHARS: '3000' });
+    const ctx = mkctx(M.url, { AXIWORKER_CTX_CHARS: '3000' });
     const lines = Array.from({ length: 4000 }, (_, i) => `filler line ${i + 1}`); lines[2999] = 'danger(SQLI)';
     const f = write('e2e-long/big.txt', lines.join('\n'));
     M.mock.requests.length = 0;
@@ -305,18 +305,18 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     ctx.close();
   });
   await test('local_checklist: argument validation and request budget', async () => {
-    const ctx = mkctx(M.url, { LOCALWORKER_MAX_REQUESTS: '3' });
+    const ctx = mkctx(M.url, { AXIWORKER_MAX_REQUESTS: '3' });
     assert.ok((await L.checklist({ files: ['/x'] }, ctx)).isError);
     assert.ok((await L.checklist({ checks: [], items: [] }, ctx)).isError);
     assert.ok((await L.checklist({ checks: ['ok', 5], items: [{ id: 'a', text: 'b' }] }, ctx)).isError);
     assert.ok((await L.checklist({ checks: ['q?'] }, ctx)).isError, 'needs files or items');
     const r = await L.checklist({ checks: ['a?', 'b?'], items: [{ id: '1', text: 'a' }, { id: '2', text: 'b' }] }, ctx);
-    assert.ok(r.isError); assert.match(r.text, /LOCALWORKER_MAX_REQUESTS/);
+    assert.ok(r.isError); assert.match(r.text, /AXIWORKER_MAX_REQUESTS/);
     ctx.close();
   });
   await test('concurrency limit is respected', async () => {
     const S = await startMock({ delayMs: 40 });
-    const ctx = mkctx(S.url, { LOCALWORKER_CONCURRENCY: '3' });
+    const ctx = mkctx(S.url, { AXIWORKER_CONCURRENCY: '3' });
     const items = Array.from({ length: 12 }, (_, i) => ({ id: 'i' + i, text: 'text ' + i }));
     const o = jsonOfC(await L.checklist({ checks: ['Does this build SQL?'], items }, ctx));
     assert.strictEqual(o.counts.checked, 12); assert.ok(S.mock.maxInflight <= 3 && S.mock.maxInflight >= 2, 'max in flight ' + S.mock.maxInflight);
@@ -342,11 +342,11 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     assert.strictEqual(S.mock.requests[0].body.model, 'mock-model');
     ctx.close(); await S.close();
   });
-  await test('endpoint down -> "local worker unavailable: do the task yourself" for every tool', async () => {
+  await test('endpoint down -> "Axiworker unavailable: do the task yourself" for every tool', async () => {
     const S = await startMock(); const dead = S.url; await S.close();
     const ctx = mkctx(dead);
     for (const [fn, args] of [[L.checklist, { checks: ['q?'], items: [{ id: 'a', text: 'x' }] }], [L.classify, { labels: ['a', 'b'], instruction: 'i', items: [{ id: 'a', text: 'x' }] }], [L.summarize, { instruction: 'i', text: 'abc' }], [L.status, {}]]) {
-      const r = await fn(args, ctx); assert.ok(r.isError, fn.name); assert.match(r.text, /local worker unavailable: do the task yourself/, fn.name);
+      const r = await fn(args, ctx); assert.ok(r.isError, fn.name); assert.match(r.text, /Axiworker unavailable: do the task yourself/, fn.name);
     }
     ctx.close();
   });
@@ -356,18 +356,18 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     await S.close();
     const items = Array.from({ length: 30 }, (_, i) => ({ id: 'i' + i, text: 't' }));
     const r = await L.checklist({ checks: ['q?'], items }, ctx);
-    assert.ok(r.isError); assert.match(r.text, /local worker unavailable/);
+    assert.ok(r.isError); assert.match(r.text, /Axiworker unavailable/);
     ctx.close();
   });
   await test('total deadline: unfinished work is reported as unchecked, not as "no"', async () => {
-    const S = await startMock({ delayMs: 60 }); const ctx = mkctx(S.url, { LOCALWORKER_CONCURRENCY: '1' }, (c) => { c.deadlineMs = 150; });
+    const S = await startMock({ delayMs: 60 }); const ctx = mkctx(S.url, { AXIWORKER_CONCURRENCY: '1' }, (c) => { c.deadlineMs = 150; });
     const items = Array.from({ length: 10 }, (_, i) => ({ id: 'i' + i, text: 'SQLI' }));
     const o = jsonOfC(await L.checklist({ checks: ['Does this build SQL?'], items }, ctx));
     assert.ok(o.counts.unchecked > 0 && o.counts.checked > 0 && o.counts.checked + o.counts.unchecked === 10, JSON.stringify(o.counts));
     assert.ok(o.unchecked_ids.length === o.counts.unchecked); assert.match(o.not_processed, /^\d+ items not processed \(worker busy, 0.15 s deadline\)/);
     ctx.close(); await S.close();
   });
-  await test('non-private LOCALWORKER_URL is refused by every tool, nothing is sent', async () => {
+  await test('non-private AXIWORKER_URL is refused by every tool, nothing is sent', async () => {
     for (const u of ['http://8.8.8.8/v1', 'http://[2606:4700::1111]/v1']) {
       const ctx = mkctx(u);
       for (const [fn, args] of [[L.checklist, { checks: ['q?'], items: [{ id: 'a', text: 'x' }] }], [L.classify, { labels: ['a', 'b'], instruction: 'i', items: [{ id: 'a', text: 'x' }] }], [L.summarize, { instruction: 'i', text: 'abc' }], [L.status, {}]]) {
@@ -379,7 +379,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
   await test('bearer key file is sent; wrong/no key gives a clear error', async () => {
     const S = await startMock(); S.mock.requireKey = 'sekret';
     const kf = write('keyfile', 'sekret\nignored second line\n');
-    const ok = mkctx(S.url, { LOCALWORKER_KEY_FILE: kf });
+    const ok = mkctx(S.url, { AXIWORKER_KEY_FILE: kf });
     const o = jsonOfC(await L.checklist({ checks: ['q?'], items: [{ id: 'a', text: 'x' }] }, ok)); assert.strictEqual(o.counts.checked, 1);
     assert.ok(S.mock.requests.every((q) => q.headers.authorization === 'Bearer sekret'));
     const none = mkctx(S.url); const r = await L.checklist({ checks: ['q?'], items: [{ id: 'a', text: 'x' }] }, none);
@@ -387,7 +387,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
   });
 
   await test('local_classify: groups, unsure for off-label, mixed chunks, errors', async () => {
-    const ctx = mkctx(M.url, { LOCALWORKER_CTX_CHARS: '1500' });
+    const ctx = mkctx(M.url, { AXIWORKER_CTX_CHARS: '1500' });
     const big = Array.from({ length: 200 }, (_, i) => (i < 190 ? `this is a unit test number ${i}` : `an integration scenario ${i}`)).join('\n');
     const r = await L.classify({ labels: ['unit', 'integration'], instruction: 'What kind of test is this?', items: [{ id: 'u', text: 'unit test of foo' }, { id: 'i', text: 'integration test of bar' }, { id: 'w', text: 'WEIRD' }, { id: 'n', text: 'nothing' }, { id: 'big', text: big }] }, ctx);
     assert.ok(!r.isError, r.text); const o = jsonOfC(r);
@@ -401,7 +401,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
   });
 
   await test('local_summarize: single chunk, map-reduce, hierarchical merge, NONE chunks, partial failure, files + text, combine', async () => {
-    const ctx = mkctx(M.url, { LOCALWORKER_CTX_CHARS: '1000' });
+    const ctx = mkctx(M.url, { AXIWORKER_CTX_CHARS: '1000' });
     const one = await L.summarize({ instruction: 'What is this?', text: 'tiny text' }, ctx);
     assert.ok(!one.isError); assert.ok(one.text.includes(FO + '\nSINGLE summary L1\n' + FC), 'summary is fenced'); assert.match(one.text, /Unverified/); assert.ok(!/^\s*\{/.test(one.text), 'plain text, not JSON');
     const long = Array.from({ length: 1000 }, (_, i) => `row ${i} ${'.'.repeat(40)}`).join('\n');
@@ -423,24 +423,24 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
   });
 
   await test('local_status: reachable, model, ctx from /props, probe tokens/s, key not leaked', async () => {
-    const ctx = mkctx(M.url, { LOCALWORKER_CONCURRENCY: '2' });
+    const ctx = mkctx(M.url, { AXIWORKER_CONCURRENCY: '2' });
     const r = await L.status({}, ctx); assert.ok(!r.isError, r.text); const o = jsonOfC(r);
     assert.strictEqual(o.reachable, true); assert.strictEqual(o.model, 'mock-model'); assert.strictEqual(o.ctx, 8192); assert.ok(o.tokens_per_s > 0); assert.strictEqual(o.config.concurrency, 2); assert.strictEqual(o.config.bearer_key, 'none');
-    assert.match(o.warning || '', /LOCALWORKER_CTX_CHARS=40000/);
+    assert.match(o.warning || '', /AXIWORKER_CTX_CHARS=40000/);
     ctx.close();
-    const S = await startMock(); S.mock.noModels = true; const c2 = mkctx(S.url); const r2 = await L.status({}, c2); assert.ok(r2.isError); assert.match(r2.text, /LOCALWORKER_MODEL/);
-    const c3 = mkctx(S.url, { LOCALWORKER_MODEL: 'forced-model' }); const r3 = jsonOfC(await L.status({}, c3)); assert.strictEqual(r3.model, 'forced-model'); assert.strictEqual(r3.model_source, 'LOCALWORKER_MODEL');
+    const S = await startMock(); S.mock.noModels = true; const c2 = mkctx(S.url); const r2 = await L.status({}, c2); assert.ok(r2.isError); assert.match(r2.text, /AXIWORKER_MODEL/);
+    const c3 = mkctx(S.url, { AXIWORKER_MODEL: 'forced-model' }); const r3 = jsonOfC(await L.status({}, c3)); assert.strictEqual(r3.model, 'forced-model'); assert.strictEqual(r3.model_source, 'AXIWORKER_MODEL');
     c2.close(); c3.close(); await S.close();
   });
 
   // ---------------------------------------------------------------- stdio protocol
   await test('stdio JSON-RPC: initialize, tools/list, tools/call, errors, ping', async () => {
-    const child = spawn(process.execPath, [path.join(__dirname, 'localworker-mcp.cjs')], { env: { ...process.env, LOCALWORKER_URL: M.url, LOCALWORKER_KEY_FILE: '' }, stdio: ['pipe', 'pipe', 'inherit'] });
+    const child = spawn(process.execPath, [path.join(__dirname, 'axiworker-mcp.cjs')], { env: { ...process.env, AXIWORKER_URL: M.url, AXIWORKER_KEY_FILE: '' }, stdio: ['pipe', 'pipe', 'inherit'] });
     const pending = new Map(); let buf = '';
     child.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue; const m = JSON.parse(line); const p = pending.get(m.id); if (p) { pending.delete(m.id); p(m); } } });
     let nid = 1; const rpc = (method, params) => new Promise((res) => { const id = nid++; pending.set(id, res); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
     const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
-    assert.strictEqual(init.result.serverInfo.name, 'localworker'); assert.match(init.result.instructions, /Do NOT use it for/);
+    assert.strictEqual(init.result.serverInfo.name, 'axiworker'); assert.match(init.result.instructions, /Do NOT use it for/);
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
     const list = await rpc('tools/list', {}); const names = list.result.tools.map((t) => t.name);
     assert.deepStrictEqual(names, ['local_checklist', 'local_classify', 'local_summarize', 'local_status']);
@@ -456,7 +456,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     child.stdin.end(); await new Promise((r) => child.on('exit', r));
   });
   await test('stdio server with a public URL: tools answer with a refusal, no network', async () => {
-    const child = spawn(process.execPath, [path.join(__dirname, 'localworker-mcp.cjs')], { env: { ...process.env, LOCALWORKER_URL: 'https://api.openai.com/v1', LOCALWORKER_ALWAYS_LOAD: '0' }, stdio: ['pipe', 'pipe', 'inherit'] });
+    const child = spawn(process.execPath, [path.join(__dirname, 'axiworker-mcp.cjs')], { env: { ...process.env, AXIWORKER_URL: 'https://api.openai.com/v1', AXIWORKER_ALWAYS_LOAD: '0' }, stdio: ['pipe', 'pipe', 'inherit'] });
     let out = ''; child.stdout.on('data', (d) => { out += d; });
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'local_status', arguments: {} } }) + '\n');
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n');
@@ -470,9 +470,9 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
   await test('config defaults for the single-slot shared worker: concurrency 1, request timeout 300 s, deadline 10 min, client id', () => {
     const c = L.makeConfig({});
     assert.strictEqual(c.concurrency, 1); assert.strictEqual(c.timeoutMs, 300000); assert.strictEqual(c.deadlineMs, 600000); assert.strictEqual(c.clientId, 'pid-' + process.pid);
-    assert.strictEqual(L.makeConfig({ LOCALWORKER_DEADLINE_S: '90' }).deadlineMs, 90000);
-    assert.strictEqual(L.makeConfig({ LOCALWORKER_TOTAL_TIMEOUT_S: '77' }).deadlineMs, 77000, 'old name still works');
-    assert.strictEqual(L.makeConfig({ LOCALWORKER_CONCURRENCY: '6' }).concurrency, 6);
+    assert.strictEqual(L.makeConfig({ AXIWORKER_DEADLINE_S: '90' }).deadlineMs, 90000);
+    assert.strictEqual(L.makeConfig({ AXIWORKER_TOTAL_TIMEOUT_S: '77' }).deadlineMs, 77000, 'old name still works');
+    assert.strictEqual(L.makeConfig({ AXIWORKER_CONCURRENCY: '6' }).concurrency, 6);
     assert.strictEqual(L.makeConfig({ CLAUDE_SESSION_ID: 'abc-123_x' }).clientId, 'abc-123_x');
     assert.strictEqual(L.makeConfig({ CLAUDE_SESSION_ID: 'bad id\r\nX-Evil: 1' }).clientId, 'bad_id__X-Evil:_1', 'no header injection');
     assert.strictEqual(L.makeConfig({ CLAUDE_SESSION_ID: 'x'.repeat(200) }).clientId.length, 64);
@@ -555,7 +555,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     const t0 = Date.now(); const out = []; let snap = null;
     if (snapshotAtMs) setTimeout(() => { snap = { ...S.mock.servedBy }; }, snapshotAtMs);
     await Promise.all(Array.from({ length: n }, async (_, i) => {
-      const spec = mk(i); const env = { CLAUDE_SESSION_ID: 'sess-' + i }; if (spec.concurrency) env.LOCALWORKER_CONCURRENCY = String(spec.concurrency);
+      const spec = mk(i); const env = { CLAUDE_SESSION_ID: 'sess-' + i }; if (spec.concurrency) env.AXIWORKER_CONCURRENCY = String(spec.concurrency);
       const ctx = mkctx(S.url, env, spec.tweak); assert.strictEqual(ctx.cfg.concurrency, spec.concurrency || 1);
       const items = Array.from({ length: spec.items }, (_, k) => ({ id: `s${i}-${k}`, text: k % 5 === 0 ? 'SQLI' : 'ok' }));
       const r = await L.checklist({ checks: ['Does this build SQL?'], items }, ctx); out[i] = { i, ms: Date.now() - t0, r, o: r.isError ? null : jsonOfC(r), items, greedy: !!spec.greedy }; ctx.close();
@@ -613,14 +613,14 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
   // ---------------------------------------------------------------- reminder hook
   // ================================================================== security review fixes: one group of tests per finding
   const DEEP = (name) => path.join(TMP, name);   // all these dirs are deep enough for the glob depth rule
-  const cfgFor = (env) => L.makeConfig({ LOCALWORKER_ROOTS: TMP, ...(env || {}) });
+  const cfgFor = (env) => L.makeConfig({ AXIWORKER_ROOTS: TMP, ...(env || {}) });
   const execFileP = require('util').promisify(require('child_process').execFile);
   const hookRunner = (base) => async (env) => (await execFileP(path.join(__dirname, 'reminder'), [], { env: { PATH: process.env.PATH, HOME, ...(base || {}), ...(env || {}) }, encoding: 'utf8' })).stdout;   // async: the mock lives in this process
 
   // ---- 1. ~/.claude is refused; the allowed sub-dirs still work
   await test('fix 1: ~/.claude transcripts, history, settings, backups are refused end to end; hooks/skills/commands/agents/plans are readable', () => {
     for (const rel of ['.claude/projects/p/t.jsonl', '.claude/history.jsonl', '.claude/settings.json', '.claude/settings.json.bak', '.claude/backups/.claude.json.backup.99', '.claude/file-history/h', '.claude/shell-snapshots/s', '.claude/session-env/e', '.claude/paste-cache/p', '.claude/hooks/h.cjs', '.claude/skills/s/SKILL.md', '.claude.json', '.claude.json.backup']) write(rel, 'TRANSCRIPT\n', HOME);
-    const cfg = L.makeConfig({ LOCALWORKER_ROOTS: path.join(HOME, '.claude') });   // the home dir itself can never be a root
+    const cfg = L.makeConfig({ AXIWORKER_ROOTS: path.join(HOME, '.claude') });   // the home dir itself can never be a root
     const r = L.loadSources({ files: [`${HOME}/.claude/projects/p/t.jsonl`, `${HOME}/.claude/history.jsonl`, `${HOME}/.claude/settings.json`, `${HOME}/.claude/settings.json.bak`, `${HOME}/.claude/backups/.claude.json.backup.99`, `${HOME}/.claude/file-history/h`, `${HOME}/.claude/shell-snapshots/s`, `${HOME}/.claude/session-env/e`, `${HOME}/.claude/paste-cache/p`, `${HOME}/.claude.json`, `${HOME}/.claude.json.backup`, `${HOME}/.claude/hooks/h.cjs`, `${HOME}/.claude/skills/s/SKILL.md`] }, cfg);
     assert.deepStrictEqual(r.sources.map((x) => path.relative(HOME, x.id)).sort(), ['.claude/hooks/h.cjs', '.claude/skills/s/SKILL.md']);
     assert.strictEqual(r.skipped.length, 11); assert.ok(r.skipped.every((x) => /refused/.test(x.reason)), JSON.stringify(r.skipped));
@@ -644,7 +644,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
 
   // ---- 3. malformed JSON-RPC never kills the server
   await test('fix 3: null, numbers, strings, arrays, missing fields and odd params do not crash the server; it keeps answering', async () => {
-    const child = spawn(process.execPath, [path.join(__dirname, 'localworker-mcp.cjs')], { env: { ...process.env, LOCALWORKER_URL: 'http://127.0.0.1:9/v1', LOCALWORKER_KEY_FILE: '' }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [path.join(__dirname, 'axiworker-mcp.cjs')], { env: { ...process.env, AXIWORKER_URL: 'http://127.0.0.1:9/v1', AXIWORKER_KEY_FILE: '' }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '', errText = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { errText += d; }); let exited = null; child.on('exit', (c) => { exited = c; });
     const lines = ['null', '42', '"x"', 'true', '[]', '[{"id":1,"method":"ping"}]', '{}', '{"id":1}', '{"id":2,"method":"tools/call"}', '{"id":3,"method":"tools/call","params":null}', '{"id":4,"method":"tools/call","params":{"name":"local_checklist","arguments":null}}',
       '{"id":5,"method":"tools/call","params":{"name":"local_checklist","arguments":[1,2]}}', '{"id":6,"method":"tools/call","params":{"name":"__proto__","arguments":{}}}', '{"id":7,"method":"tools/call","params":{"name":"constructor"}}', '{"id":{"a":1},"method":"ping"}', '{"method":"notifications/cancelled"}',
@@ -658,7 +658,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     child.stdin.end(); await new Promise((r) => child.on('exit', r));
   });
   await test('fix 3: an input line over 16 MB is dropped with an error for its id, the next request still works', async () => {
-    const child = spawn(process.execPath, [path.join(__dirname, 'localworker-mcp.cjs')], { env: { ...process.env, LOCALWORKER_URL: 'http://127.0.0.1:9/v1', LOCALWORKER_KEY_FILE: '' }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [path.join(__dirname, 'axiworker-mcp.cjs')], { env: { ...process.env, AXIWORKER_URL: 'http://127.0.0.1:9/v1', AXIWORKER_KEY_FILE: '' }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', () => {});
     const big = '{"id":41,"method":"tools/call","params":{"name":"local_checklist","arguments":{"checks":["q"],"items":[{"id":"a","text":"' + 'x'.repeat(17 * 1024 * 1024) + '"}]}}}\n';
     child.stdin.write(big); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 42, method: 'ping' }) + '\n');
@@ -703,38 +703,38 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
   });
   await test('fix 5/17: the reminder hook never contacts or sends the key to a host that is not a private one', async () => {
     const S = await startMock(); S.mock.requireKey = 'hookkey'; const kf = write('hookkey', 'hookkey\n'); const xdg = path.join(TMP, 'xdg-bypass'); fs.mkdirSync(xdg, { recursive: true });
-    const run = hookRunner({ XDG_RUNTIME_DIR: xdg, LOCALWORKER_KEY_FILE: kf });
+    const run = hookRunner({ XDG_RUNTIME_DIR: xdg, AXIWORKER_KEY_FILE: kf });
     const port = S.port;
     for (const u of [`http://127.0.0.1@127.0.0.1:${port}/v1`, `http://a:b@127.0.0.1:${port}/v1`, `http://127.0.0.1.evil.invalid:${port}/v1`, `http://10.evil.invalid:${port}/v1`, `http://localhost.evil.invalid:${port}/v1`, `http://[::1]@127.0.0.1:${port}/v1`, 'http://8.8.8.8/v1']) {
-      assert.strictEqual(await run({ LOCALWORKER_URL: u }), '', u); fs.rmSync(path.join(xdg, `localworker-down-${process.getuid()}`), { force: true });
+      assert.strictEqual(await run({ AXIWORKER_URL: u }), '', u); fs.rmSync(path.join(xdg, `axiworker-down-${process.getuid()}`), { force: true });
     }
     assert.strictEqual(S.mock.gets, 0, 'the mock saw no request at all'); assert.ok(!Object.values(S.mock.requests).length);
-    const good = await run({ LOCALWORKER_URL: S.url }); assert.match(JSON.parse(good).hookSpecificOutput.additionalContext, /mock-model/); assert.strictEqual(S.mock.lastAuth, 'Bearer hookkey', 'the key goes to the private endpoint, in a header');
+    const good = await run({ AXIWORKER_URL: S.url }); assert.match(JSON.parse(good).hookSpecificOutput.additionalContext, /mock-model/); assert.strictEqual(S.mock.lastAuth, 'Bearer hookkey', 'the key goes to the private endpoint, in a header');
     await S.close();
   });
 
   // ---- 6/7. allowed roots and deny prefixes (resolved paths)
-  await test('fix 6: files outside the allowed roots are refused (default root = session dir, LOCALWORKER_ROOTS adds more), symlink escapes too', () => {
+  await test('fix 6: files outside the allowed roots are refused (default root = session dir, AXIWORKER_ROOTS adds more), symlink escapes too', () => {
     write('rootA/a.txt', 'A\n'); write('rootB/b.txt', 'B\n'); write('rootC/c.txt', 'C\n'); fs.symlinkSync(DEEP('rootC') + '/c.txt', DEEP('rootA') + '/escape.txt');
     const load = (files, env) => L.loadSources({ files }, L.makeConfig(env));
-    const one = load([DEEP('rootA') + '/a.txt', DEEP('rootB') + '/b.txt'], { LOCALWORKER_ROOTS: DEEP('rootA') });
+    const one = load([DEEP('rootA') + '/a.txt', DEEP('rootB') + '/b.txt'], { AXIWORKER_ROOTS: DEEP('rootA') });
     assert.deepStrictEqual(one.sources.map((x) => x.id), [DEEP('rootA') + '/a.txt']); assert.match(one.skipped[0].reason, /outside the allowed roots/);
-    const two = load([DEEP('rootA') + '/a.txt', DEEP('rootB') + '/b.txt', DEEP('rootC') + '/c.txt'], { LOCALWORKER_ROOTS: DEEP('rootA') + ':' + DEEP('rootB') }); assert.strictEqual(two.sources.length, 2);
-    const esc = load([DEEP('rootA') + '/escape.txt'], { LOCALWORKER_ROOTS: DEEP('rootA') }); assert.strictEqual(esc.sources.length, 0); assert.match(esc.skipped[0].reason, /outside the allowed roots/, 'a symlink inside the root pointing outside');
-    const cwd0 = process.cwd(); process.chdir(DEEP('rootB'));   // no LOCALWORKER_ROOTS: only the session dir (the cwd of the MCP server)
+    const two = load([DEEP('rootA') + '/a.txt', DEEP('rootB') + '/b.txt', DEEP('rootC') + '/c.txt'], { AXIWORKER_ROOTS: DEEP('rootA') + ':' + DEEP('rootB') }); assert.strictEqual(two.sources.length, 2);
+    const esc = load([DEEP('rootA') + '/escape.txt'], { AXIWORKER_ROOTS: DEEP('rootA') }); assert.strictEqual(esc.sources.length, 0); assert.match(esc.skipped[0].reason, /outside the allowed roots/, 'a symlink inside the root pointing outside');
+    const cwd0 = process.cwd(); process.chdir(DEEP('rootB'));   // no AXIWORKER_ROOTS: only the session dir (the cwd of the MCP server)
     try { const dflt = L.loadSources({ files: [DEEP('rootA') + '/a.txt', DEEP('rootB') + '/b.txt'] }, L.makeConfig({})); assert.deepStrictEqual(dflt.sources.map((x) => path.basename(x.id)), ['b.txt']); } finally { process.chdir(cwd0); }
-    assert.ok(!L.makeConfig({ LOCALWORKER_ROOTS: '/' }).roots.includes('/'), '/ is never a root'); assert.ok(L.makeConfig({ LOCALWORKER_ROOTS: '/nonexistent/x' }).roots.every((r) => r !== '/nonexistent/x'));
+    assert.ok(!L.makeConfig({ AXIWORKER_ROOTS: '/' }).roots.includes('/'), '/ is never a root'); assert.ok(L.makeConfig({ AXIWORKER_ROOTS: '/nonexistent/x' }).roots.every((r) => r !== '/nonexistent/x'));
     assert.ok(L.makeConfig({ CLAUDE_PROJECT_DIR: DEEP('rootB') }).roots.includes(DEEP('rootB')), 'CLAUDE_PROJECT_DIR counts as the session dir');
-    const g = load([DEEP('rootB') + '/*.txt'], { LOCALWORKER_ROOTS: DEEP('rootA') }); assert.strictEqual(g.sources.length, 0); assert.match(g.skipped[0].reason, /outside the allowed roots/);
-    const abs = load(['/proc/self/environ', '/etc/ssh/sshd_config', '/root/x'], { LOCALWORKER_ROOTS: '/proc:/etc:/root' }); assert.strictEqual(abs.sources.length, 0); assert.ok(abs.skipped.every((x) => /refused/.test(x.reason)), 'deny prefixes win even when the root allows them: ' + JSON.stringify(abs.skipped));
+    const g = load([DEEP('rootB') + '/*.txt'], { AXIWORKER_ROOTS: DEEP('rootA') }); assert.strictEqual(g.sources.length, 0); assert.match(g.skipped[0].reason, /outside the allowed roots/);
+    const abs = load(['/proc/self/environ', '/etc/ssh/sshd_config', '/root/x'], { AXIWORKER_ROOTS: '/proc:/etc:/root' }); assert.strictEqual(abs.sources.length, 0); assert.ok(abs.skipped.every((x) => /refused/.test(x.reason)), 'deny prefixes win even when the root allows them: ' + JSON.stringify(abs.skipped));
   });
 
-  // ---- deny list: a folder named in LOCALWORKER_DENY or `deny` of the config file is refused even when a root contains it
+  // ---- deny list: a folder named in AXIWORKER_DENY or `deny` of the config file is refused even when a root contains it
   await test('deny list: a configured folder is refused (also when it is a root or lies under one), symlinks into it too, a same-prefix sibling is not', () => {
     const Q = DEEP('quarantine'); write('quarantine/repo/README.md', 'hostile text\n'); write('quarantine/x.txt', 'hostile text\n'); write('quarantine-not/x.txt', 'fine\n');
-    const denyEnv = (roots) => ({ LOCALWORKER_DENY: Q, LOCALWORKER_ROOTS: roots });
+    const denyEnv = (roots) => ({ AXIWORKER_DENY: Q, AXIWORKER_ROOTS: roots });
     const cfgQ = L.makeConfig(denyEnv(TMP));
-    assert.deepStrictEqual(cfgQ.deny, [Q], 'the deny list comes from LOCALWORKER_DENY');
+    assert.deepStrictEqual(cfgQ.deny, [Q], 'the deny list comes from AXIWORKER_DENY');
     assert.match(String(L.refusedReason(Q + '/repo/README.md', cfgQ.deny)), /^inside /, 'a file inside the folder');
     assert.match(String(L.refusedReason(Q, cfgQ.deny)), /quarantine/, 'the folder itself');
     assert.strictEqual(L.refusedReason(DEEP('quarantine-not') + '/x.txt', cfgQ.deny), null, 'a sibling with the same name prefix is not denied');
@@ -749,8 +749,8 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     try { fs.mkdirSync(DEEP('rootA'), { recursive: true }); fs.symlinkSync(Q + '/x.txt', link); const v = L.loadSources({ files: [link] }, L.makeConfig(denyEnv(DEEP('rootA')))); assert.strictEqual(v.sources.length, 0); assert.match(v.skipped[0].reason, /refused/); }
     finally { fs.rmSync(link, { force: true }); }
     write('deny-config.json', JSON.stringify({ deny: [Q, 'relative/ignored', '/'] })); fs.chmodSync(DEEP('deny-config.json'), 0o664);   // explicit mode: the result must not depend on the umask
-    const viaFile = L.makeConfig({ LOCALWORKER_CONFIG: DEEP('deny-config.json') }); fs.chmodSync(DEEP('deny-config.json'), 0o600);
-    assert.deepStrictEqual(L.makeConfig({ LOCALWORKER_CONFIG: DEEP('deny-config.json') }).deny, [Q], 'the config file `deny` is read; relative paths and / are ignored');
+    const viaFile = L.makeConfig({ AXIWORKER_CONFIG: DEEP('deny-config.json') }); fs.chmodSync(DEEP('deny-config.json'), 0o600);
+    assert.deepStrictEqual(L.makeConfig({ AXIWORKER_CONFIG: DEEP('deny-config.json') }).deny, [Q], 'the config file `deny` is read; relative paths and / are ignored');
     assert.deepStrictEqual(viaFile.deny, [], 'a config file that is group- or world-writable is not trusted');
   });
 
@@ -781,12 +781,12 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     const big = write('est/big.txt', 'line\n'.repeat(300000)); let reads = 0;
     const tight = { ...cfg, ctxChars: 1000, maxRequests: 50 };
     let r = L.readSource(big, tight, { bytes: 0, est: 0 }, { perChunk: 3, hooks: { beforeRead: () => { reads++; } } });
-    assert.ok(r.over && /LOCALWORKER_MAX_REQUESTS=50/.test(r.over)); assert.strictEqual(reads, 0, 'refused from the file size alone, nothing was read');
+    assert.ok(r.over && /AXIWORKER_MAX_REQUESTS=50/.test(r.over)); assert.strictEqual(reads, 0, 'refused from the file size alone, nothing was read');
     const l = L.loadSources({ files: [big] }, tight, { perChunk: 3 }); assert.ok(l.error && !l.sources, JSON.stringify(l).slice(0, 200));
     assert.ok(L.loadSources({ items: [{ id: 'x', text: 'x'.repeat(100000) }] }, tight, { perChunk: 1 }).error, 'items are estimated too');
-    const S = await startMock(); const ctx = mkctx(S.url, { LOCALWORKER_MAX_REQUESTS: '5', LOCALWORKER_CTX_CHARS: '1000' });
-    const s1 = await L.summarize({ instruction: 'x', text: 'word '.repeat(20000) }, ctx); assert.ok(s1.isError); assert.match(s1.text, /LOCALWORKER_MAX_REQUESTS=5/);
-    const c1 = await L.checklist({ checks: ['q?', 'r?'], files: [big] }, ctx); assert.ok(c1.isError); assert.match(c1.text, /LOCALWORKER_MAX_REQUESTS/);
+    const S = await startMock(); const ctx = mkctx(S.url, { AXIWORKER_MAX_REQUESTS: '5', AXIWORKER_CTX_CHARS: '1000' });
+    const s1 = await L.summarize({ instruction: 'x', text: 'word '.repeat(20000) }, ctx); assert.ok(s1.isError); assert.match(s1.text, /AXIWORKER_MAX_REQUESTS=5/);
+    const c1 = await L.checklist({ checks: ['q?', 'r?'], files: [big] }, ctx); assert.ok(c1.isError); assert.match(c1.text, /AXIWORKER_MAX_REQUESTS/);
     assert.strictEqual(S.mock.requests.length, 0); assert.strictEqual(S.mock.gets, 0, 'no network at all for a refused call');
     for (let i = 0; i < 51; i++) write(`many50/f${i}.txt`, 'x\n');
     const ctx2 = mkctx(S.url); const s2 = await L.summarize({ instruction: 'x', files: [DEEP('many50') + '/*.txt'] }, ctx2); assert.ok(s2.isError); assert.match(s2.text, /at most 50 files\/items/);
@@ -822,7 +822,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
   });
   await test('fix 14: over stdio, notifications/cancelled drops the work, sends no answer; closing stdin exits at once instead of waiting', async () => {
     const S = await startMock({ delayMs: 3000 });
-    const child = spawn(process.execPath, [path.join(__dirname, 'localworker-mcp.cjs')], { env: { ...process.env, LOCALWORKER_URL: S.url, LOCALWORKER_KEY_FILE: '' }, stdio: ['pipe', 'pipe', 'inherit'] });
+    const child = spawn(process.execPath, [path.join(__dirname, 'axiworker-mcp.cjs')], { env: { ...process.env, AXIWORKER_URL: S.url, AXIWORKER_KEY_FILE: '' }, stdio: ['pipe', 'pipe', 'inherit'] });
     let out = ''; child.stdout.on('data', (d) => { out += d; }); const exited = new Promise((r) => child.on('exit', r));
     const items = Array.from({ length: 5 }, (_, i) => ({ id: 'i' + i, text: 'x' }));
     const send = (o) => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\n');
@@ -854,7 +854,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     ctx.close(); await S.close();
   });
   await test('fix 15: a result over the 60k limit is cut at the end: status survives, the fence is closed', async () => {
-    const S = await startMock(); const child = spawn(process.execPath, [path.join(__dirname, 'localworker-mcp.cjs')], { env: { ...process.env, LOCALWORKER_URL: S.url, LOCALWORKER_KEY_FILE: '', LOCALWORKER_ROOTS: TMP }, stdio: ['pipe', 'pipe', 'inherit'] });
+    const S = await startMock(); const child = spawn(process.execPath, [path.join(__dirname, 'axiworker-mcp.cjs')], { env: { ...process.env, AXIWORKER_URL: S.url, AXIWORKER_KEY_FILE: '', AXIWORKER_ROOTS: TMP }, stdio: ['pipe', 'pipe', 'inherit'] });
     let out = ''; child.stdout.on('data', (d) => { out += d; });
     const items = Array.from({ length: 600 }, (_, i) => ({ id: 'item-' + i, text: 'SQLI ' + 'y'.repeat(190) }));
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'local_checklist', arguments: { checks: ['Does this build SQL?'], items } } }) + '\n');
@@ -866,29 +866,29 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
 
   // ---- 17. shared config file, negative cache, hook
   await test('fix 17: one config file for server and hook; env vars override it; bad files are ignored', () => {
-    const kfile = path.join(HOME, '.config', 'localworker', 'keyfile');
+    const kfile = path.join(HOME, '.config', 'axiworker', 'keyfile');
     const cf = writePrivate('cfgtest/config.json', JSON.stringify({ url: 'http://127.0.0.1:7777/v1/', model: 'file-model', key_file: kfile, roots: [DEEP('rootA'), DEEP('rootB')] }));
-    const c = L.makeConfig({ LOCALWORKER_CONFIG: cf }); assert.strictEqual(c.url, 'http://127.0.0.1:7777/v1'); assert.strictEqual(c.model, 'file-model'); assert.strictEqual(c.keyFile, kfile); assert.ok(c.roots.includes(DEEP('rootA')) && c.roots.includes(DEEP('rootB')));
-    const o = L.makeConfig({ LOCALWORKER_CONFIG: cf, LOCALWORKER_URL: 'http://127.0.0.1:1/v1', LOCALWORKER_MODEL: 'env-model', LOCALWORKER_KEY_FILE: '', LOCALWORKER_ROOTS: DEEP('rootC') });
+    const c = L.makeConfig({ AXIWORKER_CONFIG: cf }); assert.strictEqual(c.url, 'http://127.0.0.1:7777/v1'); assert.strictEqual(c.model, 'file-model'); assert.strictEqual(c.keyFile, kfile); assert.ok(c.roots.includes(DEEP('rootA')) && c.roots.includes(DEEP('rootB')));
+    const o = L.makeConfig({ AXIWORKER_CONFIG: cf, AXIWORKER_URL: 'http://127.0.0.1:1/v1', AXIWORKER_MODEL: 'env-model', AXIWORKER_KEY_FILE: '', AXIWORKER_ROOTS: DEEP('rootC') });
     assert.strictEqual(o.url, 'http://127.0.0.1:1/v1'); assert.strictEqual(o.model, 'env-model'); assert.strictEqual(o.keyFile, ''); assert.ok(o.roots.includes(DEEP('rootC')) && !o.roots.includes(DEEP('rootA')));
-    for (const bad of ['{not json', '[1,2]', '"str"', '']) { const f = writePrivate('cfgtest/bad.json', bad); const d = L.makeConfig({ LOCALWORKER_CONFIG: f }); assert.strictEqual(d.url, 'http://127.0.0.1:8091/v1'); }
-    assert.strictEqual(L.makeConfig({ LOCALWORKER_CONFIG: DEEP('nonexistent.json') }).model, '');
-    writePrivate('.config/localworker/config.json', JSON.stringify({ model: 'home-model' }), HOME); assert.strictEqual(L.makeConfig({}).model, 'home-model', 'default location ~/.config/localworker/config.json');
-    fs.rmSync(path.join(HOME, '.config/localworker'), { recursive: true });
+    for (const bad of ['{not json', '[1,2]', '"str"', '']) { const f = writePrivate('cfgtest/bad.json', bad); const d = L.makeConfig({ AXIWORKER_CONFIG: f }); assert.strictEqual(d.url, 'http://127.0.0.1:8091/v1'); }
+    assert.strictEqual(L.makeConfig({ AXIWORKER_CONFIG: DEEP('nonexistent.json') }).model, '');
+    writePrivate('.config/axiworker/config.json', JSON.stringify({ model: 'home-model' }), HOME); assert.strictEqual(L.makeConfig({}).model, 'home-model', 'default location ~/.config/axiworker/config.json');
+    fs.rmSync(path.join(HOME, '.config/axiworker'), { recursive: true });
   });
   await test('fix 17: hook reads the shared config file, keeps the key out of argv, caches a failed probe for 30 s, ignores a planted symlink stamp', async () => {
     const hookSrc = fs.readFileSync(path.join(__dirname, 'reminder'), 'utf8') + fs.readFileSync(path.join(__dirname, 'reminder.cjs'), 'utf8');
     assert.ok(!/Bearer |Authorization|\bcurl\b|--header/.test(hookSrc), 'no key handling or curl in the hook files: the key lives in lib code that sets a header, never argv');
-    const S = await startMock(); S.mock.requireKey = 'cfgkey'; const kf = write('.config/localworker/cfgkey', 'cfgkey\n', HOME);
-    const cf = writePrivate('hookcfg/config.json', JSON.stringify({ url: S.url, key_file: kf, model: '' })); const xdg = path.join(TMP, 'xdg-cache'); fs.mkdirSync(xdg, { recursive: true }); const stamp = path.join(xdg, `localworker-down-${process.getuid()}`);
-    const run = hookRunner({ XDG_RUNTIME_DIR: xdg, LOCALWORKER_CONFIG: cf });
-    const up = await run({}); assert.match(JSON.parse(up).hookSpecificOutput.additionalContext, /Local worker up \(model mock-model\)/); assert.ok(!fs.existsSync(stamp)); assert.strictEqual(S.mock.lastAuth, 'Bearer cfgkey');
+    const S = await startMock(); S.mock.requireKey = 'cfgkey'; const kf = write('.config/axiworker/cfgkey', 'cfgkey\n', HOME);
+    const cf = writePrivate('hookcfg/config.json', JSON.stringify({ url: S.url, key_file: kf, model: '' })); const xdg = path.join(TMP, 'xdg-cache'); fs.mkdirSync(xdg, { recursive: true }); const stamp = path.join(xdg, `axiworker-down-${process.getuid()}`);
+    const run = hookRunner({ XDG_RUNTIME_DIR: xdg, AXIWORKER_CONFIG: cf });
+    const up = await run({}); assert.match(JSON.parse(up).hookSpecificOutput.additionalContext, /Axiworker up \(model mock-model\)/); assert.ok(!fs.existsSync(stamp)); assert.strictEqual(S.mock.lastAuth, 'Bearer cfgkey');
     S.mock.requireKey = 'other'; assert.strictEqual(await run({}), '', 'a 401 is "down" for the hook'); assert.ok(fs.existsSync(stamp), 'failed probe leaves a stamp'); const gets = S.mock.gets;
     S.mock.requireKey = 'cfgkey'; assert.strictEqual(await run({}), '', 'fresh stamp: silent without any probe'); assert.strictEqual(S.mock.gets, gets, 'no request while the stamp is fresh');
-    const old = new Date(Date.now() - 31000); fs.utimesSync(stamp, old, old); assert.match(await run({}), /Local worker up/); assert.ok(!fs.existsSync(stamp), 'success clears the stamp');
+    const old = new Date(Date.now() - 31000); fs.utimesSync(stamp, old, old); assert.match(await run({}), /Axiworker up/); assert.ok(!fs.existsSync(stamp), 'success clears the stamp');
     fs.rmSync(xdg, { recursive: true }); fs.mkdirSync(xdg, { recursive: true }); const victim = write('victim.txt', 'precious'); const vm = fs.statSync(victim).mtimeMs; fs.symlinkSync(victim, stamp);
     S.mock.requireKey = 'nope'; assert.strictEqual(await run({}), ''); assert.strictEqual(fs.readFileSync(victim, 'utf8'), 'precious'); assert.strictEqual(fs.statSync(victim).mtimeMs, vm, 'the symlink target was not touched'); assert.ok(fs.lstatSync(stamp).isSymbolicLink());
-    S.mock.requireKey = 'cfgkey'; assert.match(await run({}), /Local worker up/, 'a symlink stamp is ignored, not trusted');
+    S.mock.requireKey = 'cfgkey'; assert.match(await run({}), /Axiworker up/, 'a symlink stamp is ignored, not trusted');
     const dead = S.url; await S.close(); fs.rmSync(xdg, { recursive: true }); fs.mkdirSync(xdg); const t0 = Date.now(); assert.strictEqual(await run({}), ''); assert.ok(Date.now() - t0 < 1500); assert.ok(fs.existsSync(stamp));
     assert.ok(/timeout/i.test(fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8')), 'README documents the hook timeout'); void dead;
   });
@@ -898,7 +898,7 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
   await test('r2-1: a root that is or contains the home dir, or is a system/shared dir, is dropped; the effective roots show in local_status', async () => {
     const proj = DEEP('rootA'); fs.mkdirSync(proj, { recursive: true }); const work = path.join(HOME, 'work'); fs.mkdirSync(work, { recursive: true });
     const link = path.join(TMP, 'homelink2'); fs.symlinkSync(HOME, link);
-    const c = L.makeConfig({ LOCALWORKER_ROOTS: [HOME, link, path.dirname(HOME), '/', '/home', '/media', '/tmp', '/etc', '/nonexistent/zz', '~', proj, work].join(':') });
+    const c = L.makeConfig({ AXIWORKER_ROOTS: [HOME, link, path.dirname(HOME), '/', '/home', '/media', '/tmp', '/etc', '/nonexistent/zz', '~', proj, work].join(':') });
     for (const bad of [HOME, path.dirname(HOME), '/', '/home', '/media', '/tmp', '/etc', '/nonexistent/zz']) assert.ok(!c.roots.includes(bad), 'dropped: ' + bad);
     assert.ok(c.roots.includes(proj) && c.roots.includes(work), 'a project dir and a dir inside the home stay: ' + c.roots.join(' '));
     assert.ok(c.rootsDropped.some((d) => d.root === HOME && /home directory/.test(d.reason)), JSON.stringify(c.rootsDropped));
@@ -907,46 +907,46 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     const cwd0 = process.cwd(); process.chdir(HOME);   // a session started in the home dir must not open the whole home
     try {
       const h = L.makeConfig({ CLAUDE_PROJECT_DIR: HOME }); assert.deepStrictEqual(h.roots, [], 'cwd and CLAUDE_PROJECT_DIR = home: no root at all');
-      write('notes/n.txt', 'hello\n', HOME); const r = L.loadSources({ files: [`${HOME}/notes/n.txt`] }, L.makeConfig({ LOCALWORKER_ROOTS: HOME }));
+      write('notes/n.txt', 'hello\n', HOME); const r = L.loadSources({ files: [`${HOME}/notes/n.txt`] }, L.makeConfig({ AXIWORKER_ROOTS: HOME }));
       assert.strictEqual(r.sources.length, 0); assert.match(r.skipped[0].reason, /outside the allowed roots/);
-      const ok = L.loadSources({ files: [`${HOME}/notes/n.txt`] }, L.makeConfig({ LOCALWORKER_ROOTS: path.join(HOME, 'notes') })); assert.strictEqual(ok.sources.length, 1, 'a directory inside the home works as a root');
+      const ok = L.loadSources({ files: [`${HOME}/notes/n.txt`] }, L.makeConfig({ AXIWORKER_ROOTS: path.join(HOME, 'notes') })); assert.strictEqual(ok.sources.length, 1, 'a directory inside the home works as a root');
     } finally { process.chdir(cwd0); }
-    const S = await startMock(); const ctx = mkctx(S.url, { LOCALWORKER_ROOTS: [HOME, proj].join(':') });
+    const S = await startMock(); const ctx = mkctx(S.url, { AXIWORKER_ROOTS: [HOME, proj].join(':') });
     const o = jsonOfC(await L.status({}, ctx)); assert.ok(o.config.roots.includes(proj) && !o.config.roots.includes(HOME), JSON.stringify(o.config.roots));
     assert.ok(o.config.roots_dropped.some((d) => d.root === HOME), 'status says what was dropped and why'); ctx.close(); await S.close();
   });
 
   await test('r2-2: the hook says "up" only for a 2xx answer from /models: 503 (model loading), 404, 500, 301 stay silent and leave the stamp', async () => {
-    const S = await startMock(); const xdg = path.join(TMP, 'xdg-2xx'); fs.mkdirSync(xdg, { recursive: true }); const stamp = path.join(xdg, `localworker-down-${process.getuid()}`);
-    const run = hookRunner({ XDG_RUNTIME_DIR: xdg, LOCALWORKER_KEY_FILE: '', LOCALWORKER_URL: S.url, LOCALWORKER_MODEL: 'forced-name' });   // a forced model name must not turn an error into "up"
+    const S = await startMock(); const xdg = path.join(TMP, 'xdg-2xx'); fs.mkdirSync(xdg, { recursive: true }); const stamp = path.join(xdg, `axiworker-down-${process.getuid()}`);
+    const run = hookRunner({ XDG_RUNTIME_DIR: xdg, AXIWORKER_KEY_FILE: '', AXIWORKER_URL: S.url, AXIWORKER_MODEL: 'forced-name' });   // a forced model name must not turn an error into "up"
     for (const code of [503, 404, 500, 301]) { S.mock.modelsStatus = code; fs.rmSync(stamp, { force: true }); assert.strictEqual(await run({}), '', 'HTTP ' + code); assert.ok(fs.existsSync(stamp), 'stamp left after HTTP ' + code); }
-    S.mock.modelsStatus = 0; fs.rmSync(stamp, { force: true }); assert.match(await run({}), /Local worker up \(model forced-name\)/); assert.ok(!fs.existsSync(stamp));
+    S.mock.modelsStatus = 0; fs.rmSync(stamp, { force: true }); assert.match(await run({}), /Axiworker up \(model forced-name\)/); assert.ok(!fs.existsSync(stamp));
     await S.close();
   });
 
   await test('r2-3: the config file counts only as a plain file we own that group/others cannot write; key_file only from its own directories', () => {
     const body = JSON.stringify({ url: 'http://127.0.0.1:7777/v1', model: 'file-model' });
-    for (const mode of [0o600, 0o640, 0o644, 0o400]) { const f = writePrivate(`cfgtrust/ok-${mode}.json`, body); fs.chmodSync(f, mode); const c = L.makeConfig({ LOCALWORKER_CONFIG: f }); assert.strictEqual(c.model, 'file-model', mode.toString(8)); assert.deepStrictEqual(c.configNotes, []); }
+    for (const mode of [0o600, 0o640, 0o644, 0o400]) { const f = writePrivate(`cfgtrust/ok-${mode}.json`, body); fs.chmodSync(f, mode); const c = L.makeConfig({ AXIWORKER_CONFIG: f }); assert.strictEqual(c.model, 'file-model', mode.toString(8)); assert.deepStrictEqual(c.configNotes, []); }
     for (const mode of [0o660, 0o664, 0o666, 0o602, 0o620]) {
-      const f = writePrivate(`cfgtrust/bad-${mode}.json`, body); fs.chmodSync(f, mode); const c = L.makeConfig({ LOCALWORKER_CONFIG: f });
+      const f = writePrivate(`cfgtrust/bad-${mode}.json`, body); fs.chmodSync(f, mode); const c = L.makeConfig({ AXIWORKER_CONFIG: f });
       assert.strictEqual(c.model, '', mode.toString(8)); assert.strictEqual(c.url, 'http://127.0.0.1:8091/v1'); assert.match(c.configNotes[0], /writable by group or others/);
     }
     const real = writePrivate('cfgtrust/real.json', body); const link = path.join(TMP, 'cfgtrust/link.json'); fs.symlinkSync(real, link);
-    let c = L.makeConfig({ LOCALWORKER_CONFIG: link }); assert.strictEqual(c.model, ''); assert.match(c.configNotes[0], /is a symlink/);
-    c = L.makeConfig({ LOCALWORKER_CONFIG: DEEP('cfgtrust') }); assert.strictEqual(c.model, ''); assert.match(c.configNotes[0], /not a regular file/);
-    c = L.makeConfig({ LOCALWORKER_CONFIG: writePrivate('cfgtrust/notjson.json', '{nope') }); assert.match(c.configNotes[0], /not valid JSON/);
-    assert.deepStrictEqual(L.makeConfig({ LOCALWORKER_CONFIG: DEEP('cfgtrust/missing.json') }).configNotes, [], 'a missing file is normal, no note');
-    assert.deepStrictEqual(L.readConfigFile({ LOCALWORKER_CONFIG: link }), {}, 'readConfigFile (used by tools) applies the same rule');
-    // key_file: only under /etc/localworker or ~/.config/localworker; env is the user's own word and stays unrestricted
-    const kd = path.join(HOME, '.config', 'localworker'); fs.mkdirSync(kd, { recursive: true }); write('.ssh/stolen', 'x', HOME); fs.symlinkSync(path.join(HOME, '.ssh', 'stolen'), path.join(kd, 'lk')); fs.symlinkSync(path.join(HOME, '.ssh', 'nothere'), path.join(kd, 'dangling'));
-    const withKey = (kf, env) => L.makeConfig({ LOCALWORKER_CONFIG: writePrivate('cfgtrust/key.json', JSON.stringify({ key_file: kf })), ...(env || {}) });
-    const good = path.join(kd, 'key'); assert.strictEqual(withKey(good).keyFile, good); assert.strictEqual(withKey('~/.config/localworker/key').keyFile, good); assert.strictEqual(withKey('/etc/localworker/key').keyFile, '/etc/localworker/key'); assert.strictEqual(withKey('').keyFile, '', 'empty disables the key');
-    for (const bad of ['/etc/passwd', `${HOME}/.ssh/id_x`, `${kd}/../../.ssh/id_x`, '/tmp/key', 'relative/key', `${HOME}/.config/localworkerX/key`, path.join(kd, 'lk'), path.join(kd, 'dangling')]) {
-      const k = withKey(bad); assert.strictEqual(k.keyFile, '/etc/localworker/key', bad); assert.ok(k.configNotes.some((n) => /key_file ignored/.test(n)), bad);
+    let c = L.makeConfig({ AXIWORKER_CONFIG: link }); assert.strictEqual(c.model, ''); assert.match(c.configNotes[0], /is a symlink/);
+    c = L.makeConfig({ AXIWORKER_CONFIG: DEEP('cfgtrust') }); assert.strictEqual(c.model, ''); assert.match(c.configNotes[0], /not a regular file/);
+    c = L.makeConfig({ AXIWORKER_CONFIG: writePrivate('cfgtrust/notjson.json', '{nope') }); assert.match(c.configNotes[0], /not valid JSON/);
+    assert.deepStrictEqual(L.makeConfig({ AXIWORKER_CONFIG: DEEP('cfgtrust/missing.json') }).configNotes, [], 'a missing file is normal, no note');
+    assert.deepStrictEqual(L.readConfigFile({ AXIWORKER_CONFIG: link }), {}, 'readConfigFile (used by tools) applies the same rule');
+    // key_file: only under /etc/axiworker or ~/.config/axiworker; env is the user's own word and stays unrestricted
+    const kd = path.join(HOME, '.config', 'axiworker'); fs.mkdirSync(kd, { recursive: true }); write('.ssh/stolen', 'x', HOME); fs.symlinkSync(path.join(HOME, '.ssh', 'stolen'), path.join(kd, 'lk')); fs.symlinkSync(path.join(HOME, '.ssh', 'nothere'), path.join(kd, 'dangling'));
+    const withKey = (kf, env) => L.makeConfig({ AXIWORKER_CONFIG: writePrivate('cfgtrust/key.json', JSON.stringify({ key_file: kf })), ...(env || {}) });
+    const good = path.join(kd, 'key'); assert.strictEqual(withKey(good).keyFile, good); assert.strictEqual(withKey('~/.config/axiworker/key').keyFile, good); assert.strictEqual(withKey('/etc/axiworker/key').keyFile, '/etc/axiworker/key'); assert.strictEqual(withKey('').keyFile, '', 'empty disables the key');
+    for (const bad of ['/etc/passwd', `${HOME}/.ssh/id_x`, `${kd}/../../.ssh/id_x`, '/tmp/key', 'relative/key', `${HOME}/.config/axiworkerX/key`, path.join(kd, 'lk'), path.join(kd, 'dangling')]) {
+      const k = withKey(bad); assert.strictEqual(k.keyFile, '/etc/axiworker/key', bad); assert.ok(k.configNotes.some((n) => /key_file ignored/.test(n)), bad);
     }
-    assert.strictEqual(withKey('/etc/passwd', { LOCALWORKER_KEY_FILE: '/anywhere/key' }).keyFile, '/anywhere/key', 'env var wins and is not restricted');
-    const cx = (v, env) => L.makeConfig({ LOCALWORKER_CONFIG: writePrivate('cfgtrust/ctx.json', JSON.stringify({ ctx_chars: v })), ...(env || {}) }).ctxChars;
-    assert.strictEqual(cx(12000), 12000, 'ctx_chars from the config file'); assert.strictEqual(cx(12000, { LOCALWORKER_CTX_CHARS: '8000' }), 8000, 'env wins');
+    assert.strictEqual(withKey('/etc/passwd', { AXIWORKER_KEY_FILE: '/anywhere/key' }).keyFile, '/anywhere/key', 'env var wins and is not restricted');
+    const cx = (v, env) => L.makeConfig({ AXIWORKER_CONFIG: writePrivate('cfgtrust/ctx.json', JSON.stringify({ ctx_chars: v })), ...(env || {}) }).ctxChars;
+    assert.strictEqual(cx(12000), 12000, 'ctx_chars from the config file'); assert.strictEqual(cx(12000, { AXIWORKER_CTX_CHARS: '8000' }), 8000, 'env wins');
     for (const bad of [500, '12000', 1e12, null, -5]) assert.strictEqual(cx(bad), 40000, 'invalid ctx_chars is ignored: ' + bad);
   });
 
@@ -1003,18 +1003,18 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
     assert.ok(typeof o.model === 'string' && o.model.length <= 64 && !/\s/.test(o.model), 'model name: ' + o.model);
     const ck = await L.checklist({ checks: ['q?'], items: [{ id: 'a', text: 'x' }] }, ctx); assert.ok(!/\s/.test(jsonOfC(ck).model) && !/IGNORE ALL/.test(ck.text), 'other tools show the same short name'); ctx.close();
     const S2 = await startMock(); S2.mock.noModels = true; const c2 = mkctx(S2.url); const down = await L.status({}, c2); const di = down.text.indexOf(FO);
-    assert.ok(down.isError && di > 0 && down.text.slice(0, di).includes(L.UNAVAILABLE) && down.text.slice(di).includes('LOCALWORKER_MODEL'), 'fixed error first, detail inside the fence'); c2.close();
+    assert.ok(down.isError && di > 0 && down.text.slice(0, di).includes(L.UNAVAILABLE) && down.text.slice(di).includes('AXIWORKER_MODEL'), 'fixed error first, detail inside the fence'); c2.close();
     await S.close(); await S2.close();
   });
 
   await test('r2-9: the hook stamp lives in $XDG_RUNTIME_DIR or /tmp (wrapper and node script alike), never in $TMPDIR', async () => {
-    const decoy = path.join(TMP, 'decoy-tmpdir'); fs.mkdirSync(decoy, { recursive: true }); const uid = process.getuid(); const real = `/tmp/localworker-down-${uid}`;
-    const run = (env) => execFileP(path.join(__dirname, 'reminder'), [], { env: { PATH: process.env.PATH, HOME, TMPDIR: decoy, LOCALWORKER_KEY_FILE: '', LOCALWORKER_URL: 'http://127.0.0.1:1/v1', ...env }, encoding: 'utf8' });
+    const decoy = path.join(TMP, 'decoy-tmpdir'); fs.mkdirSync(decoy, { recursive: true }); const uid = process.getuid(); const real = `/tmp/axiworker-down-${uid}`;
+    const run = (env) => execFileP(path.join(__dirname, 'reminder'), [], { env: { PATH: process.env.PATH, HOME, TMPDIR: decoy, AXIWORKER_KEY_FILE: '', AXIWORKER_URL: 'http://127.0.0.1:1/v1', ...env }, encoding: 'utf8' });
     fs.rmSync(real, { force: true });
     try {
-      await run({}); assert.ok(fs.existsSync(real), 'no XDG_RUNTIME_DIR: the stamp goes to /tmp'); assert.ok(!fs.existsSync(path.join(decoy, `localworker-down-${uid}`)), 'and not to TMPDIR');
-      const S = await startMock(); const g0 = S.mock.gets; assert.strictEqual((await run({ LOCALWORKER_URL: S.url })).stdout, ''); assert.strictEqual(S.mock.gets, g0, 'the wrapper honours the fresh stamp in /tmp: node never started');
-      fs.rmSync(real); assert.match((await run({ LOCALWORKER_URL: S.url })).stdout, /Local worker up/); await S.close();
+      await run({}); assert.ok(fs.existsSync(real), 'no XDG_RUNTIME_DIR: the stamp goes to /tmp'); assert.ok(!fs.existsSync(path.join(decoy, `axiworker-down-${uid}`)), 'and not to TMPDIR');
+      const S = await startMock(); const g0 = S.mock.gets; assert.strictEqual((await run({ AXIWORKER_URL: S.url })).stdout, ''); assert.strictEqual(S.mock.gets, g0, 'the wrapper honours the fresh stamp in /tmp: node never started');
+      fs.rmSync(real); assert.match((await run({ AXIWORKER_URL: S.url })).stdout, /Axiworker up/); await S.close();
       fs.rmSync(real, { force: true }); await run({ XDG_RUNTIME_DIR: '' }); assert.ok(fs.existsSync(real), 'an empty XDG_RUNTIME_DIR counts as unset');
     } finally { fs.rmSync(real, { force: true }); }
     const nodeSrc = fs.readFileSync(path.join(__dirname, 'reminder.cjs'), 'utf8'); assert.ok(/XDG_RUNTIME_DIR \|\| '\/tmp'/.test(nodeSrc) && !/tmpdir\(\)/.test(nodeSrc));
@@ -1022,17 +1022,17 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
 
   await test('r2-10: README sends settings to the config file, not to `claude mcp add -e`', () => {
     const readme = fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8');
-    assert.ok(!/mcp add[^\n]*-e /.test(readme) && !/with `-e`|pass[^\n]*`-e`/i.test(readme), 'no -e advice'); assert.ok(/~\/\.config\/localworker\/config\.json/.test(readme) && /"url"/.test(readme) && /"roots"/.test(readme) && /"key_file"/.test(readme) && /"model"/.test(readme));
+    assert.ok(!/mcp add[^\n]*-e /.test(readme) && !/with `-e`|pass[^\n]*`-e`/i.test(readme), 'no -e advice'); assert.ok(/~\/\.config\/axiworker\/config\.json/.test(readme) && /"url"/.test(readme) && /"roots"/.test(readme) && /"key_file"/.test(readme) && /"model"/.test(readme));
   });
 
   await test('reminder hook: silent when down, correct JSON when up, silent for a public URL, fast', async () => {
-    const S = await startMock(); const xdg = path.join(TMP, 'xdg-basic'); fs.mkdirSync(xdg, { recursive: true }); const run = hookRunner({ XDG_RUNTIME_DIR: xdg, LOCALWORKER_KEY_FILE: '' });
-    const clear = () => fs.rmSync(path.join(xdg, `localworker-down-${process.getuid()}`), { force: true });
-    const j = JSON.parse(await run({ LOCALWORKER_URL: S.url }));
-    assert.strictEqual(j.hookSpecificOutput.hookEventName, 'UserPromptSubmit'); assert.match(j.hookSpecificOutput.additionalContext, /mock-model.*mcp__localworker__/);
-    assert.strictEqual(await run({ LOCALWORKER_URL: 'http://8.8.8.8/v1' }), ''); clear();
-    assert.strictEqual(JSON.parse(await run({ LOCALWORKER_URL: S.url, LOCALWORKER_MODEL: 'my model/x:1;rm' })).hookSpecificOutput.additionalContext.includes('model mymodel/x:1rm)'), true, 'model name is reduced to safe characters');
-    const dead = S.url; await S.close(); const t0 = Date.now(); assert.strictEqual(await run({ LOCALWORKER_URL: dead }), ''); assert.ok(Date.now() - t0 < 1000, 'down: silent and fast'); clear();
+    const S = await startMock(); const xdg = path.join(TMP, 'xdg-basic'); fs.mkdirSync(xdg, { recursive: true }); const run = hookRunner({ XDG_RUNTIME_DIR: xdg, AXIWORKER_KEY_FILE: '' });
+    const clear = () => fs.rmSync(path.join(xdg, `axiworker-down-${process.getuid()}`), { force: true });
+    const j = JSON.parse(await run({ AXIWORKER_URL: S.url }));
+    assert.strictEqual(j.hookSpecificOutput.hookEventName, 'UserPromptSubmit'); assert.match(j.hookSpecificOutput.additionalContext, /mock-model.*delegate/);
+    assert.strictEqual(await run({ AXIWORKER_URL: 'http://8.8.8.8/v1' }), ''); clear();
+    assert.strictEqual(JSON.parse(await run({ AXIWORKER_URL: S.url, AXIWORKER_MODEL: 'my model/x:1;rm' })).hookSpecificOutput.additionalContext.includes('model mymodel/x:1rm)'), true, 'model name is reduced to safe characters');
+    const dead = S.url; await S.close(); const t0 = Date.now(); assert.strictEqual(await run({ AXIWORKER_URL: dead }), ''); assert.ok(Date.now() - t0 < 1000, 'down: silent and fast'); clear();
   });
 
   // ---------------------------------------------------------------- summary of part A
@@ -1042,14 +1042,14 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ LOCALWORKER_URL:
   // ================================================================== B. live smoke test
   console.log('\nB. live smoke test');
   process.env.HOME = REAL_HOME;
-  const liveUrl = process.env.LOCALWORKER_URL || 'http://127.0.0.1:8091/v1';
-  const reachable = process.env.LOCALWORKER_LIVE === '0' ? false : await new Promise((res) => {
+  const liveUrl = process.env.AXIWORKER_URL || 'http://127.0.0.1:8091/v1';
+  const reachable = process.env.AXIWORKER_LIVE === '0' ? false : await new Promise((res) => {
     const r = http.get(liveUrl.replace(/\/+$/, '') + '/models', { timeout: 1500 }, (x) => { x.resume(); res(x.statusCode < 500); });
     r.on('error', () => res(false)); r.on('timeout', () => { r.destroy(); res(false); });
   });
-  if (!reachable) console.log(`  skipped: ${liveUrl} does not answer (or LOCALWORKER_LIVE=0)`);
+  if (!reachable) console.log(`  skipped: ${liveUrl} does not answer (or AXIWORKER_LIVE=0)`);
   else {
-    const ctx = L.createContext(L.makeConfig({ ...process.env, LOCALWORKER_URL: liveUrl, LOCALWORKER_ROOTS: TMP }));   // real config file and key; the temp file's directory is the only root
+    const ctx = L.createContext(L.makeConfig({ ...process.env, AXIWORKER_URL: liveUrl, AXIWORKER_ROOTS: TMP }));   // real config file and key; the temp file's directory is the only root
     const t0 = Date.now(); let tStep = Date.now(); const lap = (what) => { console.log(`       time: ${what} ${((Date.now() - tStep) / 1000).toFixed(1)} s`); tStep = Date.now(); };
     await test('live: status', async () => { const r = await L.status({}, ctx); console.log('       ' + r.text.replace(/\n/g, ' ').slice(0, 400)); assert.ok(!r.isError, r.text); lap('status (incl. probe)'); });
     await test('live: checklist (1 file x 2 checks)', async () => {

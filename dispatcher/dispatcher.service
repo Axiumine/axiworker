@@ -46,7 +46,7 @@ TimeoutStopSec=30
 # The sandbox: no home, no devices, no capabilities, no other writable path than the state directory.
 ProtectHome=yes
 ProtectSystem=strict
-InaccessiblePaths=-/media -/srv -/mnt -/var/www -/etc/localworker
+InaccessiblePaths=-/media -/srv -/mnt -/var/www -/etc/axiworker
 PrivateTmp=yes
 PrivateDevices=yes
 NoNewPrivileges=yes

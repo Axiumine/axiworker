@@ -142,7 +142,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP/promtool" --strip-components=1 "$name/promtool"
           sudo install -m 0755 "$RUNNER_TEMP/promtool/promtool" /usr/local/bin/promtool
       - name: Run the exporter tests
-        run: /usr/bin/python3 -I exporter/test_localworker_exporter.py
+        run: /usr/bin/python3 -I exporter/test_axiworker_exporter.py
 
   mcp:
     name: MCP client tests
@@ -158,11 +158,13 @@ jobs:
         with:
           node-version: "24"
       # Part A runs against a mock server. Part B talks to a real worker and is skipped when
-      # LOCALWORKER_LIVE=0 (no worker exists on a CI runner); see the header of mcp/test.cjs.
+      # AXIWORKER_LIVE=0 (no worker exists on a CI runner); see the header of mcp/test.cjs.
       - name: Run the MCP client tests
         env:
-          LOCALWORKER_LIVE: "0"
+          AXIWORKER_LIVE: "0"
         run: node mcp/test.cjs
+      - name: CLI tests
+        run: node mcp/test-cli.cjs
 
   prometheus:
     name: Prometheus rules
@@ -207,6 +209,8 @@ jobs:
             echo "== $generator"
             /usr/bin/python3 -I -B "$generator"
           done
+          echo "== grafana/make-axiworker-dashboard.py --engine normalized"
+          /usr/bin/python3 -I -B grafana/make-axiworker-dashboard.py --engine normalized
       - name: The committed dashboards are what the generators write
         run: |
           set -euo pipefail
@@ -228,6 +232,8 @@ jobs:
               echo "== $generator has no --library mode yet: skipped"
             fi
           done
+          echo "== grafana/make-axiworker-dashboard.py --engine normalized --library"
+          /usr/bin/python3 -I -B grafana/make-axiworker-dashboard.py --engine normalized --library
           if [ -n "$(git status --porcelain -- grafana)" ]; then
             git status --short -- grafana
             git --no-pager diff --stat -- grafana

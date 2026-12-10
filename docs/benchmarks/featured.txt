@@ -1,0 +1,7 @@
+# Models whose rows appear in the short table of the repository README: the 1-bit and ternary Bonsai family.
+# Every other model is on its own page under docs/benchmarks/ (see the README link to the folder).
+bonsai-8b
+ternary-bonsai-8b
+ternary-bonsai-2-4b
+ternary-bonsai-2-9b
+ternary-bonsai-2-5-27b

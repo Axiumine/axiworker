@@ -1,6 +1,6 @@
-# Local worker: every request (PostgreSQL)
+# Axiworker: every request (PostgreSQL)
 
-[Dashboard JSON](../../grafana/dashboards/library/localworker-requests.json)
+[Dashboard JSON](../../grafana/dashboards/library/axiworker-requests.json)
 
 ![The selected time range and the latest requests](1.png)
 ![Every request over time and per interval](2.png)

@@ -27,7 +27,7 @@ flowchart LR
 - Changes that a user, an operator or Grafana can see (metrics, config keys, tables, units, dashboards, tool output) update `CHANGELOG.md` in the same commit.
 
 ## Invariants that must not break
-- **One request in the model at a time**, per model (`-np 1`); concurrency is handled by the dispatcher queue, never by more slots.
+- **The dispatcher decides how many requests are in the model**: `parallel` per queue (`MODEL_PARALLEL`, default 1) and it must equal `llama-server -np`. The model never gets more concurrent requests than slots; everything else waits in the dispatcher's fair queue.
 - **The model stays on the GPU.** No silent CPU fallback; the unit refuses to start without a GPU.
 - **Metadata only.** Logs, metrics, spool and database rows hold ids, times and counts, never prompts, answers, keys or tokens.
 - **Secrets never in the repository or in output.** Keys are read from files at run time (systemd `LoadCredential=`), never printed.
@@ -36,9 +36,9 @@ flowchart LR
 
 ## Tests
 - Dispatcher: `python3 -I -m unittest discover -s dispatcher/tests` (PostgreSQL tests use a throwaway local server).
-- Exporter: `python3 -I exporter/test_localworker_exporter.py`.
-- MCP client: `node mcp/test.cjs`.
-- Prometheus: `promtool check rules prometheus/rules/localworker.yml` and `promtool test rules prometheus/test/localworker.test.yml`.
+- Exporter: `python3 -I exporter/test_axiworker_exporter.py`.
+- Client (library and MCP server): `node mcp/test.cjs`; command line: `node mcp/test-cli.cjs`.
+- Prometheus: `promtool check rules prometheus/rules/axiworker.yml` and `promtool test rules prometheus/test/axiworker.test.yml`.
 - Dashboards: regenerate with the scripts in `grafana/` and check the JSON is unchanged; every PromQL expression must pass promtool.
 - Installer: `bash deploy/test-installer.sh` and `python3 -I deploy/test_axiworker_config.py` (no root, no GPU).
 - Shell: `shellcheck deploy/*.sh prometheus/*.sh`; commit-msg hook: `bash .githooks/test-commit-msg.sh`.

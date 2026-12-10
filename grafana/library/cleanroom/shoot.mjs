@@ -1,5 +1,5 @@
 // Runs inside the Playwright container started by cleanroom.py --screenshots.
-// Opens both imported dashboards in the real Grafana UI, reports every panel that shows an error or no data, and writes PNG files.
+// Opens the three imported dashboards in the real Grafana UI, reports every panel that shows an error or no data, and writes PNG files.
 // BASE: the Grafana URL (anonymous admin, throwaway), OUT: the directory for the PNG files.
 import { chromium } from 'playwright';
 
@@ -7,8 +7,9 @@ const base = process.env.BASE;
 const out = process.env.OUT;
 const WIDTH = 1600;
 const dashboards = [
-  { uid: 'localworker', slug: 'localworker', top: 935 },
-  { uid: 'localworker-requests', slug: 'localworker-requests', top: 1085 },
+  { uid: 'axiworker', slug: 'axiworker', top: 935 },
+  { uid: 'axiworker-engine', slug: 'axiworker-engine', top: 935, section: 'Model (inference engine)' },
+  { uid: 'axiworker-requests', slug: 'axiworker-requests', top: 1085 },
 ];
 const NO_DATA = ['no data yet', 'no requests in this range', 'No data'];
 
@@ -55,6 +56,11 @@ for (const d of dashboards) {
   if (consoleErrors.length) console.log('  page errors:', consoleErrors.join(' | '));
   await page.screenshot({ path: `${out}/${d.slug}-full.png` });
   await page.screenshot({ path: `${out}/${d.slug}-top.png`, clip: { x: 0, y: 0, width: WIDTH, height: d.top } });
+  if (d.section) {
+    // a second picture of the row that is specific to this dashboard (the engine panels), 1000 px high from the row title
+    const row = meta.dashboard.panels.find((p) => p.type === 'row' && p.title === d.section);
+    if (row) await page.screenshot({ path: `${out}/${d.slug}-section.png`, clip: { x: 0, y: Math.max(0, row.gridPos.y * 38 - 30), width: WIDTH, height: 1000 } });
+  }
   await page.close();
 }
 await browser.close();

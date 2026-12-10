@@ -4,7 +4,7 @@ Every series is a pure function of the time `t` (seconds since the epoch), so th
 is written into a throwaway Prometheus (OpenMetrics file for `promtool tsdb create-blocks-from`) and the live values that a tiny HTTP
 server answers on every scrape. Counters are integrals of a rate that swings between 50% and 150% of its mean, histograms are built
 from per-bucket counters, so every series is monotonic and rate(), increase() and histogram_quantile() behave as on a real worker.
-The label sets follow dispatcher/metrics.py and exporter/localworker_exporter.py; hosts are example.com names.
+The label sets follow dispatcher/metrics.py and exporter/axiworker_exporter.py; hosts are example.com names.
 """
 import math
 
@@ -12,7 +12,7 @@ T0 = 1_700_000_000.0  # counters start here; any fixed epoch
 INSTANCE = "worker.example.com:9100"
 JOB = "node_exporter"
 DCGM = {"job": "dcgm", "instance": "worker.example.com:9400"}
-TEXTFILE = "/var/lib/node_exporter/textfile/localworker.prom"
+TEXTFILE = "/var/lib/node_exporter/textfile/axiworker.prom"
 CLIENTS = [f"agent-session-{i:02d}" for i in range(1, 13)]
 WAIT_LE = (0.1, 0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600, 1800)
 PREFILL_LE = (50, 100, 250, 500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 12000, 20000)
@@ -70,6 +70,7 @@ def samples(t):
     add("dispatcher_in_flight", 1 if busy > 0.6 or ql[1] >= 1 else 0, **q)
     add("dispatcher_service_estimate_seconds", wave(t, 0.8, 1.3, 3000), **q)
     add("dispatcher_upstream_up", 1, **q)
+    add("dispatcher_queue_parallel", 1, **q)
     add("dispatcher_connections", round(wave(t, 8, 22, 1500)))
     # ---- dispatcher counters
     for p, share in ((1, 0.93), (2, 0.07), (3, 0.0)):
@@ -109,24 +110,34 @@ def samples(t):
     decode_shares = (0.0, 0.0, 0.01, 0.02, 0.02, 0.02, 0.02, 0.03, 0.05, 0.30, 0.35, 0.12, 0.05, 0.01, 0.0, 0.0)
     s += histogram("dispatcher_decode_tokens_per_second", arrivals * 0.9, t, {**ne, **q}, DECODE_LE, decode_shares, 0.3, 3500)
     # ---- llama.cpp, renamed by the exporter
-    add("localworker_llamacpp_prompt_tokens_total", integ(t, prompt_rate))
-    add("localworker_llamacpp_prompt_tokens_cached_total", integ(t, cached_rate, 0.4, 3000))
-    add("localworker_llamacpp_prompt_seconds_total", integ(t, prompt_rate / 4800.0))
-    add("localworker_llamacpp_tokens_predicted_total", integ(t, out_rate))
-    add("localworker_llamacpp_tokens_predicted_seconds_total", integ(t, out_rate / 320.0))
-    add("localworker_llamacpp_n_tokens_max", min(8192, 900 + int((t - T0) / 600) % 3000))
-    add("localworker_llamacpp_predicted_tokens_seconds", 0 if int(t / 15) % 3 else wave(t, 280, 340, 700))
-    add("localworker_llamacpp_prompt_tokens_seconds", 0 if int(t / 15) % 3 else wave(t, 4300, 5100, 900))
-    add("localworker_llamacpp_requests_processing", 1 if busy > 0.6 or ql[1] >= 1 else 0)
-    add("localworker_llamacpp_requests_deferred", 0)
-    add("localworker_llama_slot_processing", 1 if busy > 0.6 or ql[1] >= 1 else 0, slot="0")
-    add("localworker_llama_slot_context_tokens", 8192, slot="0")
+    add("axiworker_llamacpp_prompt_tokens_total", integ(t, prompt_rate))
+    add("axiworker_llamacpp_prompt_tokens_cached_total", integ(t, cached_rate, 0.4, 3000))
+    add("axiworker_llamacpp_prompt_seconds_total", integ(t, prompt_rate / 4800.0))
+    add("axiworker_llamacpp_tokens_predicted_total", integ(t, out_rate))
+    add("axiworker_llamacpp_tokens_predicted_seconds_total", integ(t, out_rate / 320.0))
+    add("axiworker_llamacpp_n_tokens_max", min(8192, 900 + int((t - T0) / 600) % 3000))
+    add("axiworker_llamacpp_predicted_tokens_seconds", 0 if int(t / 15) % 3 else wave(t, 280, 340, 700))
+    add("axiworker_llamacpp_prompt_tokens_seconds", 0 if int(t / 15) % 3 else wave(t, 4300, 5100, 900))
+    add("axiworker_llamacpp_requests_processing", 1 if busy > 0.6 or ql[1] >= 1 else 0)
+    add("axiworker_llamacpp_requests_deferred", 0)
+    add("axiworker_llama_slot_processing", 1 if busy > 0.6 or ql[1] >= 1 else 0, slot="0")
+    add("axiworker_llama_slot_context_tokens", 8192, slot="0")
+    # ---- a vLLM server seen through the engine-independent series of the exporter (dashboard "Axiworker (other engines)")
+    add("axiworker_engine_info", 1, engine="vllm")
+    add("axiworker_engine_up", 1)
+    add("axiworker_engine_requests_running", min(6, round(busy * 3 + ql[1] * 0.3)))
+    add("axiworker_engine_requests_waiting", round(max(0.0, ql[1] - 4) * 0.5))
+    add("axiworker_engine_prompt_tokens_total", integ(t, prompt_rate))
+    add("axiworker_engine_generation_tokens_total", integ(t, out_rate))
+    add("axiworker_engine_kv_cache_usage_ratio", wave(t, 0.03, 0.38, 1800))
+    add("axiworker_engine_request_e2e_seconds_sum", integ(t, arrivals * 0.99 * 1.6))
+    add("axiworker_engine_request_e2e_seconds_count", integ(t, arrivals * 0.99, 0.0))
     # ---- the exporter itself
     run = math.floor(t / 15) * 15
-    for target in ("llama", "dispatcher"):
-        add("localworker_scrape_success", 1, target=target)
-        add("localworker_scrape_duration_seconds", wave(t, 0.004, 0.02, 600, 0 if target == "llama" else 2), target=target)
-    add("localworker_exporter_run_timestamp_seconds", run)
+    for target in ("llama", "engine", "dispatcher"):
+        add("axiworker_scrape_success", 1, target=target)
+        add("axiworker_scrape_duration_seconds", wave(t, 0.004, 0.02, 600, 0 if target == "llama" else 2), target=target)
+    add("axiworker_exporter_run_timestamp_seconds", run)
     add("node_textfile_mtime_seconds", run, file=TEXTFILE)
     add("node_textfile_scrape_error", 0)
     # ---- the NVIDIA DCGM exporter (another job and instance)
