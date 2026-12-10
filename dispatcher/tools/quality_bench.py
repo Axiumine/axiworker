@@ -720,7 +720,7 @@ def main():
     ap.add_argument("--passes", type=int, choices=(1, 2), default=2, help="how many times every checklist question is asked (default 2: the second time measures how often the answer changes)")
     ap.add_argument("--order", choices=("dataset", "reversed", "shuffled"), default="dataset", help="the order the items are asked in (default: as the dataset has them). A second run "
                     "with reversed or shuffled shows how much of a score is noise of the run; the order is written to the report")
-    ap.add_argument("--seed", type=int, default=1, help="seed of --order shuffled (default 1): the same seed gives the same order")
+    ap.add_argument("--seed", type=int, default=None, help="seed of --order shuffled (default 1): the same seed gives the same order")
     ap.add_argument("--dataset", default="v1", help="dataset version, a folder under the data folder (default v1)")
     ap.add_argument("--data-dir", default=DATA_ROOT, help="folder that holds the dataset versions (default: quality_data beside this script)")
     ap.add_argument("--port", type=int, default=8100, help="spare port for the test server (default 8100; never the dispatcher's or the model's)")
@@ -746,6 +746,9 @@ def main():
     bad = [m for m in a.modes if m not in MODES]
     if bad or not a.modes:
         ap.error("--modes takes %s" % ", ".join(MODES))
+    if a.seed is not None and a.order != "shuffled":
+        ap.error("--seed needs --order shuffled (the other orders have no seed)")
+    a.seed = 1 if a.seed is None else a.seed
     if a.date and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", a.date):
         ap.error("--date is YYYY-MM-DD")
     data = load_dataset(a.dataset, a.data_dir)

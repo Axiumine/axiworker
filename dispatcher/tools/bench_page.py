@@ -130,9 +130,10 @@ def natural(name):
 
 def quality_of(quant_dir, eng):
     """The quality reports of one chapter, grouped by dataset version: [{"dataset": name, "runs": [report, ...], "files": [file name, ...]}],
-    versions in their natural order, the runs of a version in file-name order."""
+    versions in their natural order, the runs of a version in the natural order of their file names (run2 before run10)."""
     groups = {}
-    for f in sorted(glob.glob(os.path.join(quant_dir, glob.escape(eng) + "-quality.json")) + glob.glob(os.path.join(quant_dir, glob.escape(eng) + "-quality-*.json"))):
+    found = glob.glob(os.path.join(quant_dir, glob.escape(eng) + "-quality.json")) + glob.glob(os.path.join(quant_dir, glob.escape(eng) + "-quality-*.json"))
+    for f in sorted(found, key=lambda f: natural(os.path.basename(f)[len(eng) + len("-quality"):])):   # ".json" first, then "-v2-run1.json", "-v2-run2.json" ... "-v2-run10.json"
         m = QUALITY_FILE.match(os.path.basename(f))
         if not m or m.group(1) != eng:
             continue
@@ -467,14 +468,14 @@ def model_page(model_dir, pages):
                     runs = runs_by_slots(rep)
                     s += "| %s | %s | %s | %s | %s, %d clients | " % (yes["hardware"]["gpu"], yes["hardware"]["gpu_memory"], quant, engine_name(yes), label, top) + " | ".join(
                         "%.2f" % runs[x]["clients_%d" % top]["req_per_s"] if x in runs else "-" for x in slots) + " | [%s](%s.md#%s) |\n" % (gslug, gslug, gh_anchor(heading(quant, yes)))
-    scored = [(gslug, quant, yes, g) for gslug, qs in pages.items() for (quant, eng), (yes, _, _, quals) in sorted(qs.items()) for g in quals]
+    scored = [(gslug, quant, head(yes, quals), g) for gslug, qs in pages.items() for (quant, eng), (yes, _, _, quals) in sorted(qs.items()) for g in quals]   # head: the report that names the chapter
     if scored:
         s += "%sQuality of the answers (how the scores are made: [../scoring.md](../scoring.md)). A row is one dataset version: the scores of two versions are not comparable.\n\n" % ("\n" if slots else "")
         s += "| GPU | Quantization | Engine | Dataset | " + QUALITY_HEAD + " | Page |\n|---|---|---|---|" + "---|" * 6 + "---|\n"
-        for gslug, quant, yes, g in scored:
+        for gslug, quant, first, g in scored:
             q = g["runs"][0]
             s += "| %s | %s | %s | %s | " % (q["hardware"]["gpu"], quant, engine_name(q), dataset_label(g)) + " | ".join(quality_cells(g)) + " | [%s](%s.md#%s) |\n" % (
-                gslug, gslug, gh_anchor(heading(quant, head(yes, [g]))))
+                gslug, gslug, gh_anchor(heading(quant, first)))
         if any(len(g["runs"]) > 1 for _, _, _, g in scored):
             s += "\nA row with several runs shows their mean and, after \u00b1, half the distance between the lowest and the highest run.\n"
     return s
@@ -494,27 +495,27 @@ def rows(model_slug, pages, prefix):
 
 
 def quality_rows(model_slug, pages):
-    """One row per scored chapter and dataset version: (model, quant, engine, gpu, dataset, the six cells, link)."""
+    """One row per scored chapter and dataset version: (model, quant, engine, gpu, dataset as shown, the six cells, link, dataset version)."""
     out = []
     for gslug, qs in pages.items():
         for (quant, eng), (yes, _, _, quals) in sorted(qs.items()):
             for g in quals:
                 q = g["runs"][0]
                 out.append((q["model"], quant, engine_name(q), q["hardware"]["gpu"], dataset_label(g), quality_cells(g),
-                            "%s/%s.md#%s" % (model_slug, gslug, gh_anchor(heading(quant, head(yes, [g]))))))
+                            "%s/%s.md#%s" % (model_slug, gslug, gh_anchor(heading(quant, head(yes, quals)))), g["dataset"]))
     return out
 
 
 def quality_table(all_rows):
     """The quality tables of the index: one table per dataset version, the newest first, so that scores of two versions are never read as one ranking."""
-    versions = sorted({r[4].split(" (")[0] for r in all_rows}, key=natural, reverse=True)
+    versions = sorted({r[7] for r in all_rows}, key=natural, reverse=True)
     s = ""
     for version in versions:
         if len(versions) > 1:
-            s += "%sDataset %s:\n\n" % ("\n" if s else "", version)
+            s += "%sDataset %s:\n\n" % ("\n" if s else "", cell(version))
         s += "| Model | Quantization | Engine | GPU or CPU | Dataset | " + QUALITY_HEAD + " | Page |\n|---|---|---|---|---|" + "---|" * 6 + "---|\n"
-        for model, quant, eng, gpu, dataset, cells, link in all_rows:
-            if dataset.split(" (")[0] == version:
+        for model, quant, eng, gpu, dataset, cells, link, row_version in all_rows:
+            if row_version == version:
                 s += "| %s | %s | %s | %s | %s | " % (model, quant, eng, gpu, dataset) + " | ".join(cells) + " | [page](%s) |\n" % link
     return s
 

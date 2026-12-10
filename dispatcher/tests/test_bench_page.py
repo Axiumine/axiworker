@@ -332,6 +332,35 @@ class BenchPagesTest(unittest.TestCase):
             self.assertNotIn("v2", block[old:])
             self.assertEqual(self.run_tool(root, "--check").returncode, 0)
 
+    def test_ten_runs_are_in_the_order_of_their_numbers_and_a_row_links_to_the_heading_of_its_chapter(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.quality_fixture(d)
+            dd = os.path.join(root, "m2", "data", "cpu-b", "I2_S")   # a chapter without a speed run: its first quality report names it
+            os.makedirs(dd)
+            with open(os.path.join(dd, "eng-quality.json"), "w") as f:
+                json.dump(quality_report("Model Two", "I2_S", "engine one"), f)
+            for run in (1, 2, 10):
+                rep = quality_report("Model Two", "I2_S", "engine one (build 2)", date="2026-02-%02d" % run)   # another engine text than the v1 report
+                rep["dataset"] = "v2 (draft)"   # a version name that looks like the cell of a mean
+                rep["order"], rep["seed"] = "shuffled", run
+                with open(os.path.join(dd, "eng-quality-v2-run%d.json" % run), "w") as f:
+                    json.dump(rep, f)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            page = open(os.path.join(root, "m2", "cpu-b.md")).read()
+            self.assertIn("## I2_S, engine one\n", page)
+            self.assertIn("3 runs (run 1: the items shuffled with seed 1; run 2: the items shuffled with seed 2; run 3: the items shuffled with seed 10)", page)
+            self.assertLess(page.index("eng-quality.json"), page.index("eng-quality-v2-run1.json"))
+            self.assertLess(page.index("eng-quality-v2-run2.json"), page.index("eng-quality-v2-run10.json"))
+            model = open(os.path.join(root, "m2", "README.md")).read()
+            self.assertIn("| v2 (draft) (mean of 3 runs) |", model)
+            self.assertEqual(model.count("[cpu-b](cpu-b.md#i2_s-engine-one) |"), 2)   # both rows link to the heading the chapter really has
+            index = open(os.path.join(root, "README.md")).read()
+            self.assertEqual(index.count("[page](m2/cpu-b.md#i2_s-engine-one) |"), 2)
+            block = index[index.index("Dataset v2 (draft):"):index.index("Dataset v1:")]
+            self.assertIn("| Model Two | I2_S | engine one (build 2) |", block)   # its own table, not the one of another version
+            self.assertNotIn("Model One", block)
+            self.assertEqual(self.run_tool(root, "--check").returncode, 0)
+
     def test_a_chapter_with_one_dataset_version_has_one_quality_table_in_the_index(self):
         with tempfile.TemporaryDirectory() as d:
             root = self.quality_fixture(d)

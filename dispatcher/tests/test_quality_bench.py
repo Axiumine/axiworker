@@ -478,6 +478,8 @@ class EndToEndTest(unittest.TestCase):
         self.assertEqual(sorted(asked_3), sorted(asked))   # the same requests, every one of them
         self.assertEqual(run("--order", "shuffled", "--seed", "3")[1], asked_3)   # the same seed, the same order
         self.assertNotEqual(run("--order", "shuffled", "--seed", "4")[1], asked_3)
+        _, r = self.run_tool("--attach", "http://127.0.0.1:1", "--request-model", "m", "--engine-name", "E", "--quantization", "Q", "--order", "reversed", "--seed", "7", ok=False)
+        self.assertIn("--seed needs --order shuffled", r.stderr)   # a seed that would do nothing is refused
         for other in (rev, shuffled):   # every answer is kept under the id of its item, so the order does not change a score
             for mode in qb.MODES:
                 self.assertEqual(other[mode], base[mode])
