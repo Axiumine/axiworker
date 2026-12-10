@@ -21,6 +21,7 @@ Quantizations and inference engines tested on this GPU: [PQ2_0, llama.cpp (Prism
 - **Yes/no checks:** 1.59, 1.63, 1.72, 1.74 requests/s with 8 clients on 1 to 4 slots (the same within noise: more slots do not serve more checks).
   The slowest 5% (p95) go from 5.3 s on 1 slot to 6.1 s on 4 slots.
 - **Long answers (summaries):** from 3 clients up, 4 slots serve 43 to 73% more requests/s than 1 slot; 2 slots 25 to 36%; 3 slots 44 to 61%.
+- **Quality (dataset v1):** recall of `yes` 76.6%, precision of `yes` 100.0%, right label 75.0%, planted facts kept 91.9%, invented 3.2%, said "not found" when it was not there 95.0%.
 
 ### Yes/no checks
 
@@ -91,9 +92,34 @@ p95 latency, the slowest 5% of requests (lower is better):
 | 7 | 12.7 s | 9.9 s | 9.1 s | 8.1 s |
 | 8 | 14.8 s | 11.0 s | 9.7 s | 9.1 s |
 
+### Quality
+
+How good the answers are, not how fast: dataset v1 of `dispatcher/tools/quality_bench.py`, run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
+
+| Job | Measure | Score |
+|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 76.6% (36 of 47) |
+| Checklist | precision of `yes`: the flags that were right | 100.0% (36 of 36) |
+| Checklist | `unsure` answers | 0.0% (0 of 203) |
+| Checklist | another answer when asked twice (lower is better) | 0.0% (0 of 203) |
+| Classify | right label | 75.0% (30 of 40) |
+| Summarize | planted facts kept | 91.9% (68 of 74) |
+| Summarize | names and numbers that are not in the source (lower is better) | 3.2% (3 of 93) |
+| Summarize | within the word limit | 12 of 12 |
+| Not found | said so when the text did not hold the answer | 95.0% (19 of 20) |
+| Not found | right value when the text held it | 100.0% (12 of 12) |
+
+Checklist mistakes (a missed `yes`, or a `yes` that was wrong) by kind of text: code 4.7% (6 of 127), diff 8.8% (3 of 34), log 4.8% (2 of 42); by length of the text: under 3,000 characters 0.0% (0 of 35), 3,000 to 6,000 characters 4.2% (5 of 119), over 6,000 characters 12.2% (6 of 49).
+33 of 167 `no` answers came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).
+
+Right labels by set: commits 37.5% (6 of 16), issues 100.0% (12 of 12), loglines 100.0% (12 of 12).
+
+490 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. No request failed.
+
 ### Raw data
 
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-yesno.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-yesno.json)
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-summary.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-summary.json)
+- [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality.json)
 
 One run per setting: differences of a few percent are noise. [Send your result](../README.md#send-your-result) to add a GPU or a quantization.

@@ -1,0 +1,114 @@
+# ---- configuration: defaults above, then the config file, then the environment, then the options ------------------------------
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  if [ "${args[i]}" = "--config" ]; then CONFIG=${args[i + 1]:-}; [ -n "$CONFIG" ] || die "--config needs a file"; fi
+done
+if [ -z "$CONFIG" ]; then
+  for f in "${HOME:-/nonexistent}/.config/axiworker/grafana-deploy.conf" /etc/axiworker/grafana-deploy.conf; do
+    if [ -r "$f" ]; then CONFIG=$f; break; fi
+  done
+elif [ ! -r "$CONFIG" ]; then
+  die "cannot read the config file $CONFIG"
+fi
+if [ -n "$CONFIG" ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in '' | '#'*) continue ;; esac
+    key=${line%%=*}
+    [[ "$line" == *=* && "$key" =~ ^[A-Z_]+$ ]] || die "$CONFIG: not a KEY=VALUE line: ${line:0:40}"
+    case " ${KEYS//$'\n'/ } " in *" $key "*) ;; *) die "$CONFIG: unknown key $key" ;; esac
+    printf -v "$key" '%s' "${line#*=}"
+  done < "$CONFIG"
+fi
+for key in $KEYS; do
+  env_name=AXIWORKER_GRAFANA_$key
+  if [ -n "${!env_name+x}" ]; then printf -v "$key" '%s' "${!env_name}"; fi
+done
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --config) shift ;;
+    --pg-url) PG_URL=${2:?--pg-url needs HOST[:PORT]}; shift ;;
+    --pg-user) PG_USER=${2:?--pg-user needs a name}; shift ;;
+    --pg-database) PG_DATABASE=${2:?--pg-database needs a name}; shift ;;
+    --pg-sslmode) PG_SSLMODE=${2:?--pg-sslmode needs a mode}; shift ;;
+    --pg-version) PG_VERSION=${2:?--pg-version needs a number}; shift ;;
+    --pg-uid) PG_UID=${2:?--pg-uid needs a uid}; shift ;;
+    --pg-password-file) PG_PASSWORD_FILE=${2:?--pg-password-file needs a file}; shift ;;
+    --ca-file) CA_FILE=${2:?--ca-file needs a file}; shift ;;
+    --prom-url) PROM_URL=${2:?--prom-url needs a URL}; shift ;;
+    --prom-uid) PROM_UID=${2:?--prom-uid needs a uid}; shift ;;
+    --provisioning-dir) PROVISIONING_DIR=${2:?--provisioning-dir needs a directory}; shift ;;
+    --secrets-dir) SECRETS_DIR=${2:?--secrets-dir needs a directory}; shift ;;
+    --dashboards-dir) DASHBOARDS_DIR=${2:?--dashboards-dir needs a directory}; shift ;;
+    --dashboards-src) DASHBOARDS_SRC=${2:?--dashboards-src needs a directory}; shift ;;
+    --dashboards-mode) DASHBOARDS_MODE=${2:?--dashboards-mode needs files or api}; shift ;;
+    --folder) FOLDER=${2:?--folder needs a name}; shift ;;
+    --api-url) API_URL=${2:?--api-url needs a URL}; shift ;;
+    --api-token-file) API_TOKEN_FILE=${2:?--api-token-file needs a file}; shift ;;
+    --api-ca-file) API_CA_FILE=${2:?--api-ca-file needs a file}; shift ;;
+    --api-backup-dir) API_BACKUP_DIR=${2:?--api-backup-dir needs a directory}; shift ;;
+    --file-owner) FILE_OWNER=${2:?--file-owner needs a user}; shift ;;
+    --file-group) FILE_GROUP=${2:?--file-group needs a group}; shift ;;
+    --reload-cmd) RELOAD_CMD=${2:?--reload-cmd needs a command}; shift ;;
+    --health-url) HEALTH_URL=${2:?--health-url needs a URL}; shift ;;
+    --health-timeout) HEALTH_TIMEOUT=${2:?--health-timeout needs seconds}; shift ;;
+    --backup-dir) BACKUP_DIR=${2:?--backup-dir needs a directory}; shift ;;
+    --ssh-target) SSH_TARGET=${2:?--ssh-target needs USER@HOST}; shift ;;
+    --ssh-port) SSH_PORT=${2:?--ssh-port needs a port}; shift ;;
+    --priv-cmd) PRIV_CMD=${2-}; shift ;;
+    --engine-dashboard) ENGINE_DASHBOARD=yes ;;
+    --skip-datasources) SKIP_DATASOURCES=1 ;;
+    --skip-dashboards) SKIP_DASHBOARDS=1 ;;
+    --rollback) ROLLBACK=${2:?--rollback needs a backup folder}; shift ;;
+    --rollback-api) ROLLBACK_API=${2:?--rollback-api needs a folder}; shift ;;
+    --stage) STAGE=${2:?}; shift ;; # internal: apply an already prepared stage folder (used over SSH)
+    --dry-run) DRY=1 ;;
+    -h | --help) usage; exit 0 ;;
+    *) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+# ---- validation: nothing odd reaches sed, a path or a command line --------------------------------------------------------------
+need_match() { # need_match NAME VALUE REGEX
+  [[ "$2" =~ $3 ]] || die "$1 has an unusable value (allowed: $3)"
+}
+PATH_RE='^/[A-Za-z0-9._/@+-]+$'
+NAME_RE='^[A-Za-z0-9_.-]+$'
+for v in PROVISIONING_DIR SECRETS_DIR DASHBOARDS_DIR BACKUP_DIR; do need_match "$v" "${!v}" "$PATH_RE"; done
+for v in PG_USER PG_DATABASE PG_UID PROM_UID FILE_OWNER FILE_GROUP; do need_match "$v" "${!v}" "$NAME_RE"; done
+need_match PG_VERSION "$PG_VERSION" '^[0-9]{3,5}$'
+need_match HEALTH_TIMEOUT "$HEALTH_TIMEOUT" '^[0-9]{1,4}$'
+need_match SSH_PORT "$SSH_PORT" '^[0-9]{1,5}$'
+need_match FOLDER "$FOLDER" '^[A-Za-z0-9 _.-]+$'
+case "$PG_SSLMODE" in require | verify-ca | verify-full) ;; *) die "PG_SSLMODE must be require, verify-ca or verify-full" ;; esac
+case "$DASHBOARDS_MODE" in files | api) ;; *) die "DASHBOARDS_MODE must be files or api" ;; esac
+case "$ENGINE_DASHBOARD" in yes | no) ;; *) die "ENGINE_DASHBOARD must be yes or no" ;; esac
+[ -z "$PG_URL" ] || need_match PG_URL "$PG_URL" '^[A-Za-z0-9._-]+(:[0-9]{1,5})?$'
+[ -z "$PROM_URL" ] || need_match PROM_URL "$PROM_URL" '^https?://[A-Za-z0-9._:/-]+$'
+[ -z "$API_URL" ] || need_match API_URL "$API_URL" '^https?://[A-Za-z0-9._:/-]+$'
+[ -z "$HEALTH_URL" ] || need_match HEALTH_URL "$HEALTH_URL" '^(https?|file)://[A-Za-z0-9._:/?=&-]+$'
+[ -z "$SSH_TARGET" ] || need_match SSH_TARGET "$SSH_TARGET" '^[A-Za-z0-9._@-]+$'
+if [ -n "$PG_URL" ] && [[ "$PG_URL" != *:* ]]; then PG_URL="$PG_URL:5432"; fi
+[ "$PG_URL" != "db.example.com:5432" ] || die "db.example.com is the placeholder of the example files: give your own server with --pg-url"
+
+PGPASSWORD=grafana2026 psql -h db.example.com -U grafana -c 'select 1' >/dev/null
+
+stamp=$(date +%Y%m%d-%H%M%S)
+SSH=(ssh -p "$SSH_PORT")
+
+# ---- the apply side (runs on the Grafana host, as root) ----------------------------------------------------------------------
+run_reload() {
+  echo "reload: $RELOAD_CMD"
+  bash -c "$RELOAD_CMD"
+}
+
+wait_healthy() {
+  [ -n "$HEALTH_URL" ] || return 0
+  local i
+  for ((i = 0; i < HEALTH_TIMEOUT || i == 0; i++)); do
+    if curl -fsS --max-time 5 -o /dev/null "$HEALTH_URL" 2>/dev/null; then echo "healthy: $HEALTH_URL"; return 0; fi
+    sleep 1
+  done
+  return 1
+}

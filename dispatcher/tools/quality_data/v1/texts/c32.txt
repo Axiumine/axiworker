@@ -1,0 +1,79 @@
+  exporter:
+    name: Exporter tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Four of the tests check the exporter output with promtool and are skipped without it; they
+      # look for it at /usr/local/bin/promtool.
+      - name: Install promtool (pinned release, checksum verified)
+        run: |
+          set -euo pipefail
+          name="prometheus-${PROMETHEUS_VERSION}.linux-amd64"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
+            --output "$RUNNER_TEMP/$name.tar.gz" \
+            "https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}/$name.tar.gz"
+          echo "${PROMETHEUS_SHA256}  $RUNNER_TEMP/$name.tar.gz" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/promtool"
+          tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP/promtool" --strip-components=1 "$name/promtool"
+          sudo install -m 0755 "$RUNNER_TEMP/promtool/promtool" /usr/local/bin/promtool
+      - name: Run the exporter tests
+        run: /usr/bin/python3 -I exporter/test_axiworker_exporter.py
+
+  mcp:
+    name: MCP client tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      # Part A runs against a mock server. Part B talks to a real worker and is skipped when
+      # AXIWORKER_LIVE=0 (no worker exists on a CI runner); see the header of mcp/test.cjs.
+      - name: Run the MCP client tests
+        env:
+          AXIWORKER_LIVE: "0"
+        run: node mcp/test.cjs
+      - name: CLI tests
+        run: node mcp/test-cli.cjs
+
+  prometheus:
+    name: Prometheus rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install promtool (pinned release, checksum verified)
+        run: |
+          set -euo pipefail
+          name="prometheus-${PROMETHEUS_VERSION}.linux-amd64"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
+            --output "$RUNNER_TEMP/$name.tar.gz" \
+            "https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}/$name.tar.gz"
+          echo "${PROMETHEUS_SHA256}  $RUNNER_TEMP/$name.tar.gz" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/promtool"
+          tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP/promtool" --strip-components=1 "$name/promtool"
+          echo "$RUNNER_TEMP/promtool" >> "$GITHUB_PATH"
+      - name: Check the alert rules
+        run: |
+          promtool --version
+          promtool check rules prometheus/rules/*.yml
+      - name: Test the alert rules
+        run: promtool test rules prometheus/test/*.test.yml
+
+  dashboards:
+    name: Dashboards regenerate clean
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:

@@ -1,0 +1,52 @@
+    async def stop(self):
+        self.stopping = True
+        if self.server is not None:
+            self.server.close()
+        for p in self.pollers:
+            p.cancel()
+        for q in self.queues.values():
+            q.sched.close()                       # waiting requests get 503 and Retry-After
+        for t, c in list(self.conns.items()):
+            if not c.busy:
+                t.cancel()                        # idle keep-alive connections end now
+        deadline = time.monotonic() + self.cfg.shutdown_grace_s
+        while self.handlers and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
+        for t in list(self.handlers):
+            t.cancel()
+        if self.handlers:
+            await asyncio.gather(*self.handlers, return_exceptions=True)
+        await asyncio.gather(*self.pollers, return_exceptions=True)
+        await self.audit.close()                  # flush the audit buffer; what cannot be written is spooled
+        if self.server is not None:
+            try:
+                await asyncio.wait_for(self.server.wait_closed(), 2)
+            except asyncio.TimeoutError:
+                pass
+
+    def reload_keys(self):
+        try:
+            self.keys.load(strict=False)
+            for q in self.queues.values():
+                q.upstream.reload_key()
+            log.info("key files reloaded")
+        except (ConfigError, OSError) as e:
+            log.error("key reload failed, keeping the old keys: %s", e)
+
+    # ------------------------------------------------------------------ connections
+    def _make_room(self, task):
+        """Called for every new connection. Connections that are not in the middle of a request are evicted, oldest first, when there are
+        more than `max_idle_connections` of them or the server is full: silent sockets cannot starve real callers. False = no room."""
+        lim = self.cfg
+        idle = sorted(((c.last_active, id(t), t, c) for t, c in self.conns.items() if not c.busy and t is not task), key=lambda x: x[:2])
+        evict = []
+        if len(idle) >= lim.max_idle_connections:
+            evict = [(t, "idle_limit") for _, _, t, _ in idle[: len(idle) - lim.max_idle_connections + 1]]
+        over = len(self.handlers) - len(evict) - lim.max_connections
+        if over > 0:
+            rest = idle[len(evict): len(evict) + over]
+            evict += [(t, "connection_limit") for _, _, t, _ in rest]
+        for t, reason in evict:
+            t.cancel()
+            self.metrics.inc("dispatcher_connections_evicted_total", reason=reason)
+        return len(self.handlers) - len(evict) <= lim.max_connections

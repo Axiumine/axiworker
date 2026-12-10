@@ -1,0 +1,66 @@
+-- Audit log of the LLM dispatcher: every deadline expiry and every cancellation.
+-- Written for PostgreSQL 16 or newer. Clients may connect to the server directly or through a proxy in front of a
+-- cluster leader (for example db.example.com:5432). Use TLS: `sslmode=verify-ca` (or `verify-full` when the server certificate carries the
+-- host name) against the server certificate or its CA certificate, see the README, section "Audit log", Connection.
+-- Metadata only: never prompt text, answers, keys or tokens.
+--
+-- Applied by an admin in three steps (CREATE DATABASE cannot run inside a transaction):
+--   1. roles (cluster-wide)        2. database        3. objects inside llm_dispatcher (this file, part 3)
+--
+-- Part 1 (as postgres, in any database):
+--   CREATE ROLE llm_dispatcher_owner NOLOGIN;
+--   CREATE ROLE llm_dispatcher LOGIN CONNECTION LIMIT 10 PASSWORD '<SCRAM-SHA-256 verifier, never the password>';
+--   ALTER ROLE llm_dispatcher SET lc_messages = 'C';
+--   ALTER ROLE llm_dispatcher SET statement_timeout = '5s';
+--   ALTER ROLE llm_dispatcher SET idle_in_transaction_session_timeout = '30s';
+--   CREATE ROLE llm_dispatcher_read NOLOGIN;            -- for Grafana / reports later
+-- Part 2:
+--   CREATE DATABASE llm_dispatcher OWNER llm_dispatcher_owner;
+-- Part 3 (connected to llm_dispatcher):
+
+REVOKE ALL ON DATABASE llm_dispatcher FROM PUBLIC;
+GRANT CONNECT ON DATABASE llm_dispatcher TO llm_dispatcher, llm_dispatcher_read;
+-- A backup role that dumps every database needs its own CONNECT here, because PUBLIC lost it above. Without it that dump fails for this
+-- database. Uncomment and use the name of your backup role (it must exist, or the statement fails):
+-- GRANT CONNECT ON DATABASE llm_dispatcher TO <backup_role>;
+
+DROP TABLE IF EXISTS dispatcher.request_log_old;
+
+-- The queue column accepts any queue name the config allows (letters, digits, underscore, up to 32). Databases created from an older copy of
+-- this file keep their old check (queue IN ('REVIEW', 'LIGHT')); that is fine for a LIGHT-only setup and needs no migration.
+CREATE SCHEMA IF NOT EXISTS dispatcher AUTHORIZATION llm_dispatcher_owner;
+
+CREATE TABLE IF NOT EXISTS dispatcher.request_events (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    ts           timestamptz NOT NULL,                 -- when the event happened (dispatcher clock)
+    logged_at    timestamptz NOT NULL DEFAULT now(),   -- when the row reached the database (late = spooled)
+    event        text NOT NULL CHECK (event IN (
+                     'deadline_expired',       -- deadline passed (queued: never sent; running: aborted)
+                     'cancel_requested',       -- explicit cancel by the caller (DELETE /v1/requests/<id>)
+                     'client_disconnected',    -- caller closed the connection
+                     'upstream_aborted')),     -- dispatcher aborted the model's work for one of the above
+    stage        text NOT NULL CHECK (stage IN ('queued', 'running')),
+    request_id   uuid NOT NULL,                        -- also returned to the caller as X-Request-Id
+    client_id    text NOT NULL CHECK (length(client_id) <= 200),
+    queue        text NOT NULL CHECK (queue ~ '^[A-Za-z0-9_]{1,32}$'),
+    model        text CHECK (length(model) <= 200),
+    priority     smallint CHECK (priority BETWEEN 1 AND 3),
+    enqueued_at  timestamptz,
+    deadline_at  timestamptz,
+    waited_ms    integer,                              -- time spent in the queue
+    ran_ms       integer,                              -- time spent at the model (running stage)
+    tokens_out   integer,                              -- tokens already generated when aborted
+    http_status  smallint,                             -- status returned to the caller, if any
+    detail       text CHECK (length(detail) <= 500),
+    host         text NOT NULL CHECK (length(host) <= 100)
+);
+CREATE INDEX IF NOT EXISTS request_events_ts ON dispatcher.request_events (ts);
+CREATE INDEX IF NOT EXISTS request_events_client_ts ON dispatcher.request_events (client_id, ts);
+CREATE UNIQUE INDEX IF NOT EXISTS request_events_once ON dispatcher.request_events (request_id, event, stage);
+ALTER TABLE dispatcher.request_events OWNER TO llm_dispatcher_owner;
+
+-- writer: insert only. Use plain `ON CONFLICT DO NOTHING` (no conflict target): the unique index request_events_once
+-- makes spool replays idempotent; a conflict target `(request_id, event, stage)` would need SELECT on those columns.
+GRANT USAGE ON SCHEMA dispatcher TO llm_dispatcher, llm_dispatcher_read;
+GRANT INSERT ON dispatcher.request_events TO llm_dispatcher;
+GRANT SELECT ON dispatcher.request_events TO llm_dispatcher_read;

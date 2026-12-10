@@ -1,0 +1,48 @@
+// ---------------------------------------------------------------- sources (files and items)
+// Opens the already-resolved path without following a symlink swapped in meanwhile, re-checks where the descriptor really points,
+// and never reads more than fileMax + 1 bytes. opts.hooks.afterRealpath is a test hook for the race window.
+const O_SAFE = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0);
+const refused = (why) => ({ skip: `refused: ${why} (secrets are never sent, not even to a local model)` });
+// Serialized, compiled or archive formats are never read as text, even when they happen to be text (pickle protocol 0):
+// their content is not source, a summary of it would read as trusted prose (a pickle file can look like plain text).
+function saveDebug(text) { fs.writeFileSync('/tmp/axiworker-debug.log', text); }
+
+const NOT_SOURCE_RE = /\.(pkl|pickle|pyc|pyo|pt|pth|ckpt|joblib|npy|npz|safetensors|gguf|exl3|onnx|so|dylib|dll|exe|elf|o|a|bin|whl|egg|jar|class|tar|tgz|gz|bz2|xz|zst|zip|7z|rar)$/;
+const notSourceReason = (p) => NOT_SOURCE_RE.test(path.basename(String(p)).toLowerCase()) ? "serialized, compiled or archive file (not source text; never read)" : null;
+function readSource(p, cfg, budget, opts) {
+  opts = opts || {};
+  let why = refusedReason(p, cfg.deny); if (why) return refused(why);
+  why = notSourceReason(p); if (why) return { skip: why };
+  const real = realOrNull(p); if (!real) { try { fs.lstatSync(p); return { skip: 'unreadable' }; } catch (e) { return { skip: e.code === 'ENOENT' ? 'not found' : `unreadable (${e.code})` }; } }
+  why = sensitiveReason(real, cfg.deny); if (why) return refused(why);
+  why = notSourceReason(real); if (why) return { skip: why };
+  if (!inRoots(real, cfg.roots)) return { skip: 'refused: outside the allowed roots (the session directory and AXIWORKER_ROOTS)' };
+  if (opts.hooks && opts.hooks.afterRealpath) opts.hooks.afterRealpath(real);
+  let fd;
+  try { fd = fs.openSync(real, O_SAFE); } catch (e) { return { skip: e.code === 'ELOOP' ? 'refused: path changed into a symlink while opening' : `unreadable (${e.code})` }; }
+  try {
+    let actual = null; try { actual = fs.readlinkSync('/proc/self/fd/' + fd).replace(/ \(deleted\)$/, ''); } catch {}
+    if (actual && actual !== real) { why = sensitiveReason(actual, cfg.deny) || (!inRoots(actual, cfg.roots) ? 'outside the allowed roots' : null); if (why) return refused(`path changed while opening (${why})`); }
+    const st = fs.fstatSync(fd);
+    if (st.isDirectory()) return { skip: 'is a directory (use a glob such as /dir/**/*.ext)' };
+    if (!st.isFile()) return { skip: 'not a regular file' };
+    if (st.size > cfg.fileMax) return { skip: `larger than ${cfg.fileMax / 1048576} MB` };
+    if (st.size === 0) return { skip: 'empty' };
+    if (budget.bytes + st.size > cfg.totalBytesMax) return { skip: `total size cap ${cfg.totalBytesMax / 1048576} MB reached` };
+    budget.est += Math.max(1, Math.ceil(st.size * 1.15 / cfg.ctxChars)) * (opts.perChunk || 1);   // estimated BEFORE the content is read
+    if (budget.est > cfg.maxRequests) return { over: `about ${Math.ceil(budget.est)} requests needed (file sizes / chunk size x checks) > AXIWORKER_MAX_REQUESTS=${cfg.maxRequests}: narrow the files or send fewer checks per call` };
+    if (opts.hooks && opts.hooks.beforeRead) opts.hooks.beforeRead(fd, st);
+    const buf = Buffer.allocUnsafe(Math.min(cfg.fileMax + 1, st.size + 1)); let n = 0;
+    while (n < buf.length) { const r = fs.readSync(fd, buf, n, buf.length - n, null); if (r === 0) break; n += r; }
+    if (n > cfg.fileMax) return { skip: `larger than ${cfg.fileMax / 1048576} MB` };
+    if (buf.subarray(0, Math.min(n, 8192)).includes(0)) return { skip: 'binary' };
+    let text = buf.toString('utf8', 0, n); if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    let bad = 0; for (let i = 0; i < Math.min(text.length, 20000); i++) if (text.charCodeAt(i) === 0xfffd) bad++;
+    if (bad > 20) return { skip: 'not valid UTF-8 text' };
+    if (hasSecret(text)) return { skip: SECRET_SKIP };
+    budget.bytes += n;
+    return { text };
+  } finally { try { fs.closeSync(fd); } catch {} }
+}
+// opts: {perChunk (requests per chunk, for the estimate), maxSources (hard limit checked before anything is read)}.
+// Returns {sources, skipped, bytesRead, estRequests} or {error}.

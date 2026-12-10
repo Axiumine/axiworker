@@ -21,6 +21,7 @@ Quantizations and inference engines tested on this GPU: [I2_S, bitnet.cpp](#i2_s
 - **Yes/no checks:** 0.36, 0.35, 0.35, 0.35 requests/s with 8 clients on 1 to 4 slots (the same within noise: more slots do not serve more checks).
   The slowest 5% (p95) go from 23.5 s on 1 slot to 28.8 s on 4 slots.
 - **Long answers (summaries):** from 3 clients up, 4 slots serve 0 to 125% more requests/s than 1 slot; 2 slots 33 to 62%; 3 slots 44 to 100%.
+- **Quality (dataset v1):** recall of `yes` 44.7%, precision of `yes` 21.4%, right label 12.5%, planted facts kept 1.4%, invented 94.5%, said "not found" when it was not there 25.0%.
 
 ### Yes/no checks
 
@@ -91,9 +92,36 @@ p95 latency, the slowest 5% of requests (lower is better):
 | 7 | 83.8 s | 62.7 s | 52.3 s | 46.5 s |
 | 8 | 96.4 s | 66.8 s | 59.2 s | 72.9 s |
 
+### Quality
+
+How good the answers are, not how fast: dataset v1 of `dispatcher/tools/quality_bench.py`, run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
+
+**Note:** the chat template inside this GGUF file takes only the user message (the system message of the client is dropped) and ends the turn right after the assistant prefix: most answers repeat the line numbers of the text. The scores say what this file does behind llama-server of bitnet.cpp, not what the model could do with a correct template
+
+| Job | Measure | Score |
+|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 44.7% (21 of 47) |
+| Checklist | precision of `yes`: the flags that were right | 21.4% (21 of 98) |
+| Checklist | `unsure` answers | 0.0% (0 of 203) |
+| Checklist | another answer when asked twice (lower is better) | 0.0% (0 of 203) |
+| Classify | right label | 12.5% (5 of 40) |
+| Summarize | planted facts kept | 1.4% (1 of 74) |
+| Summarize | names and numbers that are not in the source (lower is better) | 94.5% (409 of 433) |
+| Summarize | within the word limit | 9 of 12 |
+| Not found | said so when the text did not hold the answer | 25.0% (5 of 20) |
+| Not found | right value when the text held it | 16.7% (2 of 12) |
+
+Checklist mistakes (a missed `yes`, or a `yes` that was wrong) by kind of text: code 45.7% (58 of 127), diff 52.9% (18 of 34), log 64.3% (27 of 42); by length of the text: under 3,000 characters 65.7% (23 of 35), 3,000 to 6,000 characters 52.1% (62 of 119), over 6,000 characters 36.7% (18 of 49).
+103 of 105 `no` answers came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).
+
+Right labels by set: commits 0.0% (0 of 16), issues 25.0% (3 of 12), loglines 16.7% (2 of 12).
+
+490 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. No request failed.
+
 ### Raw data
 
 - [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-yesno.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-yesno.json)
 - [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-summary.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-summary.json)
+- [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality.json)
 
 One run per setting: differences of a few percent are noise. [Send your result](../README.md#send-your-result) to add a GPU or a quantization.

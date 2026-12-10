@@ -1,0 +1,25 @@
+# ---------------------------------------------------------------- config and templates (all rendered before anything changes)
+say "config: $CONF"
+[ -r "$CONF" ] || { echo "cannot read $CONF: copy deploy/axiworker.conf.example there and edit it (docs/install.md)" >&2; exit 1; }
+CONF_ENV=$($PY -I "$HERE/axiworker-config.py" "$CONF" --env) || exit 1
+while IFS='=' read -r key value; do printf -v "$key" '%s' "$value"; done <<<"$CONF_ENV"
+
+umask 077
+if [ -n "$RENDER_TO" ]; then W=$RENDER_TO; mkdir -p "$W"; chmod 700 "$W"; else W=$(mktemp -d); trap 'rm -rf "${W:?}"' EXIT; fi
+for t in axiworker-llm.service dispatcher.service axiworker-metrics.service dispatcher.config.json; do
+  src="$TEMPLATES/$t.in"
+  [ -r "$src" ] || { echo "missing template: $src" >&2; exit 1; }
+  $PY -I "$HERE/axiworker-config.py" "$CONF" --render "$src" "$W/$t"
+done
+cp "$TEMPLATES/axiworker-metrics.timer" "$W/axiworker-metrics.timer"
+[ -z "$RENDER_TO" ] || echo "rendered into $W"
+
+# ---------------------------------------------------------------- another engine: only the metrics (and the queue) apply
+ENGINE_TARGET=llama   # label of axiworker_scrape_success for the engine target: llama for llamacpp, engine for the others
+if [ "$ENGINE_KIND" != llamacpp ]; then
+  ENGINE_TARGET=engine
+  if [ "$SKIP_GPU" = 0 ]; then
+    echo "   gpu step skipped: ENGINE_KIND=$ENGINE_KIND (the model unit starts llama.cpp only; run your engine yourself on 127.0.0.1:$MODEL_PORT)" >&2
+    SKIP_GPU=1
+  fi
+fi

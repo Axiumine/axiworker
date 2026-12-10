@@ -1,0 +1,73 @@
+    async def _upstream_failed(self, conn, ctx, info, kind, message):
+        q = ctx.q
+        log.warning("queue %s: upstream failure (%s): %s", q.name, kind, message)
+        self.metrics.inc("dispatcher_upstream_errors_total", queue=q.name, kind=kind)
+        if conn.sent_head:
+            conn.abort()                                   # a streamed answer was cut: let the caller see the error
+            ctx.status = ctx.status or 502
+        else:
+            ctx.status = 504 if kind == "timeout" else 502
+            await conn.send_error(ctx.status, message, {**info, "Retry-After": "5"})
+        return "upstream_error"
+
+    # ------------------------------------------------------------------ cancel API and the caller's own requests
+    async def _h_cancel(self, group, conn, rid_text):
+        """DELETE /v1/requests/<id>: cancel a waiting or running request. The request id is the capability: whoever knows it may cancel, but
+        only with a key of the key file that made the request. Unknown, foreign and finished ids all answer the same 404."""
+        rid = rid_text.lower() if UUID_RE.fullmatch(rid_text) else None
+        ctx = self.active.get(rid) if rid else None
+        if ctx is None or ctx.owner != group.path:
+            self.metrics.inc("dispatcher_cancel_requests_total", result="not_found")
+            raise HttpError(404, "no such request", etype="not_found_error")
+        if not ctx.cancel_fut.done():
+            ctx.cancel_fut.set_result("cancel")
+        self.metrics.inc("dispatcher_cancel_requests_total", result="accepted")
+        await self._json(conn, 200, {"id": rid, "cancelled": True, "stage": ctx.stage})
+
+    # ------------------------------------------------------------------ audit rows
+    # TODO: retry once before giving up on the upstream
+
+    def _audit(self, ctx, event, stage, http_status=None, detail=None):
+        """One audit row (metadata only). Never blocks: the logger buffers it."""
+        if not self.audit.enabled:
+            return
+        t = ctx.ticket
+        now = asyncio.get_running_loop().time()
+        waited = t.wait_s if t.wait_s is not None else now - t.enq_at
+        ran = now - t.started_at if stage == "running" and t.started_at is not None else None
+        self.audit.emit(owner=ctx.owner, row=make_event(
+            event, stage, ctx.rid, ctx.cid, ctx.q.name, model=ctx.model, priority=ctx.cls, enqueued_at=ctx.enq_wall, deadline_at=ctx.deadline_wall,
+            waited_ms=waited * 1000, ran_ms=None if ran is None else ran * 1000, tokens_out=ctx.tokens if (stage == "running" and ctx.stream) else None,
+            http_status=http_status, detail=detail, host=self.host))
+
+    # ------------------------------------------------------------------ accounting
+    def _rejected(self, q, label, reason):
+        self.metrics.inc("dispatcher_requests_rejected_total", queue=q.name, reason=reason)
+        self.metrics.inc("dispatcher_client_requests_total", queue=q.name, client=label, outcome="rejected")
+
+    def _record(self, ctx, service_s):
+        m, q = self.metrics, ctx.q
+        outcome = ctx.outcome
+        if outcome == "served":
+            m.inc("dispatcher_requests_served_total", queue=q.name, priority=str(ctx.cls))
+            m.inc("dispatcher_client_requests_total", queue=q.name, client=ctx.label, outcome="served")
+        elif outcome.startswith("dropped:"):
+            m.inc("dispatcher_requests_dropped_total", queue=q.name, reason=outcome[8:])
+            m.inc("dispatcher_client_requests_total", queue=q.name, client=ctx.label, outcome="dropped")
+        else:
+            m.inc("dispatcher_client_requests_total", queue=q.name, client=ctx.label, outcome="error")
+        if service_s is not None:
+            m.observe("dispatcher_service_seconds", service_s, SERVICE_BUCKETS, queue=q.name)
+            m.observe("dispatcher_request_total_seconds", (ctx.ticket.wait_s or 0.0) + service_s, TOTAL_BUCKETS, queue=q.name)
+        numbers = None
+        try:                                             # bookkeeping must never touch the request that is already answered
+            numbers = self._speed(ctx)
+        except Exception:
+            log.exception("request speed accounting failed")
+        try:
+            self._log_request(ctx, service_s, numbers)
+        except Exception:
+            log.exception("request log row failed")
+        log.info("queue=%s client=%s prio=%d wait=%.3fs service=%s status=%s outcome=%s stream=%d%s",
+                 q.name, ctx.cid, ctx.cls, ctx.wait_s, f"{service_s:.3f}s" if service_s is not None else "-",
+                 ctx.status or "-", outcome, ctx.stream, self._speed_text(numbers))

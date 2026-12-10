@@ -1,0 +1,37 @@
+function intEnv(env, k, d, lo, hi) { const n = Number(env[k]); return Number.isFinite(n) && n > 0 ? Math.min(hi, Math.max(lo, Math.floor(n))) : d; }
+function configFilePath(env) { return env.AXIWORKER_CONFIG !== undefined ? String(env.AXIWORKER_CONFIG) : path.join(os.homedir(), '.config', 'axiworker', 'config.json'); }
+// The file steers where files may be read from and where the key goes, so it is only trusted when it is a regular file reached
+// without a final symlink, owned by this user, and not writable by group or others. Returns {data, issue}; a missing file is no issue.
+function loadConfigFile(env) {
+  const p = configFilePath(env); if (!p) return { data: {} };
+  let fd;
+  try { fd = fs.openSync(p, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0)); }
+  catch (e) { return e.code === 'ENOENT' || e.code === 'ENOTDIR' ? { data: {} } : { data: {}, issue: e.code === 'ELOOP' ? 'is a symlink' : `cannot be opened (${e.code})` }; }
+  try {
+    const st = fs.fstatSync(fd);
+    if (!st.isFile()) return { data: {}, issue: 'is not a regular file' };
+    if (process.getuid && st.uid !== process.getuid()) return { data: {}, issue: 'is not owned by the current user' };
+    if (st.mode & 0o022) return { data: {}, issue: 'is writable by group or others (chmod 600 it)' };
+    if (st.size > 65536) return { data: {}, issue: 'is larger than 64 KB' };
+    let j; try { j = JSON.parse(fs.readFileSync(fd, 'utf8')); } catch { return { data: {}, issue: 'is not valid JSON' }; }
+    return j && typeof j === 'object' && !Array.isArray(j) ? { data: j } : { data: {}, issue: 'is not a JSON object' };
+  } finally { try { fs.closeSync(fd); } catch {} }
+}
+const readConfigFile = (env) => loadConfigFile(env).data;   // {url, model, key_file, roots, deny, ctx_chars}; untrusted or invalid = empty
+const expandHome = (p) => (p === '~' || String(p).startsWith('~/') ? path.join(os.homedir(), String(p).slice(1)) : String(p));
+function realOrNull(p) { try { return fs.realpathSync(p); } catch { return null; } }
+// Roots that would open far more than a project are dropped: system dirs, shared dirs, the home dir and anything above it.
+const BROAD_ROOTS = ['/', '/home', '/media', '/mnt', '/tmp', '/var', '/var/tmp', '/dev/shm', '/run', '/etc', '/usr', '/boot', '/bin', '/sbin', '/lib', '/proc', '/sys', '/dev', '/root'];
+function rootProblem(real) {
+  if (BROAD_ROOTS.includes(real)) return 'is a system or shared directory, too broad';
+  if (homes().some((h) => within(h, real))) return 'is the home directory or contains it, too broad (name a project directory instead)';
+  return null;
+}
+// A key file named by the config file must live in a directory that is meant for it.
+function keyFileAllowed(v) {
+  const dirs = ['/etc/axiworker', ...homes().map((h) => path.join(h, '.config', 'axiworker'))];
+  const okPath = (x) => dirs.some((d) => within(x, d));
+  const abs = path.resolve(expandHome(v)); if (!okPath(abs)) return false;
+  const real = realOrNull(abs); if (real) return okPath(real);
+  try { fs.lstatSync(abs); return false; } catch { return true; }   // exists but does not resolve (dangling symlink): no; simply absent: fine
+}

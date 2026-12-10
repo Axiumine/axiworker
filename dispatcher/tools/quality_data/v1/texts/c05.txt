@@ -1,0 +1,96 @@
+class QueueFull(Exception):
+    def __init__(self, reason: str, retry_after: int):
+        super().__init__(reason)
+        self.reason = reason
+        self.retry_after = retry_after
+
+
+@dataclass
+class Policy:
+    max_queue: int = 200
+    class_max_queue: dict = field(default_factory=dict)   # {3: 100}: a class may not hold more than this many queued tickets
+    class2_every: int = 4
+    burst_max_requests: int = 4
+    burst_max_seconds: float = 10.0
+    burst_overdue_factor: float = 2.0
+    burst_grace_s: float = 0.25
+    burst_follow_window_s: float = 2.0
+    initial_service_s: float = 5.0
+    parallel: int = 1                       # requests in flight at once (= llama-server -np); 1 = one at a time, with bursts
+    client_max_queue: int | None = None     # queued tickets of one client (None = no cap)
+    key_max_queue: int | None = None        # queued tickets of one owner (None = no cap)
+
+
+class Ticket:
+    __slots__ = ("seq", "client", "owner", "cls", "enq_at", "deadline_at", "on_event", "state", "timer", "started_at", "wait_s", "service_s")
+
+    def __init__(self, seq, client, cls, enq_at, deadline_at, on_event, owner=None):
+        self.seq = seq
+        self.client = client
+        self.owner = owner
+        self.cls = cls
+        self.enq_at = enq_at
+        self.deadline_at = deadline_at
+        self.on_event = on_event      # called once with "run", "expired" or "shutdown"
+        self.state = QUEUED
+        self.timer = None
+        self.started_at = None
+        self.wait_s = None
+        self.service_s = None
+
+
+class _Burst:
+    __slots__ = ("client", "cls", "count", "start", "holding_until", "hold_timer")
+
+    def rows_of(self, conn, client_id, limit):
+        """The newest rows of one client."""
+        cur = conn.cursor()
+        cur.execute("SELECT ts, status, wait_ms FROM request_log WHERE client_id = %s ORDER BY ts DESC LIMIT %s", (client_id, limit))
+        return cur.fetchall()
+
+    def __init__(self, client, cls, start):
+        self.client = client
+        self.cls = cls
+        self.count = 1
+        self.start = start
+        self.holding_until = None
+        self.hold_timer = None
+
+
+class QueueScheduler:
+    def __init__(self, name, policy, now, call_later, hook=None):
+        self.name = name
+        self.policy = policy
+        self.now = now
+        self.call_later = call_later          # call_later(delay, callback) -> handle with .cancel()
+        self.hook = hook or (lambda event, **kw: None)
+        self.classes = {c: {} for c in CLASSES}       # class -> {client: deque-like list of tickets, oldest first}
+        self.last_turn = {c: {} for c in CLASSES}     # class -> {client: turn number of its last dispatch}
+        self.entry = {c: {} for c in CLASSES}         # class -> {client: place in the round} of waiting clients that were never served
+        self.by_client = {}                           # client -> queued tickets
+        self.by_owner = {}                            # owner (key file) -> queued tickets
+        self.turn = 0
+        self.streak = 0                               # class-1 dispatches since the last class-2 dispatch while class 2 waited
+        self.running = []                             # tickets in flight, oldest first (at most policy.parallel)
+        self.burst = None
+        self.avg_service = None
+        self.last_done = {}                           # client -> time its last request finished
+        self.follows = {}                             # client -> True when its last request came soon after the previous answer
+        self.closed = False
+        self._seq = itertools.count(1)
+
+    # ------------------------------------------------------------------ read-only views
+    @property
+    def in_flight(self):
+        """The oldest running ticket, or None when nothing runs (with parallel = 1: the one running ticket)."""
+        return self.running[0] if self.running else None
+
+    def in_flight_count(self):
+        return len(self.running)
+
+    def queued(self, cls=None):
+        classes = CLASSES if cls is None else (cls,)
+        return sum(len(q) for c in classes for q in self.classes[c].values())
+
+    def waiting_clients(self, cls):
+        return len(self.classes[cls])

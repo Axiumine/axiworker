@@ -1,0 +1,82 @@
+    def load(self, strict=False):
+        entries, sigs = [], {}
+        for g in self.groups:
+            sigs[g.path] = self._sig(g.path)
+            try:
+                with open(g.path, "r", encoding="utf-8") as f:
+                    lines = f.read().splitlines()
+                st = os.stat(g.path)
+            except (OSError, UnicodeDecodeError) as e:
+                log.error("key file %s cannot be read (%s): no keys from it", g.path, getattr(e, "strerror", None) or type(e).__name__)
+                continue
+            n = 0
+            for i, line in enumerate(lines, 1):
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if len(line) < MIN_KEY_LEN or re.search(r"\s", line):
+                    msg = f"{g.path} line {i}: a key needs at least {MIN_KEY_LEN} characters and no spaces"
+                    if strict:
+                        raise ConfigError(msg)
+                    log.error("%s (line ignored)", msg)
+                    continue
+                entries.append((hashlib.sha256(line.encode("utf-8")).digest(), g))
+                n += 1
+            if n == 0:
+                log.warning("key file %s holds no key: every key from it is revoked", g.path)
+            if st.st_mode & 0o007:
+                log.warning("key file %s can be read by other users; chmod 600 it", g.path)
+        if strict and not entries:
+            raise ConfigError("the key files hold no usable key")
+        if not entries:
+            log.error("no key is valid any more: every request will be refused")
+        self.entries, self.sigs = entries, sigs
+
+    def check(self, token):
+        """The key group of a valid key, else None."""
+        digest = hashlib.sha256(token.encode("utf-8", "replace")).digest()
+        found = None
+        for d, g in self.entries:                   # no early exit: the time does not depend on which key matched
+            if hmac.compare_digest(digest, d) and found is None:
+                found = g
+        return found
+
+    def reload_if_changed(self, min_interval=5.0):
+        now = time.monotonic()
+        if now - self.last_check < min_interval:
+            return
+        self.last_check = now
+        if all(self._sig(g.path) == self.sigs.get(g.path) for g in self.groups):
+            return
+        self.load(strict=False)
+        log.info("key files reloaded")
+
+
+# ---------------------------------------------------------------------- runtime state of a queue
+class QueueRt:
+    def __init__(self, cfg, app, loop):
+        self.cfg = cfg
+        self.name = cfg.name
+        self.app = app
+        self.upstream = Upstream(cfg.name, cfg.host, cfg.port, cfg.key_file, cfg.connect_timeout_s)
+        c = app.cfg
+        policy = Policy(max_queue=cfg.max_queue, class_max_queue=cfg.class_max_queue, class2_every=c.class2_every,
+                        burst_max_requests=c.burst_max_requests, burst_max_seconds=c.burst_max_seconds,
+                        burst_overdue_factor=c.burst_overdue_factor, burst_grace_s=c.burst_grace_s,
+                        burst_follow_window_s=c.burst_follow_window_s,
+                        initial_service_s=cfg.initial_service_s, parallel=cfg.parallel,
+                        client_max_queue=cfg.client_max_queue, key_max_queue=cfg.key_max_queue)
+        self.sched = QueueScheduler(cfg.name, policy, loop.time, loop.call_later, hook=self._hook)
+
+    def _hook(self, event, **kw):
+        m = self.app.metrics
+        if event == "granted":
+            m.observe("dispatcher_queue_wait_seconds", kw["wait_s"], WAIT_BUCKETS, queue=self.name, priority=str(kw["cls"]))
+        elif event == "burst_continue":
+            m.inc("dispatcher_burst_continued_total", queue=self.name)
+        elif event == "burst_end":
+            m.inc("dispatcher_burst_cut_total", queue=self.name, reason=kw["reason"])
+
+
+# ---------------------------------------------------------------------- the server
+class Dispatcher:

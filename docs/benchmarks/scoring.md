@@ -2,7 +2,7 @@
 
 The speed tables in this folder say how fast a model answers. They say nothing about whether the answers are good. A fast model that misses half of the real problems is worse than no worker at all, because the agent trusts a quiet `no`. So every model also gets a quality score, from tests we wrote for the jobs the Axiworker really does.
 
-Status: the method below is fixed; the scoring tool (`dispatcher/tools/quality_bench.py`) and the first scores are being built. No quality number is published until the tool and its data are in the repository, so anybody can rerun it.
+Status: the scoring tool is `dispatcher/tools/quality_bench.py`, its items are in `dispatcher/tools/quality_data/v1/`, and the first scores are in the model pages of this folder and in the [index](README.md#quality-of-the-answers). Anybody can rerun them. The tool, the dataset v1 (items and answers) and the first runs were written by Fable 5.2. The answers of dataset v1 were written before any model saw an item, and still need a review by a person: until then the scores are provisional.
 
 ## The jobs
 
@@ -36,17 +36,35 @@ All with temperature 0, the same prompts for every model, the same items in the 
 **Checklist (yes/no).** Items are real code, diffs and log chunks with a known answer for each question, with the problem planted in about half of them.
 - Recall of `yes`: of the items that really have the problem, how many got `yes` (an `unsure` counts as a catch, a `no` as a miss).
 - Precision of `yes`: of the `yes` answers, how many were right.
-- `unsure` rate, and how often the same question gets a different answer when asked twice.
-- Mistakes by question length and by text length (the speed tests use about 3,000 tokens, real files are longer).
+- `unsure` rate, and how often the same question gets a different answer when asked twice (the whole list is asked a second time after the first).
+- Mistakes (a missed `yes`, or a `yes` that was wrong) by question length, by text length and by kind of text (code, diff, log).
+- An answer that cannot be read is an error, as in the client: not a catch, not a `yes`, counted on its own.
+- A `no` with a text in its evidence field is counted too: the prompt asks for an empty one, and the client drops it. It says how well a model follows the answer format, and a model that describes the problem there and still answers `no` hides it.
 
 **Classify.** Accuracy and the confusion between labels, on labelled issues, commit messages and log lines.
 
 **Summarize.** No judge model, so the score is the same on every rerun:
 - Planted-fact recall: N facts (a failing test name, an error code, a file name, a number) are in the source; we count by string match how many are in the summary.
-- Invention rate: names, numbers and file names in the summary that are not in the source.
-- Length: within the word limit asked for.
+- Invention rate: names, numbers and file names in the summary that are not in the source. A number counts when it has two digits or more (a count such as "3 tests failed" is often right and not written in the source); a name counts when it is not a plain word: a file name, a path, `snake_case`, `camelCase`, a dotted name, a word with digits. A line reference such as `L120` is the citation the prompt asks for and is not counted.
+- Length: within the word limit asked for. A summary more than 1.3 times over the limit is cut by the client, and the facts are counted on what is left, as the big model would get it.
 
 **Other jobs the big model may hand over** (extract one field, find the line that says X, say "not found" when it is not there) are scored like the checklist. The "not found" items matter most: a small model that always finds something is dangerous.
+- The question asks for one value and for the reply `NOT FOUND` when the text does not hold it. An item whose text does not hold the answer is right when the model says so, and wrong when it gives a value.
+- Any plain "the text does not say" counts, not only the exact reply: nothing was invented, and that is what the measure is about. The report also says how often the exact reply came.
+- Controls: some items do hold the answer, and are right when the value is in the reply. A model that always says `NOT FOUND` does not win.
+
+## How it is run
+
+`quality_bench.py` sends every item with the prompts of the real client (`mcp/lib/lwlib.cjs`: the same system text, the same data block with line numbers, the same answer format and the same parsing; a test fails when the two drift apart), one request at a time, to its own `llama-server` with one slot and a context of 4,096 tokens, or to a server you started (`--attach`). Never to the live worker.
+
+```
+python3 -I dispatcher/tools/quality_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --out quality.json
+python3 -I dispatcher/tools/quality_bench.py --attach http://127.0.0.1:8100 --request-model NAME --engine-name vLLM --quantization BF16 --out quality.json
+```
+
+A model that thinks before it answers spends the client's answer tokens (220 for a check) on its thoughts and returns an empty answer. The worker would get the same, so the test counts these as failed requests ("empty"), and the scores show it. Such a model is scored a second time with thinking off (`--engine-arg=--reasoning --engine-arg=off` for llama.cpp; the arguments are written to the report), as its own chapter.
+
+The report (`format` 1, `kind` quality) holds the scores, the ids of the items that went wrong, the dataset version with the SHA-256 of its files, the GPU or CPU, the engine version and the names you gave. It holds no host name, path, address or key, and no text a model wrote; `--answers-out FILE` keeps the raw answers for a person who checks the scoring. Copy the report to `docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-quality.json` and run `bench_page.py`: the scores appear in the model's page, beside the speed tables.
 
 ## How to read a score
 
@@ -57,5 +75,5 @@ All with temperature 0, the same prompts for every model, the same items in the 
 ## Rules for the items
 
 - Metadata only in the published data: items come from this public repository or are written for the test. No private code, logs, keys or personal text, ever.
-- Every item has its answer written down before any model sees it, and the answer is reviewed by a person.
+- Every item has its answer written down before any model sees it, and the answer is reviewed by a person. Each item names its source (a path of this repository, the command whose output it is, or "written for the test").
 - New items are welcome as pull requests, with the answer and where the text comes from. Items are never changed after a model has been scored on them: they are added in a new version of the set, and the version is in every report.

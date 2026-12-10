@@ -1,8 +1,10 @@
 """The pages of docs/benchmarks/ are generated from their data files by dispatcher/tools/bench_page.py: this test fails when one differs.
 
 It also checks the generator on a small fixture with two quantizations and two engines (no GPU, no network), so a contributor's result with a
-new quantization, engine or slot count is rendered in the right place.
+new quantization, engine or slot count is rendered in the right place. A quality report of dispatcher/tools/quality_bench.py (made here with
+that script's own scoring functions, so the page and the script agree on the fields) becomes a quality section beside the speed tables.
 """
+import importlib.util
 import json
 import os
 import subprocess
@@ -35,6 +37,26 @@ def attach_report(model, quant, engine, mode, clients=(1, 2, 4), vram=None, sett
                                  "avg_answer_tokens": 160, "answer_tok_per_s_total": 80 * c}
     return {"format": 1, "hardware": {"gpu": "Test GPU", "gpu_memory": "8192 MiB", "driver": "1.0", "engine_version": "9.9.9"}, "model": model, "quantization": quant,
             "engine": engine, "mode": mode, "date": "2026-01-02", "note": "attach fixture", "attached": True, "settings": settings, "prompt_cache": "engine default", "runs": [run]}
+
+
+def quality_report(model, quant, engine, date="2026-01-03"):
+    """What quality_bench.py writes, from hand-made answers scored by its own functions."""
+    spec = importlib.util.spec_from_file_location("quality_bench", os.path.join(REPO, "dispatcher", "tools", "quality_bench.py"))
+    qb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(qb)
+    items = [{"id": "A", "kind": "code", "text": "x" * 100, "questions": [{"q": "One?", "answer": "yes"}, {"q": "Two?", "answer": "no"}]},
+             {"id": "B", "kind": "log", "text": "y" * 7000, "questions": [{"q": "Three?", "answer": "yes"}, {"q": "Four?", "answer": "yes"}, {"q": "Five?", "answer": "no"}]}]
+    c = qb.score_checklist(items, {"A.1": "yes", "A.2": "yes", "B.1": "unsure", "B.2": "no", "B.3": "no"}, {"A.1": "yes", "A.2": "no", "B.1": "unsure", "B.2": "no", "B.3": "no"}, {"B.2"})
+    sets = [{"id": "kinds", "labels": ["a", "b"], "items": [{"id": "k1", "label": "a"}, {"id": "k2", "label": "a"}, {"id": "k3", "label": "b"}, {"id": "k4", "label": "b"}]}]
+    k = qb.score_classify(sets, {"k1": "a", "k2": "a", "k3": "b", "k4": "unsure"})
+    src = "The test test_alpha failed with error E42 in file run.py after 120 seconds."
+    sm = qb.score_summaries([{"id": "s1", "text": src, "instruction": "Why?", "max_words": 20, "facts": [["test_alpha"], ["E42"], ["run.py"], ["120"]]}],
+                            {"s1": "test_alpha failed (E42) in runner.py after 120 s"})
+    n = qb.score_notfound([{"id": "n1", "present": False}, {"id": "n2", "present": False}, {"id": "n3", "present": True, "answer": ["60"]}], {"n1": "NOT FOUND", "n2": "30", "n3": "60"})
+    return {"format": 1, "kind": "quality", "dataset": "v1", "dataset_sha256": "0" * 64, "date": date,
+            "hardware": {"gpu": "Test GPU", "gpu_memory": "8192 MiB", "driver": "1.0", "engine_version": "build 1"}, "model": model, "quantization": quant, "engine": engine,
+            "context": 4096, "checklist": c, "classify": k, "summarize": sm, "notfound": n,
+            "run": {"requests": 18, "seconds": 3, "failed_requests": {}, "largest_prompt_tokens": 900, "answer_format": "json_schema"}}
 
 
 class BenchPagesTest(unittest.TestCase):
@@ -172,6 +194,105 @@ class BenchPagesTest(unittest.TestCase):
             open(os.path.join(root, "featured.txt"), "w").write("m1\n")
             self.assertEqual(self.run_tool(root, "--readme", readme).returncode, 0)
             self.assertIn("Model One", open(readme).read())
+
+    def quality_fixture(self, d, only=False):
+        """fixture() plus a quality report in the Q1_0 llama.cpp chapter, and one for an engine build that has no speed run (Q1_0, "newer build")."""
+        root = self.fixture(d)
+        dd = os.path.join(root, "m1", "data", "gpu-a", "Q1_0")
+        if not only:
+            with open(os.path.join(dd, "llama-cpp-quality.json"), "w") as f:
+                json.dump(quality_report("Model One", "Q1_0", "llama.cpp"), f)
+        with open(os.path.join(dd, "newer-quality.json"), "w") as f:
+            json.dump(quality_report("Model One", "Q1_0", "newer build"), f)
+        with open(os.path.join(root, "README.md"), "w") as f:
+            f.write("# Index\n<!-- bench-table:start -->\n<!-- bench-table:end -->\n\n## Quality\n<!-- quality-table:start -->\n<!-- quality-table:end -->\nend\n")
+        return root
+
+    def test_a_quality_report_is_a_quality_section_beside_the_speed_tables(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.quality_fixture(d)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            page = open(os.path.join(root, "m1", "gpu-a.md")).read()
+            chapter = page[page.index("## Q1_0, llama.cpp\n"):page.index("## Q1_0, newer build")]
+            for part in ("### Yes/no checks", "### GPU memory (VRAM)", "### Quality", "dataset v1 of `dispatcher/tools/quality_bench.py`, run on 2026-01-03", "[scoring.md](../scoring.md)",
+                         "| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 66.7% (2 of 3) |",
+                         "| Checklist | precision of `yes`: the flags that were right | 50.0% (1 of 2) |", "| Checklist | `unsure` answers | 20.0% (1 of 5) |",
+                         "| Checklist | another answer when asked twice (lower is better) | 20.0% (1 of 5) |", "| Classify | right label | 75.0% (3 of 4) |",
+                         "| Summarize | planted facts kept | 75.0% (3 of 4) |", "| Summarize | names and numbers that are not in the source (lower is better) | 25.0% (1 of 4) |",
+                         "| Summarize | within the word limit | 1 of 1 |", "| Not found | said so when the text did not hold the answer | 50.0% (1 of 2) |",
+                         "| Not found | right value when the text held it | 100.0% (1 of 1) |",
+                         "by kind of text: code 50.0% (1 of 2), log 33.3% (1 of 3); by length of the text: under 3,000 characters 50.0% (1 of 2), over 6,000 characters 33.3% (1 of 3).",
+                         "1 of 2 `no` answers came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).", "Right labels by set: kinds 75.0% (3 of 4).",
+                         "18 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. No request failed.",
+                         "- **Quality (dataset v1):** recall of `yes` 66.7%, precision of `yes` 50.0%, right label 75.0%, planted facts kept 75.0%, invented 25.0%, said \"not found\" when it was not there 50.0%.",
+                         "- [`data/gpu-a/Q1_0/llama-cpp-quality.json`](data/gpu-a/Q1_0/llama-cpp-quality.json)"):
+                self.assertIn(part, chapter)
+            self.assertLess(chapter.index("### GPU memory (VRAM)"), chapter.index("### Quality"))   # after the speed tables, before the raw data
+            self.assertLess(chapter.index("### Quality"), chapter.index("### Raw data"))
+            other = page[page.index("## Q2_0, llama.cpp\n"):]
+            self.assertNotIn("### Quality", other)   # a chapter without a quality file is as before
+            model = open(os.path.join(root, "m1", "README.md")).read()
+            self.assertIn("| GPU | Quantization | Engine | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |", model)
+            self.assertIn("| Test GPU | Q1_0 | llama.cpp | v1 | 66.7% | 50.0% | 75.0% | 75.0% | 25.0% | 50.0% | [gpu-a](gpu-a.md#q1_0-llamacpp) |", model)
+            index = open(os.path.join(root, "README.md")).read()
+            self.assertIn("| Model One | Q1_0 | llama.cpp | Test GPU | v1 | 66.7% | 50.0% | 75.0% | 75.0% | 25.0% | 50.0% | [page](m1/gpu-a.md#q1_0-llamacpp) |", index)
+            self.assertIn("| Model One | Q1_0 | newer build | Test GPU | v1 |", index)
+            self.assertTrue(index.endswith("<!-- quality-table:end -->\nend\n"))
+            self.assertEqual(self.run_tool(root, "--check").returncode, 0)
+            first = {f: open(os.path.join(root, f)).read() for f in ("README.md", "m1/README.md", "m1/gpu-a.md")}
+            self.run_tool(root)
+            self.assertEqual(first, {f: open(os.path.join(root, f)).read() for f in first})
+
+    def test_a_quality_report_without_a_speed_run_is_a_chapter_of_its_own(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.quality_fixture(d)
+            dd = os.path.join(root, "m2", "data", "cpu-b", "I2_S")   # a model that has a quality report and nothing else
+            os.makedirs(dd)
+            rep = quality_report("Model Two", "I2_S", "cpu engine")
+            rep["hardware"] = {"gpu": "Test CPU (CPU, 8 threads)", "gpu_memory": "64 GiB RAM", "driver": "-", "cpu_only": True, "engine_version": "v2"}
+            rep["checklist"]["asked_twice"] = 0   # asked once: no row for the second answer
+            rep["run"]["failed_requests"] = {"context": 2, "http 500": 1}
+            rep["engine_args"] = "--reasoning off"
+            rep["note"] = "the chat template of this file | drops the system message"
+            with open(os.path.join(dd, "cpu-engine-quality.json"), "w") as f:
+                json.dump(rep, f)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            page = open(os.path.join(root, "m1", "gpu-a.md")).read()
+            self.assertIn("[Q1_0, newer build](#q1_0-newer-build)", page)
+            chapter = page[page.index("## Q1_0, newer build"):page.index("## Q2_0, llama.cpp\n")]
+            for part in ("| Speed | not measured with this engine build: this chapter has the quality scores only |", "one slot, context 4096 tokens", "### In short\n\n- **Quality (dataset v1):**",
+                         "### Quality", "- [`data/gpu-a/Q1_0/newer-quality.json`](data/gpu-a/Q1_0/newer-quality.json)"):
+                self.assertIn(part, chapter)
+            for part in ("### Yes/no checks", "### GPU memory (VRAM)", "yesno.json"):
+                self.assertNotIn(part, chapter)
+            index = open(os.path.join(root, "README.md")).read()
+            speed = index[:index.index("## Quality")]
+            self.assertNotIn("newer build", speed)   # no speed row for it
+            self.assertNotIn("Model Two", speed)
+            self.assertIn("| Model Two | I2_S | cpu engine | Test CPU (CPU, 8 threads) | v1 |", index)
+            two = open(os.path.join(root, "m2", "cpu-b.md")).read()
+            self.assertIn("# Model Two on Test CPU (CPU, 8 threads)", two)
+            self.assertIn("Requests that failed: context 2, http 500 1.", two)
+            self.assertIn("one slot, context 4096 tokens, started with `--reasoning off` |", two)
+            self.assertIn("answer format `json_schema`, context 4096 tokens, started with `--reasoning off`.", two)
+            self.assertNotIn("thinks first", two)
+            self.assertIn("**Note:** the chat template of this file / drops the system message\n\n| Job | Measure | Score |", two)
+            self.assertNotIn("another answer when asked twice", two)
+            model = open(os.path.join(root, "m2", "README.md")).read()
+            self.assertNotIn("requests/s", model)   # no speed table without a speed run
+            self.assertIn("| Test CPU (CPU, 8 threads) | I2_S | cpu engine | v1 |", model)
+            self.assertEqual(self.run_tool(root, "--check").returncode, 0)
+
+    def test_an_index_without_the_quality_markers_keeps_its_text(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.quality_fixture(d)
+            with open(os.path.join(root, "README.md"), "w") as f:
+                f.write("# Index\n<!-- bench-table:start -->\n<!-- bench-table:end -->\nno quality block here\n")
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            index = open(os.path.join(root, "README.md")).read()
+            self.assertTrue(index.endswith("no quality block here\n"))
+            self.assertNotIn("Recall of yes", index)
+            self.assertIn("### Quality", open(os.path.join(root, "m1", "gpu-a.md")).read())
 
     def test_check_fails_when_a_page_is_out_of_date_and_a_run_fixes_it(self):
         with tempfile.TemporaryDirectory() as d:

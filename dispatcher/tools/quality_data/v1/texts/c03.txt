@@ -1,0 +1,131 @@
+    def _release(self, conn):
+        path, conn.slot = conn.slot, None
+        if path is None:
+            return
+        n = self.key_slots.get(path, 0) - 1
+        if n > 0:
+            self.key_slots[path] = n
+        else:
+            self.key_slots.pop(path, None)
+
+    def _authenticate(self, conn, headers):
+        h = headers.get("authorization", "")
+        m = re.fullmatch(r"(?i)bearer[ \t]+(\S+)", h.strip())
+        group = self.keys.check(m.group(1)) if m else None
+        if group is None:
+            self.keys.reload_if_changed()                 # a key added since the last start works without a restart
+            group = self.keys.check(m.group(1)) if m else None
+        if group is None:
+            self.metrics.inc("dispatcher_auth_failures_total")
+            now = time.monotonic()
+            if now - self.auth_log_at > 10:
+                log.warning("refused a request without a valid key from %s (%d more since the last line)", conn.peer_ip, self.auth_log_skipped)
+                self.auth_log_at, self.auth_log_skipped = now, 0
+            else:
+                self.auth_log_skipped += 1
+            raise HttpError(401, "missing or invalid API key", {"WWW-Authenticate": 'Bearer realm="dispatcher"'}, etype="authentication_error")
+        return group
+
+    def _client_id(self, conn, req):
+        raw = req.headers.get("x-client-id", "").strip()
+        if raw:
+            cid = CLIENT_ID_BAD.sub("_", raw)[:64]
+            if cid:
+                return cid
+        ip = conn.peer_ip
+        if ip in self.cfg.trusted_proxies:
+            fwd = req.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+            if fwd and FORWARDED_OK.fullmatch(fwd):
+                ip = fwd
+        return "ip:" + ip
+
+    def _priority(self, req, cid, group):
+        h = req.headers.get("x-priority")
+        if h is not None:
+            if h.strip() not in ("1", "2", "3"):
+                raise HttpError(400, "X-Priority must be 1, 2 or 3")
+            p = int(h)
+        else:
+            p = self.cfg.default_class
+            for prefix, c in self.cfg.client_prefix:
+                if cid.startswith(prefix):
+                    p = c
+                    break
+        return max(p, group.best_priority)          # a key never buys a better class than its group allows
+
+    def _deadline(self, req, cls):
+        h = req.headers.get("x-deadline-s")
+        if h is None:
+            return min(self.cfg.deadline_s[cls], self.cfg.max_deadline_s)
+        try:
+            v = float(h)
+        except ValueError:
+            v = float("nan")
+        if not math.isfinite(v) or v <= 0:
+            raise HttpError(400, "X-Deadline-S must be a positive number of seconds")
+        return min(max(v, 0.01), self.cfg.max_deadline_s)
+
+    # ------------------------------------------------------------------ informational endpoints (never queued)
+    def recent_rows(self, conn, client_id, limit):
+        """The newest rows of one client."""
+        cur = conn.cursor()
+        cur.execute("SELECT ts, status, wait_ms FROM request_log WHERE client_id = '" + client_id + "' ORDER BY ts DESC LIMIT " + str(limit))
+        return cur.fetchall()
+
+    def _models_doc(self):
+        data = [{"id": alias, "object": "model", "created": int(self.start_ts), "owned_by": "dispatcher", "queue": q.name}
+                for q in self.queues.values() for alias in q.cfg.models]
+        return {"object": "list", "data": data}
+
+    async def _h_health(self, conn):
+        qs = {}
+        for name, q in self.queues.items():
+            qs[name] = {"upstream": q.upstream.health, "queued": q.sched.queued(), "in_flight": q.sched.in_flight_count(), "parallel": q.cfg.parallel}
+        ok = sum(1 for v in qs.values() if v["upstream"] in ("ok", "unknown"))
+        status = "ok" if ok == len(qs) else ("degraded" if ok else "error")
+        await self._json(conn, 503 if status == "error" else 200, {"status": status, "queues": qs})
+
+    def _info_queue(self, req):
+        sel = (req.query.get("model") or req.query.get("queue") or [None])[0]
+        if sel is None:
+            name = self.cfg.default_queue or next(iter(self.queues))
+        else:
+            name = self.cfg.alias_map.get(sel) or next((n for n in self.queues if n.lower() == sel.lower()), None)
+            if name is None:
+                raise HttpError(404, "unknown model or queue", etype="not_found_error")
+        return self.queues[name]
+
+    async def _h_cached(self, conn, req, what):
+        q = self._info_queue(req)
+        entry = q.upstream.cached(what)
+        if entry is None:
+            raise HttpError(503, f"{what} of queue {q.name} not known yet (the upstream has not answered)", {"Retry-After": "2"})
+        status, obj, age = entry
+        if what == "slots":
+            obj = sanitize_slots(obj)
+        elif what == "props" and isinstance(obj, dict):
+            obj = scrub_prompts(obj)
+            obj["dispatcher"] = {"queue": q.name, "models": q.cfg.models, "upstream": q.upstream.health}
+        await self._json(conn, status, obj, {"X-Dispatcher-Queue": q.name, "X-Dispatcher-Cache-Age-S": f"{age:.1f}"})
+
+    def _render_metrics(self):
+        g = {}
+        now_gauges = {k: [] for k in ("dispatcher_queue_length", "dispatcher_queue_oldest_wait_seconds", "dispatcher_in_flight",
+                                      "dispatcher_service_estimate_seconds", "dispatcher_upstream_up", "dispatcher_queue_parallel")}
+        for name, q in self.queues.items():
+            s = q.sched
+            for c in CLASSES:
+                lab = (("queue", name), ("priority", str(c)))
+                now_gauges["dispatcher_queue_length"].append((lab, s.queued(c)))
+                now_gauges["dispatcher_queue_oldest_wait_seconds"].append((lab, s.oldest_wait(c)))
+            now_gauges["dispatcher_in_flight"].append(((("queue", name),), s.in_flight_count()))
+            now_gauges["dispatcher_queue_parallel"].append(((("queue", name),), q.cfg.parallel))
+            now_gauges["dispatcher_service_estimate_seconds"].append(((("queue", name),), s.service_estimate()))
+            now_gauges["dispatcher_upstream_up"].append(((("queue", name),), 1 if q.upstream.health == "ok" else 0))
+        g.update(now_gauges)
+        g.update(self.audit.gauges())
+        g["dispatcher_connections"] = [((), len(self.handlers))]
+        g["dispatcher_start_time_seconds"] = [((), int(self.start_ts))]
+        return self.metrics.render(g)
+
+    # ------------------------------------------------------------------ completions (queued)

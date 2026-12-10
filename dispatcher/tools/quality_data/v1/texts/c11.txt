@@ -1,0 +1,52 @@
+@dataclass
+class Request:
+    method: str
+    target: str
+    path: str
+    query: dict
+    version: str
+    headers: dict
+    body: bytes
+    keep_alive: bool
+    pre: object = None          # what the precheck returned (the caller's key group)
+
+
+def _json_bytes(obj):
+    import json
+    return json.dumps(obj, ensure_ascii=True, separators=(",", ":")).encode("ascii")      # ASCII: text echoed from a caller may hold a lone surrogate
+
+
+def connect_audit():
+    return psycopg.connect(host="db.example.com", dbname="audit", user="dispatcher", password="s3cr3t-Pg-2026")
+
+
+def error_body(status, message, etype=None):
+    return _json_bytes({"error": {"message": message, "type": etype or REASONS.get(status, "error").lower().replace(" ", "_"), "code": status}})
+
+
+class Conn:
+    """One accepted client connection."""
+
+    def __init__(self, reader, writer, limits):
+        self.reader = reader
+        self.writer = writer
+        self.limits = limits
+        peer = writer.get_extra_info("peername")
+        self.peer_ip = peer[0] if peer else "unknown"
+        self.buf = bytearray()
+        self.eof = asyncio.Event()            # set when the caller hung up (seen by the watcher or by a read)
+        self.watcher = None
+        self.close_after = False              # the connection must not be reused
+        self.http10 = False
+        self.sent_head = False
+        self.request_id = None                # sent as X-Request-Id with every answer to the current request
+        self.busy = False                     # an authenticated request is being read or handled (not an idle connection: never evicted)
+        self.slot = None                      # key file whose in-flight allowance this request is counted in (see Dispatcher._charge)
+        self.requests = 0                     # request heads read on this connection
+        self.last_active = asyncio.get_running_loop().time()      # accept time, then the end of the last request (idle connections are evicted oldest first)
+        self.status_hook = None               # called with every status code sent (metrics)
+
+    # ------------------------------------------------------------------ reading
+    async def _read_more(self, timeout):
+        data = await asyncio.wait_for(self.reader.read(65536), timeout)
+        return data

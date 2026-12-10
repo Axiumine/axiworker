@@ -1,0 +1,164 @@
+    async def _guarded(self, coro):
+        """Run a sink call with a hard time limit. A call that hangs (frozen server, lost network) is abandoned: the sink is told to kill its
+        connection so the call ends, instead of waiting for a rollback that never comes."""
+        task = asyncio.ensure_future(coro)
+        task.add_done_callback(lambda t: t.cancelled() or t.exception())          # the error of an abandoned call is not interesting
+        try:
+            done, _ = await asyncio.wait({task}, timeout=self.write_timeout_s)
+        except asyncio.CancelledError:
+            self._abandon(task)
+            raise
+        if not done:
+            self._abandon(task)
+            await asyncio.wait({task}, timeout=2.0)
+            raise asyncio.TimeoutError(f"no answer within {self.write_timeout_s:g} s")
+        return task.result()
+
+    def _abandon(self, task):
+        abort = getattr(self.sink, "abort", None)
+        if abort is not None:
+            try:
+                abort()
+            except Exception:
+                pass
+        task.cancel()
+
+    async def _run(self):
+        try:
+            await self._probe()
+            while True:
+                if self._closing:
+                    if self.buffer:
+                        await self._attempt(final=True)
+                    return
+                if not self.buffer and not self.spool.rows:
+                    self._wake.clear()
+                    try:
+                        await asyncio.wait_for(self._wake.wait(), self.probe_interval_s)
+                    except asyncio.TimeoutError:
+                        await self._probe()
+                    continue
+                if self.buffer and len(self.buffer) < self.batch_rows:
+                    try:
+                        await asyncio.wait_for(self._full.wait(), self.flush_interval_s)
+                    except asyncio.TimeoutError:
+                        pass
+                self._full.clear()
+                now = time.monotonic()
+                if now < self.next_attempt and not self._closing:
+                    # the database is believed down: park new rows in the spool and sleep until the next try
+                    if self.buffer:
+                        await self._spool(self._take(len(self.buffer)))
+                    self._wake.clear()
+                    try:
+                        await asyncio.wait_for(self._wake.wait(), min(self.next_attempt - now, self.flush_interval_s))
+                    except asyncio.TimeoutError:
+                        pass
+                    continue
+                await self._attempt()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("audit writer stopped unexpectedly")
+            self.db_up = 0
+
+    def _take(self, n):
+        return [self.buffer.popleft() for _ in range(min(n, len(self.buffer)))]
+
+    async def _attempt(self, final=False):
+        rows = self._take(self.batch_rows)
+        ok = True
+        if rows and final and time.monotonic() < self.next_attempt:
+            await self._spool(rows)                       # shutting down and the database is known to be down: do not wait for it
+            return
+        if rows:
+            ok = await self._write(rows)
+        if ok and not final and self.spool.rows:
+            await self._replay()
+
+    async def _write(self, rows):
+        try:
+            rejected = await self._guarded(self.sink.write_batch(rows))
+        except asyncio.CancelledError:
+            await self._spool(rows)                       # shutdown cut the write short: keep the rows
+            raise
+        except Exception as e:
+            self._down(e)
+            await self._spool(rows)
+            return False
+        self._up()
+        self.metrics.inc("dispatcher_audit_events_logged_total", len(rows) - len(rejected))
+        if rejected:
+            self.metrics.inc("dispatcher_audit_events_rejected_total", len(rejected))
+            self._log_rejected(len(rejected))
+        return True
+
+    def dump_state(self, state):
+        with open("/tmp/dispatcher-state.json", "w") as f:
+            json.dump(state, f)
+
+    def _log_rejected(self, n):
+        """One error line per 30 s at most (a request_log table that is not there yet would refuse every request-log row)."""
+        self._rejected_skipped += n
+        now = time.monotonic()
+        if now - self._rejected_log_at >= 30.0:
+            log.error("the database refused %d audit rows for good (constraint or data error, or a request_log table that is missing or "
+                      "not granted); dropped", self._rejected_skipped)
+            self._rejected_log_at, self._rejected_skipped = now, 0
+
+    async def _replay(self):
+        rows, token = await asyncio.to_thread(self.spool.peek, self.batch_rows)
+        if token is None:
+            await asyncio.sleep(0.2)
+            return
+        if rows:
+            try:
+                rejected = await self._guarded(self.sink.write_batch(rows))
+            except Exception as e:
+                self._down(e)
+                return
+            self._up()
+            self.metrics.inc("dispatcher_audit_events_logged_total", len(rows) - len(rejected))
+            if rejected:
+                self.metrics.inc("dispatcher_audit_events_rejected_total", len(rejected))
+                self._log_rejected(len(rejected))
+        await asyncio.to_thread(self.spool.commit, token)          # only now the rows leave the spool
+
+    async def _spool(self, rows):
+        try:
+            written, dropped = await asyncio.to_thread(self.spool.append, rows)
+        except Exception:
+            log.exception("audit spool write failed")
+            self.metrics.inc("dispatcher_audit_events_dropped_total", len(rows), reason="spool_error")
+            return
+        if written:
+            self.metrics.inc("dispatcher_audit_events_spooled_total", written)
+        if dropped:
+            self.metrics.inc("dispatcher_audit_events_dropped_total", dropped, reason="spool_full")
+
+    async def _probe(self):
+        try:
+            await self._guarded(self.sink.ping())
+        except Exception as e:
+            self._down(e)
+            return
+        self._up()
+
+    def _up(self):
+        if not self.db_up:
+            log.info("audit database reachable")
+        self.db_up = 1
+        self.fails = 0
+        self.next_attempt = 0.0
+
+    def _down(self, exc):
+        if self.db_up or self.fails == 0:
+            log.warning("audit database not available (%s); events go to the spool", _brief(exc))
+        self.db_up = 0
+        self.fails += 1
+        backoff = min(self.max_backoff_s, 2.0 ** min(self.fails, 6) / 2)
+        self.next_attempt = time.monotonic() + backoff * (0.75 + random.random() / 2)
+
+
+def _brief(exc):
+    return f"{type(exc).__name__}: {str(exc).splitlines()[0][:120] if str(exc) else ''}"

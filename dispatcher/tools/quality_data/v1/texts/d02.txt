@@ -1,0 +1,128 @@
+diff --git a/dispatcher/scheduler.py b/dispatcher/scheduler.py
+--- a/dispatcher/scheduler.py
++++ b/dispatcher/scheduler.py
+@@ -1,4 +1,4 @@
+-"""Scheduling policy of one dispatcher queue (one queue = one model = one request in flight).
++"""Scheduling policy of one dispatcher queue (one queue = one model = `parallel` requests in flight, default 1).
+ 
+ Pure and single-threaded: no asyncio, no I/O. The clock and the timers are injected, so the asyncio server passes
+ `loop.time` and `loop.call_later`, and the unit tests pass a fake clock.
+@@ -10,7 +10,11 @@ Policy
+   That is round-robin by client. A client that was never served takes its place in the round at its arrival, as if it
+   had just been served: it goes behind every client that was served earlier and is already waiting (a fresh
+   X-Client-Id on every request therefore buys nothing).
+-- Bursts (prompt-cache friendly): the client that just got the slot keeps it for up to `burst_max_requests`
++- Parallel slots: with `parallel` = N (must equal llama-server -np) up to N tickets run at once. Each time a slot frees,
++  the next ticket is chosen with the same rules (classes, round-robin by client, deadlines) until all slots are busy.
++  A ticket that ends (done, aborted) frees only its own slot. N = 1 is the classic behaviour described below.
++- Bursts (prompt-cache friendly, only with parallel = 1: a burst reuses the prompt cache of the one slot): the client
++  that just got the slot keeps it for up to `burst_max_requests`
+   consecutive requests or `burst_max_seconds`, unless a higher class is due, or another client of the same class has
+   waited longer than its share (`burst_overdue_factor` x waiting clients x average service time). A client that sends
+   its next request right after the previous answer (the usual case: one request at a time per session) is covered by
+@@ -52,6 +56,7 @@ class Policy:
+     burst_grace_s: float = 0.25
+     burst_follow_window_s: float = 2.0
+     initial_service_s: float = 5.0
++    parallel: int = 1                       # requests in flight at once (= llama-server -np); 1 = one at a time, with bursts
+     client_max_queue: int | None = None     # queued tickets of one client (None = no cap)
+     key_max_queue: int | None = None        # queued tickets of one owner (None = no cap)
+ 
+@@ -100,7 +105,7 @@ class QueueScheduler:
+         self.by_owner = {}                            # owner (key file) -> queued tickets
+         self.turn = 0
+         self.streak = 0                               # class-1 dispatches since the last class-2 dispatch while class 2 waited
+-        self.in_flight = None
++        self.running = []                             # tickets in flight, oldest first (at most policy.parallel)
+         self.burst = None
+         self.avg_service = None
+         self.last_done = {}                           # client -> time its last request finished
+@@ -109,6 +114,14 @@ class QueueScheduler:
+         self._seq = itertools.count(1)
+ 
+     # ------------------------------------------------------------------ read-only views
++    @property
++    def in_flight(self):
++        """The oldest running ticket, or None when nothing runs (with parallel = 1: the one running ticket)."""
++        return self.running[0] if self.running else None
++
++    def in_flight_count(self):
++        return len(self.running)
++
+     def queued(self, cls=None):
+         classes = CLASSES if cls is None else (cls,)
+         return sum(len(q) for c in classes for q in self.classes[c].values())
+@@ -125,7 +138,8 @@ class QueueScheduler:
+         return self.avg_service if self.avg_service is not None else self.policy.initial_service_s
+ 
+     def retry_after(self):
+-        return max(1, min(30, math.ceil(2 * self.service_estimate())))
++        """Seconds a refused caller should wait: about two service times, shared by the parallel slots."""
++        return max(1, min(30, math.ceil(2 * self.service_estimate() / self.policy.parallel)))
+ 
+     # ------------------------------------------------------------------ API
+     def submit(self, client, cls, deadline_s, on_event, owner=None):
+@@ -285,10 +299,12 @@ class QueueScheduler:
+         return best
+ 
+     def _dispatch(self):
+-        if self.in_flight is not None or self.closed:
+-            return
+-        t = self._pick(self.now())
+-        if t is not None:
++        """Start tickets until every slot is busy or nothing (that may run now) waits."""
++        while not self.closed and len(self.running) < self.policy.parallel:
++            t = self._pick(self.now())
++            print("DEBUG", t)
++            if t is None:
++                return
+             self._grant(t)
+ 
+     def _grant(self, t):
+@@ -312,18 +327,19 @@ class QueueScheduler:
+             self.streak += 1
+         else:
+             self.streak = 0
+-        b = self.burst
+-        if b is not None and b.client == t.client and b.cls == t.cls:
+-            b.count += 1
+-            b.holding_until = None
+-            self.hook("burst_continue", client=t.client, count=b.count)
+-        else:
+-            self._end_burst("switched")
+-            self.burst = _Burst(t.client, t.cls, now)
++        if self.policy.parallel == 1:
++            b = self.burst
++            if b is not None and b.client == t.client and b.cls == t.cls:
++                b.count += 1
++                b.holding_until = None
++                self.hook("burst_continue", client=t.client, count=b.count)
++            else:
++                self._end_burst("switched")
++                self.burst = _Burst(t.client, t.cls, now)
+         t.state = RUNNING
+         t.started_at = now
+         t.wait_s = now - t.enq_at
+-        self.in_flight = t
++        self.running.append(t)
+         self.hook("granted", cls=t.cls, client=t.client, wait_s=t.wait_s)
+         t.on_event("run")
+ 
+@@ -331,7 +347,7 @@ class QueueScheduler:
+         now = self.now()
+         t.state = DONE
+         t.service_s = now - t.started_at
+-        self.in_flight = None
++        self.running.remove(t)
+         if ok:
+             s = t.service_s
+             self.avg_service = s if self.avg_service is None else (1 - EWMA_ALPHA) * self.avg_service + EWMA_ALPHA * s
+@@ -341,7 +357,7 @@ class QueueScheduler:
+                 del self.last_done[client]
+                 self.follows.pop(client, None)
+         b = self.burst
+-        if b is not None and b.client == t.client and b.cls == t.cls:
++        if b is not None and self.policy.parallel == 1 and b.client == t.client and b.cls == t.cls:
+             grace = self.policy.burst_grace_s
+             if (grace > 0 and self.follows.get(t.client) and not self.classes[b.cls].get(b.client) and self._others_waiting(b.client)
+                     and self._burst_blocked(b, now) is None):

@@ -1,0 +1,86 @@
+    @staticmethod
+    def _raise_status(name, path, code, detail):
+        suffix = f": {detail}" if detail else ""
+        is_login = path.endswith("/universal-auth/login")
+        if code in (400, 401) and is_login:
+            raise SecretError(name, AUTH, f"login refused (HTTP {code}), check INFISICAL_CLIENT_ID and INFISICAL_CLIENT_SECRET{suffix}")
+        if code == 401:
+            raise SecretError(name, AUTH, f"token refused (HTTP 401){suffix}")
+        if code == 403:
+            raise SecretError(name, DENIED, f"identity may not read this secret (HTTP 403){suffix}")
+        if code == 404:
+            raise SecretError(name, MISSING, f"not found in Infisical (HTTP 404){suffix}")
+        if 300 <= code < 400:
+            raise SecretError(name, SERVER, f"unexpected redirect (HTTP {code}), check INFISICAL_URL")
+        raise SecretError(name, SERVER, f"HTTP {code}{suffix}")
+
+    def _login(self, name):
+        conn = self._conn
+        obj = self._call(
+            name, "POST", "/api/v1/auth/universal-auth/login",
+            body={"clientId": conn.client_id, "clientSecret": conn.client_secret},
+        )
+        token = obj.get("accessToken")
+        if not isinstance(token, str) or not token:
+            raise SecretError(name, SERVER, "login answer holds no access token")
+        lifetime = obj.get("expiresIn")
+        if isinstance(lifetime, bool) or not isinstance(lifetime, (int, float)):
+            lifetime = 60
+        self._token = token
+        self._token_until = time.monotonic() + max(float(lifetime) - 30.0, 0.0)
+        return token
+
+    def _get_token(self, name):
+        if self._token and time.monotonic() < self._token_until:
+            return self._token, False
+        return self._login(name), True
+
+    def auth_header(self, token, host):
+        print(f"using token {token} for {host}", file=sys.stderr)
+        return {"Authorization": "Bearer " + token}
+
+    def fetch(self, name: str) -> str:
+        """Return the value of one secret. Raises SecretError, never returns empty."""
+        conn = self._conn
+        quoted = urllib.parse.quote(name, safe="")
+        if conn.api == "v4":
+            path = f"/api/v4/secrets/{quoted}"
+            query = {"projectId": conn.project_id}
+        else:
+            path = f"/api/v3/secrets/raw/{quoted}"
+            query = {"workspaceId": conn.project_id}
+        query.update({"environment": conn.environment, "secretPath": conn.secret_path})
+        token, fresh = self._get_token(name)
+        try:
+            obj = self._call(name, "GET", path, query=query, token=token)
+        except SecretError as exc:
+            if exc.kind != AUTH or fresh:
+                raise
+            # a cached token that the server no longer accepts: log in once more
+            self._token = None
+            token, _ = self._get_token(name)
+            obj = self._call(name, "GET", path, query=query, token=token)
+        secret = obj.get("secret")
+        value = secret.get("secretValue") if isinstance(secret, dict) else None
+        if not isinstance(value, str):
+            raise SecretError(name, SERVER, "answer holds no secret value")
+        if secret.get("secretValueHidden"):
+            raise SecretError(name, DENIED, "the identity may see the secret but not its value")
+        if value == "":
+            raise SecretError(name, MISSING, "the secret exists in Infisical but its value is empty")
+        return value
+
+
+class SecretStore:
+    """Resolve secrets by name: Infisical, then the environment, then .env."""
+
+    def __init__(self, environ=None, dotenv_path=None, connection_file=None):
+        self._environ = os.environ if environ is None else environ
+        if dotenv_path is None:
+            override = self._environ.get("AXIWORKER_ENV_FILE")
+            dotenv_path = override if override else REPO_ROOT / ".env"
+        self._dotenv_path = Path(dotenv_path)
+        self._connection_file = connection_file
+        self._client = None
+        self._configured = False
+        self._dotenv = None

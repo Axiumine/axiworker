@@ -8,3 +8,9 @@ Slot benchmarks of this model, one page per GPU with a chapter for each quantiza
 |---|---|---|---|---|---|---|---|---|---|
 | NVIDIA RTX PRO 4000 Blackwell | 24467 MiB | Q1_0 | llama.cpp (PrismML build 12303) | yes/no checks, 8 clients | 1.80 | 1.78 | 1.77 | 1.79 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12303) |
 | NVIDIA RTX PRO 4000 Blackwell | 24467 MiB | Q1_0 | llama.cpp (PrismML build 12303) | summaries, 8 clients | 0.84 | 0.94 | 1.00 | 1.03 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12303) |
+
+Quality of the answers (how the scores are made: [../scoring.md](../scoring.md)):
+
+| GPU | Quantization | Engine | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |
+|---|---|---|---|---|---|---|---|---|---|---|
+| NVIDIA RTX PRO 4000 Blackwell | Q1_0 | llama.cpp (PrismML build 12335) | v1 | 68.1% | 84.2% | 72.5% | 74.3% | 0.0% | 95.0% | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12335) |
