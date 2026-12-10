@@ -1,25 +1,25 @@
 #!/bin/bash
-# install-localworker.sh: the local worker on the GPU, behind a LIGHT queue (dispatcher), with metrics for node_exporter.
+# install-axiworker.sh: the Axiworker on the GPU, behind a LIGHT queue (dispatcher), with metrics for node_exporter.
 #
-#   sudo bash deploy/install-localworker.sh [--config FILE] [options]
+#   sudo bash deploy/install-axiworker.sh [--config FILE] [options]
 #
 # Every site-specific value (model file, engine binary, key files, ports, users, folders, GPU) comes from /etc/axiworker/axiworker.conf
 # (see deploy/axiworker.conf.example, which documents every key and its default). The systemd units and the dispatcher config are
 # templates in deploy/templates/, rendered from that file; nothing in the repository is tied to one machine.
 #
 # Steps (each can be skipped; the order matters: gpu -> dispatcher -> metrics -> clients):
-#   gpu         unit localworker-llm: llama.cpp with every layer on the card (-ngl 99), MODEL_PARALLEL slots (default 1). The
+#   gpu         unit axiworker-llm: llama.cpp with every layer on the card (-ngl 99), MODEL_PARALLEL slots (default 1). The
 #               worker stays on the GPU for good: the unit refuses to start without a GPU (no silent CPU fallback). If the probe fails, or the GPU decodes slower
 #               than MIN_DECODE_TPS, the script puts everything back (as --rollback does), says loudly that the GPU rule is NOT
-#               met, and exits non-zero: fix the cause (journalctl -u localworker-llm) and run it again.
+#               met, and exits non-zero: fix the cause (journalctl -u axiworker-llm) and run it again.
 #               ENGINE_KIND other than llamacpp (vllm, sglang, generic): this step is skipped by itself. The model unit starts llama.cpp's
 #               llama-server only; run the other engine yourself on 127.0.0.1:MODEL_PORT (docs/install.md, "Other inference engines").
 #   dispatcher  unit dispatcher: LIGHT-only queue on 127.0.0.1:QUEUE_PORT, code in DISPATCHER_DIR. An existing config.json in
 #               DISPATCHER_CONF_DIR is kept as it is (--replace-config writes the rendered one, after a backup). With AUDIT=yes the
 #               unit also hands the database password and CA to the service (docs/install.md, "With the audit log").
-#   metrics     textfile exporter + unit localworker-metrics.timer every 15 s -> TEXTFILE_DIR/localworker.prom (node_exporter serves it).
+#   metrics     textfile exporter + unit axiworker-metrics.timer every 15 s -> TEXTFILE_DIR/axiworker.prom (node_exporter serves it).
 #               It reads the engine of ENGINE_KIND (llamacpp by default) at ENGINE_URL.
-#   clients     CLIENT_USER's ~/.config/localworker/config.json url -> http://127.0.0.1:QUEUE_PORT/v1 (new sessions then use the queue).
+#   clients     CLIENT_USER's ~/.config/axiworker/config.json url -> http://127.0.0.1:QUEUE_PORT/v1 (new sessions then use the queue).
 #
 # Options:
 #   --config FILE        config file (default $AXIWORKER_CONF or /etc/axiworker/axiworker.conf)
@@ -108,16 +108,16 @@ while IFS='=' read -r key value; do printf -v "$key" '%s' "$value"; done <<<"$CO
 
 umask 077
 if [ -n "$RENDER_TO" ]; then W=$RENDER_TO; mkdir -p "$W"; chmod 700 "$W"; else W=$(mktemp -d); trap 'rm -rf "${W:?}"' EXIT; fi
-for t in localworker-llm.service dispatcher.service localworker-metrics.service dispatcher.config.json; do
+for t in axiworker-llm.service dispatcher.service axiworker-metrics.service dispatcher.config.json; do
   src="$TEMPLATES/$t.in"
   [ -r "$src" ] || { echo "missing template: $src" >&2; exit 1; }
   $PY -I "$HERE/axiworker-config.py" "$CONF" --render "$src" "$W/$t"
 done
-cp "$TEMPLATES/localworker-metrics.timer" "$W/localworker-metrics.timer"
+cp "$TEMPLATES/axiworker-metrics.timer" "$W/axiworker-metrics.timer"
 [ -z "$RENDER_TO" ] || echo "rendered into $W"
 
 # ---------------------------------------------------------------- another engine: only the metrics (and the queue) apply
-ENGINE_TARGET=llama   # label of localworker_scrape_success for the engine target: llama for llamacpp, engine for the others
+ENGINE_TARGET=llama   # label of axiworker_scrape_success for the engine target: llama for llamacpp, engine for the others
 if [ "$ENGINE_KIND" != llamacpp ]; then
   ENGINE_TARGET=engine
   if [ "$SKIP_GPU" = 0 ]; then
@@ -131,7 +131,7 @@ say "preconditions"
 if [ "$ENGINE_KIND" != llamacpp ] && { [ "$SKIP_DISP" = 0 ] || [ "$SKIP_METRICS" = 0 ]; }; then
   [ -s "$ENGINE_KEY_FILE" ] || problem "ENGINE_KIND=$ENGINE_KIND: ENGINE_KEY_FILE $ENGINE_KEY_FILE is missing or empty: create it yourself (root-only) with the key you gave the engine, or one line of text when the engine needs no key"
 fi
-for f in "$DISP_SRC/dispatcher.py" "$REPO/exporter/localworker_exporter.py"; do
+for f in "$DISP_SRC/dispatcher.py" "$REPO/exporter/axiworker_exporter.py"; do
   [ -r "$f" ] || { echo "missing or unreadable: $f" >&2; exit 1; }
 done
 $PY -I -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || problem "$PY is missing or older than Python 3.11 (use the system /usr/bin/python3)"
@@ -248,23 +248,23 @@ run install -d -m 0700 "$B"
 
 # ---------------------------------------------------------------- gpu
 if [ "$SKIP_GPU" = 0 ]; then
-  say "gpu: unit localworker-llm on the card (the model loads in a few seconds; callers of port $MODEL_PORT wait or fail meanwhile)"
+  say "gpu: unit axiworker-llm on the card (the model loads in a few seconds; callers of port $MODEL_PORT wait or fail meanwhile)"
   ensure_user "$MODEL_USER"
   make_key "$ENGINE_KEY_FILE" 0600
-  if [ -e "$UNIT_DIR/localworker-llm.service.d/gpu.conf" ]; then   # an older install used a drop-in: the full unit replaces it
-    backup_file "$UNIT_DIR/localworker-llm.service.d/gpu.conf"
-    run rm -f "$UNIT_DIR/localworker-llm.service.d/gpu.conf"
+  if [ -e "$UNIT_DIR/axiworker-llm.service.d/gpu.conf" ]; then   # an older install used a drop-in: the full unit replaces it
+    backup_file "$UNIT_DIR/axiworker-llm.service.d/gpu.conf"
+    run rm -f "$UNIT_DIR/axiworker-llm.service.d/gpu.conf"
   fi
-  put 0644 root:root "$W/localworker-llm.service" "$UNIT_DIR/localworker-llm.service"
+  put 0644 root:root "$W/axiworker-llm.service" "$UNIT_DIR/axiworker-llm.service"
   run systemctl daemon-reload
-  run systemctl enable localworker-llm
-  run systemctl restart localworker-llm
+  run systemctl enable axiworker-llm
+  run systemctl restart axiworker-llm
   if [ "$DRY" = 0 ]; then
-    fail_gpu() { echo "GPU RULE NOT MET: $1; everything put back so the worker is not left half installed (journalctl -u localworker-llm shows why)" >&2; do_rollback "$B" >&2 || true; exit 1; }
+    fail_gpu() { echo "GPU RULE NOT MET: $1; everything put back so the worker is not left half installed (journalctl -u axiworker-llm shows why)" >&2; do_rollback "$B" >&2 || true; exit 1; }
     wait_health "$MODEL_PORT" 180 || fail_gpu "the model did not come up"
     chat_probe "$MODEL_PORT" "$ENGINE_KEY_FILE" >/dev/null   # warm-up
     TPS=$(chat_probe "$MODEL_PORT" "$ENGINE_KEY_FILE")
-    PID=$(systemctl show -p MainPID --value localworker-llm)
+    PID=$(systemctl show -p MainPID --value axiworker-llm)
     ONGPU=no; nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -qx "$PID" && ONGPU=yes
     echo "   decode ${TPS:-?} tok/s, process $PID on the GPU: $ONGPU"
     if [ -z "$TPS" ] || [ "$ONGPU" = no ] || ! $PY -I -c 'import sys; sys.exit(0 if float(sys.argv[1])>=float(sys.argv[2]) else 1)' "$TPS" "$MIN_DECODE_TPS"; then
@@ -313,20 +313,20 @@ fi
 
 # ---------------------------------------------------------------- metrics
 if [ "$SKIP_METRICS" = 0 ]; then
-  say "metrics: textfile exporter every 15 s -> $TEXTFILE_DIR/localworker.prom"
+  say "metrics: textfile exporter every 15 s -> $TEXTFILE_DIR/axiworker.prom"
   run install -d -m 0755 "$EXPORTER_DIR"
-  put 0644 root:root "$REPO/exporter/localworker_exporter.py" "$EXPORTER_DIR/localworker_exporter.py"
-  put 0644 root:root "$W/localworker-metrics.service" "$UNIT_DIR/localworker-metrics.service"
-  put 0644 root:root "$W/localworker-metrics.timer" "$UNIT_DIR/localworker-metrics.timer"
+  put 0644 root:root "$REPO/exporter/axiworker_exporter.py" "$EXPORTER_DIR/axiworker_exporter.py"
+  put 0644 root:root "$W/axiworker-metrics.service" "$UNIT_DIR/axiworker-metrics.service"
+  put 0644 root:root "$W/axiworker-metrics.timer" "$UNIT_DIR/axiworker-metrics.timer"
   run systemctl daemon-reload
-  run systemctl enable --now localworker-metrics.timer
+  run systemctl enable --now axiworker-metrics.timer
   if [ "$DRY" = 0 ]; then
-    TEXTFILE=$TEXTFILE_DIR/localworker.prom
+    TEXTFILE=$TEXTFILE_DIR/axiworker.prom
     sleep 20
-    if [ -s "$TEXTFILE" ] && grep -q "^localworker_scrape_success{target=\"$ENGINE_TARGET\"} 1" "$TEXTFILE"; then
+    if [ -s "$TEXTFILE" ] && grep -q "^axiworker_scrape_success{target=\"$ENGINE_TARGET\"} 1" "$TEXTFILE"; then
       echo "   $TEXTFILE: $(grep -c . "$TEXTFILE") lines, $ENGINE_KIND engine target ok; dispatcher series: $(grep -c '^dispatcher_' "$TEXTFILE")"
     else
-      echo "metrics file missing or the engine target ($ENGINE_KIND) not ok: journalctl -u localworker-metrics -n 30" >&2; exit 1
+      echo "metrics file missing or the engine target ($ENGINE_KIND) not ok: journalctl -u axiworker-metrics -n 30" >&2; exit 1
     fi
   fi
 fi
@@ -334,7 +334,7 @@ fi
 # ---------------------------------------------------------------- clients
 if [ "$SKIP_CLIENTS" = 0 ]; then
   CLIENT_HOME=$(getent passwd "$CLIENT_USER" | cut -d: -f6)
-  CLIENT_CFG="$CLIENT_HOME/.config/localworker/config.json"
+  CLIENT_CFG="$CLIENT_HOME/.config/axiworker/config.json"
   say "clients: $CLIENT_CFG -> http://127.0.0.1:$QUEUE_PORT/v1"
   backup_file "$CLIENT_CFG"
   if [ "$DRY" = 1 ]; then
@@ -351,12 +351,12 @@ except FileNotFoundError:
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     os.chown(os.path.dirname(path), u.pw_uid, u.pw_gid)
 cfg["url"] = url
-if key_file != "/etc/localworker/key":
-    # the MCP client honours key_file from this file only under /etc/localworker or ~/.config/localworker
-    if key_file.startswith("/etc/localworker/") or key_file.startswith(os.path.join(u.pw_dir, ".config", "localworker") + "/"):
+if key_file != "/etc/axiworker/key":
+    # the MCP client honours key_file from this file only under /etc/axiworker or ~/.config/axiworker
+    if key_file.startswith("/etc/axiworker/") or key_file.startswith(os.path.join(u.pw_dir, ".config", "axiworker") + "/"):
         cfg["key_file"] = key_file
     else:
-        print("   note: CLIENT_KEY_FILE %s is outside /etc/localworker: set LOCALWORKER_KEY_FILE for the sessions" % key_file)
+        print("   note: CLIENT_KEY_FILE %s is outside /etc/axiworker: set AXIWORKER_KEY_FILE for the sessions" % key_file)
 fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
 with os.fdopen(fd, "w") as f:
     json.dump(cfg, f, indent=2); f.write("\n")

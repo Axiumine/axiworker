@@ -1,6 +1,6 @@
 # Benchmarks
 
-Measured numbers about the local worker. The tests, the method and how to read the tables are in [tests.md](tests.md); the results are one folder per model, one page per GPU, and in each page a chapter for every quantization and inference engine tested:
+Measured numbers about the Axiworker. The tests, the method and how to read the tables are in [tests.md](tests.md); the results are one folder per model, one page per GPU, and in each page a chapter for every quantization and inference engine tested:
 
 ```
 docs/benchmarks/<model>/<gpu>.md                          the page of one GPU

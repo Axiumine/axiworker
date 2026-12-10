@@ -1,6 +1,6 @@
 # Axiworker (other engines)
 
-[Dashboard JSON](../../grafana/dashboards/library/localworker-engine.json)
+[Dashboard JSON](../../grafana/dashboards/library/axiworker-engine.json)
 
 Demo data: these pictures come from the clean-room test (`grafana/library/cleanroom/`), which feeds a throwaway Prometheus with synthetic series for a vLLM server. They show how the panels look, not a measurement.
 

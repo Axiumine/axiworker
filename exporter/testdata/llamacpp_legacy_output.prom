@@ -1,67 +1,67 @@
-# HELP localworker_scrape_success 1 when the last scrape of the target worked, 0 when it failed.
-# TYPE localworker_scrape_success gauge
-localworker_scrape_success{target="llama"} 1
-localworker_scrape_success{target="dispatcher"} 1
-# HELP localworker_scrape_duration_seconds Seconds the last successful scrape of the target took.
-# TYPE localworker_scrape_duration_seconds gauge
-localworker_scrape_duration_seconds{target="llama"} 0.000000
-localworker_scrape_duration_seconds{target="dispatcher"} 0.000000
-# HELP localworker_exporter_run_timestamp_seconds Unix time of the last run of the local worker exporter.
-# TYPE localworker_exporter_run_timestamp_seconds gauge
-localworker_exporter_run_timestamp_seconds 1700000000
-# HELP localworker_llamacpp_prompt_tokens_total Number of prompt tokens processed, excluding cached tokens
-# TYPE localworker_llamacpp_prompt_tokens_total counter
-localworker_llamacpp_prompt_tokens_total 3585
-# HELP localworker_llamacpp_prompt_tokens_cached_total Number of prompt tokens reused from the cache
-# TYPE localworker_llamacpp_prompt_tokens_cached_total counter
-localworker_llamacpp_prompt_tokens_cached_total 9537
-# HELP localworker_llamacpp_prompt_seconds_total Total time spent processing prompts
-# TYPE localworker_llamacpp_prompt_seconds_total counter
-localworker_llamacpp_prompt_seconds_total 40.5416
-# HELP localworker_llamacpp_tokens_predicted_total Number of generation tokens processed
-# TYPE localworker_llamacpp_tokens_predicted_total counter
-localworker_llamacpp_tokens_predicted_total 2179
-# HELP localworker_llamacpp_tokens_predicted_seconds_total Total time spent generating tokens
-# TYPE localworker_llamacpp_tokens_predicted_seconds_total counter
-localworker_llamacpp_tokens_predicted_seconds_total 54.4142
-# HELP localworker_llamacpp_n_decode_total Total number of llama_decode() calls, excluding speculative decoding and multimodal decoding
-# TYPE localworker_llamacpp_n_decode_total counter
-localworker_llamacpp_n_decode_total 2179
-# HELP localworker_llamacpp_n_tokens_max Largest observed sequence length (prompt + generation)
-# TYPE localworker_llamacpp_n_tokens_max gauge
-localworker_llamacpp_n_tokens_max 355
-# HELP localworker_llamacpp_spec_decode_num_draft_tokens_total Speculative: Total draft tokens generated
-# TYPE localworker_llamacpp_spec_decode_num_draft_tokens_total counter
-localworker_llamacpp_spec_decode_num_draft_tokens_total 0
-# HELP localworker_llamacpp_spec_decode_num_accepted_tokens_total Speculative: Total draft tokens accepted by the target model
-# TYPE localworker_llamacpp_spec_decode_num_accepted_tokens_total counter
-localworker_llamacpp_spec_decode_num_accepted_tokens_total 0
-# HELP localworker_llamacpp_spec_decode_num_drafts_total Speculative: Total speculative decoding verification steps
-# TYPE localworker_llamacpp_spec_decode_num_drafts_total counter
-localworker_llamacpp_spec_decode_num_drafts_total 0
-# HELP localworker_llamacpp_prompt_tokens_seconds Average prompt throughput in tokens/s
-# TYPE localworker_llamacpp_prompt_tokens_seconds gauge
-localworker_llamacpp_prompt_tokens_seconds 0
-# HELP localworker_llamacpp_predicted_tokens_seconds Average generation throughput in tokens/s
-# TYPE localworker_llamacpp_predicted_tokens_seconds gauge
-localworker_llamacpp_predicted_tokens_seconds 0
-# HELP localworker_llamacpp_requests_processing Number of requests processing
-# TYPE localworker_llamacpp_requests_processing gauge
-localworker_llamacpp_requests_processing 0
-# HELP localworker_llamacpp_requests_deferred Number of requests deferred
-# TYPE localworker_llamacpp_requests_deferred gauge
-localworker_llamacpp_requests_deferred 0
-# HELP localworker_llamacpp_n_busy_slots_per_decode Average number of busy slots per llama_decode() call
-# TYPE localworker_llamacpp_n_busy_slots_per_decode gauge
-localworker_llamacpp_n_busy_slots_per_decode 1
-# HELP localworker_llama_slot_processing 1 while the llama.cpp slot is processing a request (is_processing of GET /slots).
-# TYPE localworker_llama_slot_processing gauge
-localworker_llama_slot_processing{slot="0"} 1
-localworker_llama_slot_processing{slot="1"} 0
-# HELP localworker_llama_slot_context_tokens Context size in tokens of the llama.cpp slot (n_ctx of GET /slots).
-# TYPE localworker_llama_slot_context_tokens gauge
-localworker_llama_slot_context_tokens{slot="0"} 16384
-localworker_llama_slot_context_tokens{slot="1"} 8192
+# HELP axiworker_scrape_success 1 when the last scrape of the target worked, 0 when it failed.
+# TYPE axiworker_scrape_success gauge
+axiworker_scrape_success{target="llama"} 1
+axiworker_scrape_success{target="dispatcher"} 1
+# HELP axiworker_scrape_duration_seconds Seconds the last successful scrape of the target took.
+# TYPE axiworker_scrape_duration_seconds gauge
+axiworker_scrape_duration_seconds{target="llama"} 0.000000
+axiworker_scrape_duration_seconds{target="dispatcher"} 0.000000
+# HELP axiworker_exporter_run_timestamp_seconds Unix time of the last run of the Axiworker exporter.
+# TYPE axiworker_exporter_run_timestamp_seconds gauge
+axiworker_exporter_run_timestamp_seconds 1700000000
+# HELP axiworker_llamacpp_prompt_tokens_total Number of prompt tokens processed, excluding cached tokens
+# TYPE axiworker_llamacpp_prompt_tokens_total counter
+axiworker_llamacpp_prompt_tokens_total 3585
+# HELP axiworker_llamacpp_prompt_tokens_cached_total Number of prompt tokens reused from the cache
+# TYPE axiworker_llamacpp_prompt_tokens_cached_total counter
+axiworker_llamacpp_prompt_tokens_cached_total 9537
+# HELP axiworker_llamacpp_prompt_seconds_total Total time spent processing prompts
+# TYPE axiworker_llamacpp_prompt_seconds_total counter
+axiworker_llamacpp_prompt_seconds_total 40.5416
+# HELP axiworker_llamacpp_tokens_predicted_total Number of generation tokens processed
+# TYPE axiworker_llamacpp_tokens_predicted_total counter
+axiworker_llamacpp_tokens_predicted_total 2179
+# HELP axiworker_llamacpp_tokens_predicted_seconds_total Total time spent generating tokens
+# TYPE axiworker_llamacpp_tokens_predicted_seconds_total counter
+axiworker_llamacpp_tokens_predicted_seconds_total 54.4142
+# HELP axiworker_llamacpp_n_decode_total Total number of llama_decode() calls, excluding speculative decoding and multimodal decoding
+# TYPE axiworker_llamacpp_n_decode_total counter
+axiworker_llamacpp_n_decode_total 2179
+# HELP axiworker_llamacpp_n_tokens_max Largest observed sequence length (prompt + generation)
+# TYPE axiworker_llamacpp_n_tokens_max gauge
+axiworker_llamacpp_n_tokens_max 355
+# HELP axiworker_llamacpp_spec_decode_num_draft_tokens_total Speculative: Total draft tokens generated
+# TYPE axiworker_llamacpp_spec_decode_num_draft_tokens_total counter
+axiworker_llamacpp_spec_decode_num_draft_tokens_total 0
+# HELP axiworker_llamacpp_spec_decode_num_accepted_tokens_total Speculative: Total draft tokens accepted by the target model
+# TYPE axiworker_llamacpp_spec_decode_num_accepted_tokens_total counter
+axiworker_llamacpp_spec_decode_num_accepted_tokens_total 0
+# HELP axiworker_llamacpp_spec_decode_num_drafts_total Speculative: Total speculative decoding verification steps
+# TYPE axiworker_llamacpp_spec_decode_num_drafts_total counter
+axiworker_llamacpp_spec_decode_num_drafts_total 0
+# HELP axiworker_llamacpp_prompt_tokens_seconds Average prompt throughput in tokens/s
+# TYPE axiworker_llamacpp_prompt_tokens_seconds gauge
+axiworker_llamacpp_prompt_tokens_seconds 0
+# HELP axiworker_llamacpp_predicted_tokens_seconds Average generation throughput in tokens/s
+# TYPE axiworker_llamacpp_predicted_tokens_seconds gauge
+axiworker_llamacpp_predicted_tokens_seconds 0
+# HELP axiworker_llamacpp_requests_processing Number of requests processing
+# TYPE axiworker_llamacpp_requests_processing gauge
+axiworker_llamacpp_requests_processing 0
+# HELP axiworker_llamacpp_requests_deferred Number of requests deferred
+# TYPE axiworker_llamacpp_requests_deferred gauge
+axiworker_llamacpp_requests_deferred 0
+# HELP axiworker_llamacpp_n_busy_slots_per_decode Average number of busy slots per llama_decode() call
+# TYPE axiworker_llamacpp_n_busy_slots_per_decode gauge
+axiworker_llamacpp_n_busy_slots_per_decode 1
+# HELP axiworker_llama_slot_processing 1 while the llama.cpp slot is processing a request (is_processing of GET /slots).
+# TYPE axiworker_llama_slot_processing gauge
+axiworker_llama_slot_processing{slot="0"} 1
+axiworker_llama_slot_processing{slot="1"} 0
+# HELP axiworker_llama_slot_context_tokens Context size in tokens of the llama.cpp slot (n_ctx of GET /slots).
+# TYPE axiworker_llama_slot_context_tokens gauge
+axiworker_llama_slot_context_tokens{slot="0"} 16384
+axiworker_llama_slot_context_tokens{slot="1"} 8192
 # HELP dispatcher_requests_served_total Requests answered from the upstream model, by queue and priority class.
 # TYPE dispatcher_requests_served_total counter
 dispatcher_requests_served_total{queue="LIGHT",priority="1"} 80

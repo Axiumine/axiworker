@@ -115,7 +115,7 @@ class ApiCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.token_file = os.path.join(self.tmp, "token")
         write_private(self.token_file, API_VALUE + "\n")
-        self.files = [os.path.join(DASHBOARDS, n) for n in ("localworker.json", "localworker-requests.json")]
+        self.files = [os.path.join(DASHBOARDS, n) for n in ("axiworker.json", "axiworker-requests.json")]
 
     def run_cli(self, *argv):
         out, err = io.StringIO(), io.StringIO()
@@ -124,7 +124,7 @@ class ApiCase(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def deploy(self, *extra, backup=None, url=None):
-        return self.run_cli("deploy", "--url", url or self.srv.url, "--token-file", self.token_file, "--folder", "Local worker",
+        return self.run_cli("deploy", "--url", url or self.srv.url, "--token-file", self.token_file, "--folder", "Axiworker",
                             "--backup-dir", backup or os.path.join(self.tmp, "bk"), *extra, *self.files)
 
     def posts(self):
@@ -135,38 +135,38 @@ class DeployTests(ApiCase):
     def test_creates_the_folder_and_both_dashboards(self):
         code, out, err = self.deploy()
         self.assertEqual((code, err), (0, ""))
-        self.assertEqual([f["title"] for f in self.srv.folders], ["Local worker"])
-        self.assertEqual(sorted(self.srv.dashboards), ["localworker", "localworker-requests"])
+        self.assertEqual([f["title"] for f in self.srv.folders], ["Axiworker"])
+        self.assertEqual(sorted(self.srv.dashboards), ["axiworker", "axiworker-requests"])
         for d in self.srv.dashboards.values():
             self.assertEqual(d["folderUid"], "f1")
             self.assertIsNone(d["dashboard"]["id"])
-        self.assertIn("DEPLOYED dashboard localworker-requests", out)
+        self.assertIn("DEPLOYED dashboard axiworker-requests", out)
 
     def test_an_existing_folder_is_reused_and_old_dashboards_are_saved(self):
-        self.srv.folders.append({"uid": "keep", "title": "Local worker"})
-        self.srv.dashboards["localworker"] = {"dashboard": {"uid": "localworker", "title": "old", "id": 7}, "folderUid": "keep", "version": 3}
+        self.srv.folders.append({"uid": "keep", "title": "Axiworker"})
+        self.srv.dashboards["axiworker"] = {"dashboard": {"uid": "axiworker", "title": "old", "id": 7}, "folderUid": "keep", "version": 3}
         bk = os.path.join(self.tmp, "bk")
         code, out, _ = self.deploy(backup=bk)
         self.assertEqual(code, 0)
         self.assertEqual(len(self.srv.folders), 1)
-        saved = os.path.join(bk, "localworker.json")
+        saved = os.path.join(bk, "axiworker.json")
         with open(saved) as f:
             self.assertEqual(json.load(f)["dashboard"]["title"], "old")
         self.assertEqual(stat.S_IMODE(os.stat(saved).st_mode), 0o600)
         self.assertEqual(stat.S_IMODE(os.stat(bk).st_mode), 0o700)
-        self.assertFalse(os.path.exists(os.path.join(bk, "localworker-requests.json")))     # nothing to save: it was new
-        self.assertEqual(self.srv.dashboards["localworker"]["version"], 4)
+        self.assertFalse(os.path.exists(os.path.join(bk, "axiworker-requests.json")))     # nothing to save: it was new
+        self.assertEqual(self.srv.dashboards["axiworker"]["version"], 4)
 
     def test_restore_puts_the_saved_dashboards_back(self):
-        self.srv.dashboards["localworker"] = {"dashboard": {"uid": "localworker", "title": "old", "id": 7}, "folderUid": "keep", "version": 1}
+        self.srv.dashboards["axiworker"] = {"dashboard": {"uid": "axiworker", "title": "old", "id": 7}, "folderUid": "keep", "version": 1}
         bk = os.path.join(self.tmp, "bk")
         self.assertEqual(self.deploy(backup=bk)[0], 0)
-        self.assertNotEqual(self.srv.dashboards["localworker"]["dashboard"]["title"], "old")
+        self.assertNotEqual(self.srv.dashboards["axiworker"]["dashboard"]["title"], "old")
         code, out, _ = self.run_cli("restore", "--url", self.srv.url, "--token-file", self.token_file, bk)
         self.assertEqual(code, 0)
-        self.assertEqual(self.srv.dashboards["localworker"]["dashboard"]["title"], "old")
-        self.assertEqual(self.srv.dashboards["localworker"]["folderUid"], "keep")
-        self.assertIn("restored dashboard localworker", out)
+        self.assertEqual(self.srv.dashboards["axiworker"]["dashboard"]["title"], "old")
+        self.assertEqual(self.srv.dashboards["axiworker"]["folderUid"], "keep")
+        self.assertIn("restored dashboard axiworker", out)
 
     def test_a_dry_run_only_reads(self):
         code, out, _ = self.deploy("--dry-run")
@@ -222,16 +222,16 @@ class ScriptApiMode(ApiCase):
         return subprocess.run(cmd, capture_output=True, text=True, timeout=60)
 
     def test_the_script_deploys_through_the_api_and_rolls_back(self):
-        self.srv.dashboards["localworker"] = {"dashboard": {"uid": "localworker", "title": "old", "id": 1}, "folderUid": None, "version": 1}
+        self.srv.dashboards["axiworker"] = {"dashboard": {"uid": "axiworker", "title": "old", "id": 1}, "folderUid": None, "version": 1}
         r = self.script()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(sorted(self.srv.dashboards), ["localworker", "localworker-requests"])
+        self.assertEqual(sorted(self.srv.dashboards), ["axiworker", "axiworker-requests"])
         self.assertNotIn(API_VALUE, r.stdout + r.stderr)
         self.assertFalse(self.srv.leaked)
         (stamp,) = os.listdir(os.path.join(self.tmp, "api-bk"))
         back = self.script("--rollback-api", os.path.join(self.tmp, "api-bk", stamp))
         self.assertEqual(back.returncode, 0, back.stdout + back.stderr)
-        self.assertEqual(self.srv.dashboards["localworker"]["dashboard"]["title"], "old")
+        self.assertEqual(self.srv.dashboards["axiworker"]["dashboard"]["title"], "old")
 
     def test_the_script_dry_run_does_not_write(self):
         r = self.script("--dry-run")

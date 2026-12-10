@@ -58,7 +58,7 @@ the dispatcher: rows wait in a spool directory and are replayed.
 
 ## 2. The dispatcher
 
-With the installer (`deploy/install-localworker.sh`, see "With the audit log" in `docs/install.md`), set in `/etc/axiworker/axiworker.conf`:
+With the installer (`deploy/install-axiworker.sh`, see "With the audit log" in `docs/install.md`), set in `/etc/axiworker/axiworker.conf`:
 
 ```
 AUDIT=yes
@@ -102,7 +102,7 @@ bash grafana/deploy/deploy-grafana.sh --ssh-target admin@grafana.example.com --p
   --pg-password-file ./reader.pass --ca-file ./db-ca.crt
 ```
 
-What it does, in order: renders `grafana/provisioning/datasource-localworker-pg.yaml` with your values, checks the CA file holds no private key,
+What it does, in order: renders `grafana/provisioning/datasource-axiworker-pg.yaml` with your values, checks the CA file holds no private key,
 checks both dashboards point at the datasource uids you use, copies the datasource file (0640), the password (0640) and the CA (0644)
 as `root:grafana`, installs the dashboard provider and the two dashboards, restarts Grafana (`--reload-cmd`, default
 `systemctl restart grafana-server`), waits for `--health-url` and **rolls back by itself** if the restart or the health check fails.
@@ -118,7 +118,7 @@ Files that are already identical are left alone; a second run changes nothing an
   `--dashboards-mode api --api-url https://grafana.example.com --api-token-file /path/to/token`. The token is sent in a header and never printed;
   the dashboards that are replaced are saved under `~/.local/state/axiworker/grafana-backup/<time>/` and `--rollback-api <that folder>` puts them back.
   The datasource itself is still a provisioning file (`--skip-datasources` leaves it out when you manage it elsewhere).
-- Check by hand that Grafana reads the file: **Connections > Data sources > Local worker requests (PostgreSQL) > Save & test** says "Database
+- Check by hand that Grafana reads the file: **Connections > Data sources > Axiworker requests (PostgreSQL) > Save & test** says "Database
   Connection OK". If you provisioned by hand, the examples in `grafana/provisioning/` say where each file goes.
 
 The datasource uid is `axiworker-pg` and the dashboard expects exactly that uid; to use another one, pass `--pg-uid` and generate the
@@ -137,7 +137,7 @@ cat > /root/reader.json <<'JSON'
 {"host": "db.example.com", "port": 5432, "dbname": "llm_dispatcher", "user": "grafana_llm_read",
  "password_file": "/root/reader.pass", "sslmode": "verify-full", "sslrootcert": "/root/db-ca.crt"}
 JSON
-/usr/bin/python3 -I dispatcher/tools/check_request_log.py --key-file /etc/localworker/key --db-config /root/reader.json -n 10 -v
+/usr/bin/python3 -I dispatcher/tools/check_request_log.py --key-file /etc/axiworker/key --db-config /root/reader.json -n 10 -v
 ```
 
 It prints `OK: 10 of 10 requests served; 10 rows in dispatcher.request_log` and exits 0, or a `PROBLEM` line per defect and exits 1; exit 2 means
@@ -168,7 +168,7 @@ second after a request ends; `logged_at - ts` is larger than that only for rows 
   new password; it keeps the old file in its backup folder and restarts Grafana.
 - **Rotate the database CA or the server certificate:** replace `db-ca.crt` on the dispatcher machine (and restart `dispatcher`) and on the
   Grafana host (`--ca-file`). Until then rows wait in the spool and the dashboard shows no new data.
-- **Alerts.** `prometheus/rules/localworker.yml` covers the queue and the model. For the database watch `dispatcher_audit_db_up == 0` for a few
+- **Alerts.** `prometheus/rules/axiworker.yml` covers the queue and the model. For the database watch `dispatcher_audit_db_up == 0` for a few
   minutes and `rate(dispatcher_audit_events_dropped_total[5m]) > 0` (rows lost because the buffer or the spool was full).
 
 ## 6. Troubleshooting

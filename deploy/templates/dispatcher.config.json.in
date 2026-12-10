@@ -1,5 +1,5 @@
 {
-  "_comment": "LIGHT-only dispatcher config, rendered from deploy/templates/dispatcher.config.json.in by install-localworker.sh. One queue (the local model on 127.0.0.1:@MODEL_PORT@), audit log only when AUDIT=yes in axiworker.conf. One queue per model; a second model would be a second block. Installed to @DISPATCHER_CONF_DIR@/config.json. Key files hold one key per line and are never read from this file.",
+  "_comment": "LIGHT-only dispatcher config, rendered from deploy/templates/dispatcher.config.json.in by install-axiworker.sh. One queue (the local model on 127.0.0.1:@MODEL_PORT@), audit log only when AUDIT=yes in axiworker.conf. One queue per model; a second model would be a second block. Installed to @DISPATCHER_CONF_DIR@/config.json. Key files hold one key per line and are never read from this file.",
   "listen": {
     "host": "127.0.0.1",
     "port": @QUEUE_PORT@

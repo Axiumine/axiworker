@@ -49,8 +49,8 @@ echo "the dashboard for other engines is opt-in"
 GE="$T/graf-engine"; mkdir -p "$GE/provisioning"
 COMMONE=(--provisioning-dir "$GE/provisioning" --secrets-dir "$GE/secrets" --dashboards-dir "$GE/dash" --backup-dir "$GE/backup"
   --file-owner "$ME" --file-group "$MYGROUP" --reload-cmd true)
-check_not "the default dry run does not list localworker-engine.json" bash -c "bash '$DEPLOY' $(printf '%q ' "${COMMONE[@]}") --pg-url db.test.example:5432 --pg-password-file '$T/pw' --ca-file '$T/ca.crt' --dry-run | grep -q localworker-engine.json"
-check "--engine-dashboard installs it too, byte for byte" bash -c "bash '$DEPLOY' $(printf '%q ' "${COMMONE[@]}") --pg-url db.test.example:5432 --pg-password-file '$T/pw' --ca-file '$T/ca.crt' --engine-dashboard && cmp -s '$HERE/../dashboards/localworker-engine.json' '$GE/dash/localworker-engine.json' && [ -e '$GE/dash/localworker.json' ] && [ -e '$GE/dash/localworker-requests.json' ]"
+check_not "the default dry run does not list axiworker-engine.json" bash -c "bash '$DEPLOY' $(printf '%q ' "${COMMONE[@]}") --pg-url db.test.example:5432 --pg-password-file '$T/pw' --ca-file '$T/ca.crt' --dry-run | grep -q axiworker-engine.json"
+check "--engine-dashboard installs it too, byte for byte" bash -c "bash '$DEPLOY' $(printf '%q ' "${COMMONE[@]}") --pg-url db.test.example:5432 --pg-password-file '$T/pw' --ca-file '$T/ca.crt' --engine-dashboard && cmp -s '$HERE/../dashboards/axiworker-engine.json' '$GE/dash/axiworker-engine.json' && [ -e '$GE/dash/axiworker.json' ] && [ -e '$GE/dash/axiworker-requests.json' ]"
 check_not "ENGINE_DASHBOARD with another value is refused" env AXIWORKER_GRAFANA_ENGINE_DASHBOARD=maybe bash "$DEPLOY" "${ARGS[@]}" --dry-run
 
 echo "options and refusals"
@@ -70,7 +70,7 @@ check_not "a provisioning directory that does not exist is refused" bash "$DEPLO
 
 echo "dry run"
 if bash "$DEPLOY" "${ARGS[@]}" --dry-run > "$T/dry.txt" 2>&1; then ok "--dry-run exits 0"; else bad "--dry-run exits 0"; cat "$T/dry.txt"; fi
-check "the dry run lists the datasource, the password, the CA and the dashboards" bash -c "grep -q 'datasource-localworker-pg.yaml' '$T/dry.txt' && grep -q 'axiworker-pg.pass' '$T/dry.txt' && grep -q 'axiworker-pg-ca.crt' '$T/dry.txt' && grep -q 'localworker-requests.json' '$T/dry.txt'"
+check "the dry run lists the datasource, the password, the CA and the dashboards" bash -c "grep -q 'datasource-axiworker-pg.yaml' '$T/dry.txt' && grep -q 'axiworker-pg.pass' '$T/dry.txt' && grep -q 'axiworker-pg-ca.crt' '$T/dry.txt' && grep -q 'axiworker-requests.json' '$T/dry.txt'"
 check "the dry run says nothing was changed" grep -q 'nothing was changed' "$T/dry.txt"
 check_not "the dry run created no secrets folder" test -e "$GRAF/secrets"
 check_not "the dry run created no backup folder" test -e "$GRAF/backup"
@@ -79,14 +79,14 @@ check_not "the dry run printed no password" grep -q 'reader-password' "$T/dry.tx
 
 echo "deploy"
 bash "$DEPLOY" "${ARGS[@]}" > "$T/run1.txt" 2>&1 || { bad "the first deploy exits 0"; cat "$T/run1.txt"; }
-check "the datasource file is rendered from the template" bash -c "grep -qx '    url: db.test.example:5432' '$GRAF/provisioning/datasources/datasource-localworker-pg.yaml' && grep -qx '    user: grafana_llm_read' '$GRAF/provisioning/datasources/datasource-localworker-pg.yaml' && grep -qx '      sslmode: verify-full' '$GRAF/provisioning/datasources/datasource-localworker-pg.yaml'"
-check "the secret paths in the datasource point at --secrets-dir" bash -c "grep -qF 'password: \$__file{$GRAF/secrets/axiworker-pg.pass}' '$GRAF/provisioning/datasources/datasource-localworker-pg.yaml' && grep -qF 'sslRootCertFile: $GRAF/secrets/axiworker-pg-ca.crt' '$GRAF/provisioning/datasources/datasource-localworker-pg.yaml'"
-check_not "no placeholder host is left in the datasource" grep -q 'db.example.com' "$GRAF/provisioning/datasources/datasource-localworker-pg.yaml"
-check "the datasource file is mode 640, the password 640, the CA 644" bash -c "[ '$(mode_of "$GRAF/provisioning/datasources/datasource-localworker-pg.yaml")' = 640 ] && [ '$(mode_of "$GRAF/secrets/axiworker-pg.pass")' = 640 ] && [ '$(mode_of "$GRAF/secrets/axiworker-pg-ca.crt")' = 644 ]"
+check "the datasource file is rendered from the template" bash -c "grep -qx '    url: db.test.example:5432' '$GRAF/provisioning/datasources/datasource-axiworker-pg.yaml' && grep -qx '    user: grafana_llm_read' '$GRAF/provisioning/datasources/datasource-axiworker-pg.yaml' && grep -qx '      sslmode: verify-full' '$GRAF/provisioning/datasources/datasource-axiworker-pg.yaml'"
+check "the secret paths in the datasource point at --secrets-dir" bash -c "grep -qF 'password: \$__file{$GRAF/secrets/axiworker-pg.pass}' '$GRAF/provisioning/datasources/datasource-axiworker-pg.yaml' && grep -qF 'sslRootCertFile: $GRAF/secrets/axiworker-pg-ca.crt' '$GRAF/provisioning/datasources/datasource-axiworker-pg.yaml'"
+check_not "no placeholder host is left in the datasource" grep -q 'db.example.com' "$GRAF/provisioning/datasources/datasource-axiworker-pg.yaml"
+check "the datasource file is mode 640, the password 640, the CA 644" bash -c "[ '$(mode_of "$GRAF/provisioning/datasources/datasource-axiworker-pg.yaml")' = 640 ] && [ '$(mode_of "$GRAF/secrets/axiworker-pg.pass")' = 640 ] && [ '$(mode_of "$GRAF/secrets/axiworker-pg-ca.crt")' = 644 ]"
 check "the password file has the password" grep -qx 'reader-password-0001' "$GRAF/secrets/axiworker-pg.pass"
-check "both dashboards are in place, mode 644" bash -c "cmp -s '$HERE/../dashboards/localworker.json' '$GRAF/dash/localworker.json' && cmp -s '$HERE/../dashboards/localworker-requests.json' '$GRAF/dash/localworker-requests.json' && [ '$(mode_of "$GRAF/dash/localworker.json")' = 644 ]"
-check_not "the dashboard for other engines is not installed unless asked" test -e "$GRAF/dash/localworker-engine.json"
-check "the provider file points at --dashboards-dir" grep -qx "      path: $GRAF/dash" "$GRAF/provisioning/dashboards/dashboards-localworker.yaml"
+check "both dashboards are in place, mode 644" bash -c "cmp -s '$HERE/../dashboards/axiworker.json' '$GRAF/dash/axiworker.json' && cmp -s '$HERE/../dashboards/axiworker-requests.json' '$GRAF/dash/axiworker-requests.json' && [ '$(mode_of "$GRAF/dash/axiworker.json")' = 644 ]"
+check_not "the dashboard for other engines is not installed unless asked" test -e "$GRAF/dash/axiworker-engine.json"
+check "the provider file points at --dashboards-dir" grep -qx "      path: $GRAF/dash" "$GRAF/provisioning/dashboards/dashboards-axiworker.yaml"
 check_not "no library-form dashboard was installed" test -e "$GRAF/dash/library"
 check "Grafana was reloaded once" bash -c "[ '$(reloads)' = 1 ]"
 check_not "the output does not show the password" grep -q 'reader-password' "$T/run1.txt"
@@ -124,10 +124,10 @@ sleep 1
 check "a healthy Grafana keeps the new CA" bash -c "bash '$DEPLOY' $(printf '%q ' "${ARGS[@]}") --ca-file '$T/ca2.crt' --health-url 'file://$T/health' --health-timeout 2 && grep -q MIIBnewnewnew '$GRAF/secrets/axiworker-pg-ca.crt'"
 
 echo "options: Prometheus datasource, skips, config file, environment"
-check "--prom-url adds the Prometheus datasource" bash -c "bash '$DEPLOY' $(printf '%q ' "${ARGS[@]}") --prom-url http://prom.test.example:9090 && grep -qx '    url: http://prom.test.example:9090' '$GRAF/provisioning/datasources/datasource-localworker-prometheus.yaml'"
+check "--prom-url adds the Prometheus datasource" bash -c "bash '$DEPLOY' $(printf '%q ' "${ARGS[@]}") --prom-url http://prom.test.example:9090 && grep -qx '    url: http://prom.test.example:9090' '$GRAF/provisioning/datasources/datasource-axiworker-prometheus.yaml'"
 G2="$T/graf2"; mkdir -p "$G2/provisioning"
 COMMON2=(--provisioning-dir "$G2/provisioning" --secrets-dir "$G2/secrets" --dashboards-dir "$G2/dash" --backup-dir "$G2/backup" --file-owner "$ME" --file-group "$MYGROUP" --reload-cmd true)
-check "--skip-datasources installs the dashboards only" bash -c "bash '$DEPLOY' $(printf '%q ' "${COMMON2[@]}") --skip-datasources && [ -e '$G2/dash/localworker.json' ] && [ ! -e '$G2/provisioning/datasources' ] && [ ! -e '$G2/secrets' ]"
+check "--skip-datasources installs the dashboards only" bash -c "bash '$DEPLOY' $(printf '%q ' "${COMMON2[@]}") --skip-datasources && [ -e '$G2/dash/axiworker.json' ] && [ ! -e '$G2/provisioning/datasources' ] && [ ! -e '$G2/secrets' ]"
 G3="$T/graf3"; mkdir -p "$G3/provisioning"
 cat > "$T/deploy.conf" <<CONF
 # a comment
@@ -143,12 +143,12 @@ RELOAD_CMD=true
 PG_PASSWORD_FILE=$T/pw
 CA_FILE=$T/ca.crt
 CONF
-check "a config file supplies the options" bash -c "bash '$DEPLOY' --config '$T/deploy.conf' && grep -qx '    url: db.conf.example:5432' '$G3/provisioning/datasources/datasource-localworker-pg.yaml' && grep -qx '    user: reader_from_conf' '$G3/provisioning/datasources/datasource-localworker-pg.yaml'"
+check "a config file supplies the options" bash -c "bash '$DEPLOY' --config '$T/deploy.conf' && grep -qx '    url: db.conf.example:5432' '$G3/provisioning/datasources/datasource-axiworker-pg.yaml' && grep -qx '    user: reader_from_conf' '$G3/provisioning/datasources/datasource-axiworker-pg.yaml'"
 check "an option beats the config file" bash -c "bash '$DEPLOY' --config '$T/deploy.conf' --pg-user from_flag --dry-run | grep -q datasource && AXIWORKER_GRAFANA_PG_USER=from_env bash '$DEPLOY' --config '$T/deploy.conf' --dry-run | grep -q datasource"
 G4="$T/graf4"; mkdir -p "$G4/provisioning"
 check "the environment beats the config file, an option beats the environment" bash -c "
-  AXIWORKER_GRAFANA_PG_USER=from_env bash '$DEPLOY' --config '$T/deploy.conf' --provisioning-dir '$G4/provisioning' --secrets-dir '$G4/s' --dashboards-dir '$G4/d' --backup-dir '$G4/b' && grep -qx '    user: from_env' '$G4/provisioning/datasources/datasource-localworker-pg.yaml' &&
-  AXIWORKER_GRAFANA_PG_USER=from_env bash '$DEPLOY' --config '$T/deploy.conf' --pg-user from_flag --provisioning-dir '$G4/provisioning' --secrets-dir '$G4/s' --dashboards-dir '$G4/d' --backup-dir '$G4/b' && grep -qx '    user: from_flag' '$G4/provisioning/datasources/datasource-localworker-pg.yaml'"
+  AXIWORKER_GRAFANA_PG_USER=from_env bash '$DEPLOY' --config '$T/deploy.conf' --provisioning-dir '$G4/provisioning' --secrets-dir '$G4/s' --dashboards-dir '$G4/d' --backup-dir '$G4/b' && grep -qx '    user: from_env' '$G4/provisioning/datasources/datasource-axiworker-pg.yaml' &&
+  AXIWORKER_GRAFANA_PG_USER=from_env bash '$DEPLOY' --config '$T/deploy.conf' --pg-user from_flag --provisioning-dir '$G4/provisioning' --secrets-dir '$G4/s' --dashboards-dir '$G4/d' --backup-dir '$G4/b' && grep -qx '    user: from_flag' '$G4/provisioning/datasources/datasource-axiworker-pg.yaml'"
 printf 'NOT_A_KEY=1\n' > "$T/bad.conf"
 check_not "an unknown config key is refused" bash "$DEPLOY" --config "$T/bad.conf" --dry-run
 printf 'this is not a setting\n' > "$T/bad2.conf"
@@ -161,7 +161,7 @@ COMMON5=(--provisioning-dir "$G5/provisioning" --secrets-dir "$G5/secrets" --das
   --reload-cmd "echo ssh-reloaded >> $T/reload5.log" --pg-url db.ssh.example --pg-password-file "$T/pw" --ca-file "$T/ca.crt" --ssh-target "someone@grafana.example.com" --priv-cmd "")
 check "a dry run over SSH exits 0 and changes nothing" bash -c "PATH='$T/bin':\$PATH bash '$DEPLOY' $(printf '%q ' "${COMMON5[@]}") --dry-run && [ ! -e '$G5/secrets' ]"
 PATH="$T/bin:$PATH" bash "$DEPLOY" "${COMMON5[@]}" > "$T/ssh1.txt" 2>&1 || { bad "a deploy over SSH exits 0"; cat "$T/ssh1.txt"; }
-check "the files arrive over SSH" bash -c "grep -qx '    url: db.ssh.example:5432' '$G5/provisioning/datasources/datasource-localworker-pg.yaml' && grep -qx 'reader-password-0001' '$G5/secrets/axiworker-pg.pass' && [ -e '$G5/dash/localworker-requests.json' ]"
+check "the files arrive over SSH" bash -c "grep -qx '    url: db.ssh.example:5432' '$G5/provisioning/datasources/datasource-axiworker-pg.yaml' && grep -qx 'reader-password-0001' '$G5/secrets/axiworker-pg.pass' && [ -e '$G5/dash/axiworker-requests.json' ]"
 check "Grafana was reloaded on the target" test -s "$T/reload5.log"
 check "the staging folder was removed on both sides" bash -c "[ -z \"\$(ls -A '$TMPDIR')\" ]"
 check_not "the output does not show the password" grep -q 'reader-password' "$T/ssh1.txt"

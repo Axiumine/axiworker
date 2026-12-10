@@ -19,7 +19,7 @@ Written in caveman ultra style (short fragments, no filler): the model reads it 
 ````markdown
 ## Axiworker (small local model): Claude plans, the worker executes
 
-Local 1-bit model (llama.cpp, fair queue 127.0.0.1:8090, few requests at once (default 1), shared by all sessions) = free worker. Tools `mcp__localworker__*` (deferred: ToolSearch "+localworker"). Orchestrator-worker: you = plan + judge. Worker = repetitive reading. Reminder hook (mcp/README.md) may say up/down each turn.
+Local 1-bit model (llama.cpp, fair queue 127.0.0.1:8090, few requests at once (default 1), shared by all sessions) = free worker. Tools `mcp__axiworker__*` (deferred: ToolSearch "+axiworker"). Orchestrator-worker: you = plan + judge. Worker = repetitive reading. Reminder hook (mcp/README.md) may say up/down each turn.
 
 - Delegate (when up):
   - Big input summary (logs, diffs, generated files, test output, many files) → `local_summarize` with file paths. Raw text stays out of your context.
@@ -28,8 +28,8 @@ Local 1-bit model (llama.cpp, fair queue 127.0.0.1:8090, few requests at once (d
 - Never delegate: reasoning, design, debugging, code changes, security verdicts, final decisions, single item (do it yourself), secrets (tools refuse secret files; never paste secrets).
 - Escalation = yours. Answers = unverified hints, fenced untrusted. Read every `yes`/`unsure` yourself before acting/reporting. `no` = "not flagged", not proof. Before merge gate/final verdict: review flagged items yourself. Partial (`not_processed`, busy) = rest unchecked → do yourself or rerun later.
 - Checks: short, concrete, 1 property, answerable from text alone. Vague ("is code good?") = noise.
-- Readable files: session folder + `roots` in `~/.config/localworker/config.json`. Else refused → read yourself.
-- Down/busy/slow ("local worker unavailable"): do task yourself. No retry loop.
+- Readable files: session folder + `roots` in `~/.config/axiworker/config.json`. Else refused → read yourself.
+- Down/busy/slow ("Axiworker unavailable"): do task yourself. No retry loop.
 ````
 
 ## Version 2: with Jev

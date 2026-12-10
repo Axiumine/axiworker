@@ -1,6 +1,6 @@
 # Listing text: Axiworker (other engines) (Prometheus)
 
-Files: `grafana/dashboards/library/localworker-engine.json` (Classic dashboard JSON with `__inputs` and `__requires`).
+Files: `grafana/dashboards/library/axiworker-engine.json` (Classic dashboard JSON with `__inputs` and `__requires`).
 Screenshots to upload, in this order (demo data from the clean-room test, 1600 px wide): `screenshots/other-engines/1.png` to `3.png` in the repository root.
 
 ## Title
@@ -17,7 +17,7 @@ Axiumine, axiworker, llm, vllm, sglang, queue, dispatcher, prometheus, node_expo
 
 ## Description (README, Markdown)
 
-The same board as "Axiworker", for engines other than llama.cpp. [Axiworker](https://github.com/Axiumine/axiworker) puts a fair queue, the dispatcher, in front of a small local model. The exporter of the repository turns the metrics of vLLM, SGLang or any engine it knows into engine-independent `localworker_engine_*` series (`ENGINE_KIND=vllm`, `sglang` or `generic`), and this dashboard reads those, plus the dispatcher's own series.
+The same board as "Axiworker", for engines other than llama.cpp. [Axiworker](https://github.com/Axiumine/axiworker) puts a fair queue, the dispatcher, in front of a small local model. The exporter of the repository turns the metrics of vLLM, SGLang or any engine it knows into engine-independent `axiworker_engine_*` series (`ENGINE_KIND=vllm`, `sglang` or `generic`), and this dashboard reads those, plus the dispatcher's own series.
 
 **What it shows** (50 panels, seven rows)
 

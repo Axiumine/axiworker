@@ -1,6 +1,6 @@
 # Listing text: Axiworker: every request (PostgreSQL)
 
-Files: `grafana/dashboards/library/localworker-requests.json` (Classic dashboard JSON with `__inputs` and `__requires`).
+Files: `grafana/dashboards/library/axiworker-requests.json` (Classic dashboard JSON with `__inputs` and `__requires`).
 Screenshots to upload, in this order (real data, 1920x1080, five minutes of gentle load from `dispatcher/tools/repo_audit_load.py`): `screenshots/every-request/1.png` to `3.png` in the repository root.
 
 ## Title

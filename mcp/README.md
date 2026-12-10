@@ -1,4 +1,4 @@
-# localworker
+# axiworker
 
 An MCP server that lets every coding-agent session on a machine (Claude Code is the reference client) hand narrow, high-volume work to a **local small LLM**
 (1-bit/ternary or any small model served by llama.cpp's OpenAI-compatible API). Plain Node, no npm dependencies,
@@ -22,7 +22,7 @@ security or correctness verdicts, anything where one miss is costly.
 
 ## Behaviour worth knowing
 
-- Chunking: input above `LOCALWORKER_CTX_CHARS` is split by lines (4 lines overlap for checks), absolute line numbers are kept.
+- Chunking: input above `AXIWORKER_CTX_CHARS` is split by lines (4 lines overlap for checks), absolute line numbers are kept.
   Lines longer than the limit are split into parts that keep their line number.
 - Each check is its own request (small models are more accurate with one question). The file text comes first and the
   question last, so llama.cpp's prompt cache reuses the shared prefix across the checks of one chunk.
@@ -32,7 +32,7 @@ security or correctness verdicts, anything where one miss is costly.
   Unparseable answers count as `errors`, never as `no`.
 - Evidence is checked against the real text: `quote_found=false` means the model probably invented it. The hit's line is
   corrected from the quote when the model's line number is off.
-- Deadline per tool call (`LOCALWORKER_DEADLINE_S`, default 10 min): unfinished work is returned as partial results with
+- Deadline per tool call (`AXIWORKER_DEADLINE_S`, default 10 min): unfinished work is returned as partial results with
   `not_processed` ("N items not processed (worker busy, 600 s deadline)") and `unchecked_ids`, never reported as `no` and
   never as an error. See "Few slots, many sessions" for the busy handling.
 - Skipped inputs are listed with the reason: binary, larger than 2 MB, empty, not UTF-8, refused path, outside the allowed
@@ -50,16 +50,16 @@ security or correctness verdicts, anything where one miss is costly.
 ## Safety
 
 - **Allowed roots**: files are read only from inside the session directory (the server's working directory, or
-  `CLAUDE_PROJECT_DIR`) plus the directories in `LOCALWORKER_ROOTS` (colon separated) or `roots` in the config file. A root
+  `CLAUDE_PROJECT_DIR`) plus the directories in `AXIWORKER_ROOTS` (colon separated) or `roots` in the config file. A root
   that is or contains the home directory is dropped (a session started in `~` does not open the whole home), and so are
   `/`, `/home`, `/media`, `/mnt`, `/tmp`, `/var`, `/etc`, `/usr` and other system or shared directories; a directory inside
   the home is fine. `local_status` shows the effective roots (`config.roots`) and what was dropped and why
   (`config.roots_dropped`). The check is done on the resolved real path, so a symlink inside a root that points out is refused.
 - **Refused paths** (never read, never sent, checked on the real path after symlinks, also when a root would allow them):
-  under `~/.config/gh`, `~/.config/gcloud`, `~/.config/rclone`, `~/.config/jev`, `~/.config/localworker`; everything under
+  under `~/.config/gh`, `~/.config/gcloud`, `~/.config/rclone`, `~/.config/jev`, `~/.config/axiworker`; everything under
   `~/.claude` except `hooks`, `skills`, `commands`, `agents`, `plans` (transcripts, history, settings and backups are
-  refused); `~/.claude.json*`; `/proc`, `/sys`, `/dev`, `/run/secrets`, `/etc/ssl`, `/etc/ssh`, `/root`, `/etc/localworker`,
-  `/etc/shadow`, `/etc/gshadow`; every folder named in `deny` (config file) or `LOCALWORKER_DENY`; any path with a component named `.ssh`, `.gnupg`, `.aws`, `.kube`, `.docker`,
+  refused); `~/.claude.json*`; `/proc`, `/sys`, `/dev`, `/run/secrets`, `/etc/ssl`, `/etc/ssh`, `/root`, `/etc/axiworker`,
+  `/etc/shadow`, `/etc/gshadow`; every folder named in `deny` (config file) or `AXIWORKER_DENY`; any path with a component named `.ssh`, `.gnupg`, `.aws`, `.kube`, `.docker`,
   `.password-store` or `.mozilla` (at any depth, any case); and files named `.env*`, `*.env`, `.npmrc`, `.pgpass`, `.netrc`,
   `.git-credentials`, `.pypirc`, `.htpasswd`, `credentials*` / `.credentials*`, anything containing `secret` (any case),
   `id_rsa`/`id_dsa`/`id_ecdsa`/`id_ed25519`, `*_key`, `*.key`, `*.pem`, `*.p12`, `*.pfx`, `*.keystore`, `*.jks`, `*.p8`,
@@ -86,8 +86,8 @@ security or correctness verdicts, anything where one miss is costly.
   Credentials in the URL are refused (`http://127.0.0.1@evil.com` and the like). The HTTP layer itself refuses public IPs,
   non-http(s) schemes and URLs with credentials, whoever calls it. No proxy is used, redirects are not followed.
   Tailscale/CGNAT (100.64/10) counts as NOT private.
-- Endpoint down: every tool answers `local worker unavailable: do the task yourself`.
-- Bearer token: read from `LOCALWORKER_KEY_FILE` (or `key_file` in the config file) if readable, sent only to the
+- Endpoint down: every tool answers `Axiworker unavailable: do the task yourself`.
+- Bearer token: read from `AXIWORKER_KEY_FILE` (or `key_file` in the config file) if readable, sent only to the
   configured endpoint in an HTTP header, never printed and never put in a command line.
 - Numbers the server reports (context size, tokens per second, token counts) are shown only when they are finite numbers.
   The model name is cut to 64 characters of `A-Za-z0-9._:/@+-`. Any other server-produced text (probe errors, details)
@@ -98,39 +98,39 @@ security or correctness verdicts, anything where one miss is costly.
 ## Config
 
 Order: environment variable, then the config file, then the default. The config file is
-`~/.config/localworker/config.json` (or the path in `LOCALWORKER_CONFIG`), a JSON object with the optional keys `url`,
-`model`, `key_file`, `roots` (array of directories), `deny` (array of directories) and `ctx_chars` (number, same as `LOCALWORKER_CTX_CHARS`). The MCP
+`~/.config/axiworker/config.json` (or the path in `AXIWORKER_CONFIG`), a JSON object with the optional keys `url`,
+`model`, `key_file`, `roots` (array of directories), `deny` (array of directories) and `ctx_chars` (number, same as `AXIWORKER_CTX_CHARS`). The MCP
 server and the reminder hook read the same file, so the URL is set in one place. This is where the settings go: nothing
 needs `claude mcp add -e`.
 
 ```json
-{ "url": "http://127.0.0.1:8091/v1", "model": "", "key_file": "/etc/localworker/key", "roots": ["~/projects"], "ctx_chars": 12000 }
+{ "url": "http://127.0.0.1:8091/v1", "model": "", "key_file": "/etc/axiworker/key", "roots": ["~/projects"], "ctx_chars": 12000 }
 ```
 
 The file steers where files are read from and where the key is sent, so it is trusted only when it is a regular file
 (not a symlink), owned by the current user, and not writable by group or others (`chmod 600`). Otherwise it is ignored
-and `local_status` says so in `config.config_notes`. `key_file` from the file must be under `/etc/localworker` or
-`~/.config/localworker` (otherwise the default `/etc/localworker/key` is used); the environment variable
-`LOCALWORKER_KEY_FILE` is not restricted. A missing or invalid file is ignored.
+and `local_status` says so in `config.config_notes`. `key_file` from the file must be under `/etc/axiworker` or
+`~/.config/axiworker` (otherwise the default `/etc/axiworker/key` is used); the environment variable
+`AXIWORKER_KEY_FILE` is not restricted. A missing or invalid file is ignored.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `LOCALWORKER_URL` | `http://127.0.0.1:8091/v1` | OpenAI-compatible base URL (must be private/LAN) |
-| `LOCALWORKER_MODEL` | first id of `GET /v1/models` | Model name to send. Set it for Ollama, which lists many models |
-| `LOCALWORKER_KEY_FILE` | `/etc/localworker/key` | Optional bearer token file (first line). Empty value disables |
-| `LOCALWORKER_DENY` | none | Extra directories that are never read, colon separated (for example a quarantine folder for untrusted code). Also `deny` in the config file; the built-in deny list stays |
-| `LOCALWORKER_NODE` | `command -v node` | Only for the reminder hook: the node binary to use when `node` is not on the hook's `PATH` (a version manager) |
-| `LOCALWORKER_ROOTS` | none | Extra directories files may be read from, colon separated (the session directory is always allowed) |
-| `LOCALWORKER_CONFIG` | `~/.config/localworker/config.json` | Path of the shared config file |
-| `LOCALWORKER_CONCURRENCY` | `1` | Requests in flight per session. The model has a few slots (one by default) and many sessions queue behind them, so more parallelism per session only lengthens the queue |
-| `LOCALWORKER_CTX_CHARS` | `40000` | Chunk size in characters (about 12k tokens: the server needs at least that much context per slot; `local_status` warns). **CPU-only worker: use `12000`** (about 3.5k tokens), see "Sizing llama-server" below |
-| `LOCALWORKER_TIMEOUT_S` | `300` | Per-request timeout. It covers the wait in the queue in front of the slots; a request that times out is retried once, then reported as not processed (worker busy), not as an error |
-| `LOCALWORKER_DEADLINE_S` | `600` | Deadline per tool call, then the rest is reported as not processed (`LOCALWORKER_TOTAL_TIMEOUT_S` is the old name and still read) |
-| `LOCALWORKER_DOWN_AFTER_S` | `45` | Mid-run, no HTTP answer at all for this long = worker is gone (job stops, `local worker unavailable`). A busy server that still answers 503 never counts as gone |
+| `AXIWORKER_URL` | `http://127.0.0.1:8091/v1` | OpenAI-compatible base URL (must be private/LAN) |
+| `AXIWORKER_MODEL` | first id of `GET /v1/models` | Model name to send. Set it for Ollama, which lists many models |
+| `AXIWORKER_KEY_FILE` | `/etc/axiworker/key` | Optional bearer token file (first line). Empty value disables |
+| `AXIWORKER_DENY` | none | Extra directories that are never read, colon separated (for example a quarantine folder for untrusted code). Also `deny` in the config file; the built-in deny list stays |
+| `AXIWORKER_NODE` | `command -v node` | Only for the reminder hook: the node binary to use when `node` is not on the hook's `PATH` (a version manager) |
+| `AXIWORKER_ROOTS` | none | Extra directories files may be read from, colon separated (the session directory is always allowed) |
+| `AXIWORKER_CONFIG` | `~/.config/axiworker/config.json` | Path of the shared config file |
+| `AXIWORKER_CONCURRENCY` | `1` | Requests in flight per session. The model has a few slots (one by default) and many sessions queue behind them, so more parallelism per session only lengthens the queue |
+| `AXIWORKER_CTX_CHARS` | `40000` | Chunk size in characters (about 12k tokens: the server needs at least that much context per slot; `local_status` warns). **CPU-only worker: use `12000`** (about 3.5k tokens), see "Sizing llama-server" below |
+| `AXIWORKER_TIMEOUT_S` | `300` | Per-request timeout. It covers the wait in the queue in front of the slots; a request that times out is retried once, then reported as not processed (worker busy), not as an error |
+| `AXIWORKER_DEADLINE_S` | `600` | Deadline per tool call, then the rest is reported as not processed (`AXIWORKER_TOTAL_TIMEOUT_S` is the old name and still read) |
+| `AXIWORKER_DOWN_AFTER_S` | `45` | Mid-run, no HTTP answer at all for this long = worker is gone (job stops, `Axiworker unavailable`). A busy server that still answers 503 never counts as gone |
 | `CLAUDE_SESSION_ID` | process id | Sent as the `X-Client-Id` header on every request (sanitized, 64 chars max) |
-| `LOCALWORKER_MAX_FILES` | `500` | Files taken per call (the rest is reported as skipped) |
-| `LOCALWORKER_MAX_REQUESTS` | `5000` | Refuse a call that would need more requests |
-| `LOCALWORKER_ALWAYS_LOAD` | `1` | `0` = do not mark the tools `anthropic/alwaysLoad` (they become ToolSearch-deferred and cost no context until needed) |
+| `AXIWORKER_MAX_FILES` | `500` | Files taken per call (the rest is reported as skipped) |
+| `AXIWORKER_MAX_REQUESTS` | `5000` | Refuse a call that would need more requests |
+| `AXIWORKER_ALWAYS_LOAD` | `1` | `0` = do not mark the tools `anthropic/alwaysLoad` (they become ToolSearch-deferred and cost no context until needed) |
 
 Fixed: temperature 0, 2 MB per file, 16 MB total input per call, 500 patterns, 5000 items. Backoff: 0.5 s base, 5 s cap. A request that is still waiting when the tool deadline passes gets at most 30 s more, so a call returns at most about 30 s after its deadline.
 
@@ -149,22 +149,22 @@ flowchart LR
 Typical setup: the model has one slot (`llama-server -np 1`, the default of Axiworker; `MODEL_PARALLEL` sets more). Many agent sessions use it
 at once, each with its own MCP server process, so requests queue in front of the slot.
 
-- **One request per session**: `LOCALWORKER_CONCURRENCY=1`, no parallelism inside a session. Each session has at most one
+- **One request per session**: `AXIWORKER_CONCURRENCY=1`, no parallelism inside a session. Each session has at most one
   request in the queue, so the queue holds at most one request per session and a session with many items cannot crowd out the
   others. Even a session set to 4 only gets 4 of every 33 turns (tested).
 - **Long waits are normal**: the per-request timeout (300 s) covers the queue wait. Whatever the deadline
-  (`LOCALWORKER_DEADLINE_S`, default 10 min) does not allow comes back as partial results with `not_processed`
+  (`AXIWORKER_DEADLINE_S`, default 10 min) does not allow comes back as partial results with `not_processed`
   ("N items not processed (worker busy, 600 s deadline)") and `unchecked_ids` (checklist, classify) or a "not processed"
   line (summarize). Items are never silently counted as `no`.
 - **Busy server or dispatcher**: HTTP 429/502/503/504, a refused connection while the worker was up a moment ago, and a
   request timeout (retried once) are retried with jittered exponential backoff (50-100% of 0.5 s, 1 s, 2 s, 4 s, then
   5 s; `Retry-After` is honoured). A retrying request keeps the session's one request in flight, so a busy server is not hammered.
 - **Down vs busy**: any HTTP answer, even 503, proves the server is up. Only 45 s without any answer
-  (`LOCALWORKER_DOWN_AFTER_S`) ends a run early. A worker that is down at the start is caught by the preflight and every
-  tool answers `local worker unavailable: do the task yourself`.
+  (`AXIWORKER_DOWN_AFTER_S`) ends a run early. A worker that is down at the start is caught by the preflight and every
+  tool answers `Axiworker unavailable: do the task yourself`.
 - **Dispatcher hook**: every request carries `X-Client-Id` (`CLAUDE_SESSION_ID` if the environment has it, else
   `pid-<pid>`). A dispatcher in front of llama-server can use it for fair round-robin between sessions and for
-  priorities. Point `LOCALWORKER_URL` at the dispatcher when it exists; nothing else changes on the client side.
+  priorities. Point `AXIWORKER_URL` at the dispatcher when it exists; nothing else changes on the client side.
   Requirements for the dispatcher:
   - `GET /v1/models`, `/props` and `/slots` must be answered at once, outside the queue: the preflight (cached 30 s) uses
     `/models` with a 4 s timeout, the reminder hook a 0.5 s one, `local_status` the other two.
@@ -176,11 +176,11 @@ at once, each with its own MCP server process, so requests queue in front of the
     every request pays the full prompt processing again.
 - **Sizing llama-server** (flag names change between builds, check `llama-server --help`): with `-np 1` the whole `-c`
   belongs to the one slot and continuous batching has nothing to batch. A chunk of 40000 characters is about 10-14k tokens plus the
-  prompt, so `-c 16384` is enough; use a smaller `LOCALWORKER_CTX_CHARS` (12000 is about 4k tokens) with a smaller `-c`
+  prompt, so `-c 16384` is enough; use a smaller `AXIWORKER_CTX_CHARS` (12000 is about 4k tokens) with a smaller `-c`
   if VRAM is tight. `--kv-unified` makes no difference with one slot. `local_status` warns when the chunk size does not
   fit the context the server reports.
   Example: `llama-server -m model.gguf --host 127.0.0.1 --port 8091 -np 1 -c 16384 -fa on -ngl 99`.
-- **CPU-only worker: set `ctx_chars` to 12000** (config file, or `LOCALWORKER_CTX_CHARS`). Measured with an 8B
+- **CPU-only worker: set `ctx_chars` to 12000** (config file, or `AXIWORKER_CTX_CHARS`). Measured with an 8B
   1-bit model on CPU, `-np 1 -c 16384`: about 45 tokens/s generation and about 157 tokens/s prompt processing. A default
   40000-character chunk is about 11k tokens, i.e. over a minute of prompt processing for EVERY request of a chunk (the
   prefix cache only helps the checks after the first), which every other session then waits for. A 12000-character chunk
@@ -198,10 +198,10 @@ at once, each with its own MCP server process, so requests queue in front of the
 ## Register
 
 ```
-claude mcp add --scope user localworker -- "$(command -v node)" "$HOME/.claude/hooks/localworker/localworker-mcp.cjs"
+claude mcp add --scope user axiworker -- "$(command -v node)" "$HOME/.claude/hooks/axiworker/axiworker-mcp.cjs"
 ```
 
-Settings do not go on this command line: write them to `~/.config/localworker/config.json` (see Config), for example
+Settings do not go on this command line: write them to `~/.config/axiworker/config.json` (see Config), for example
 `{"url": "http://127.0.0.1:11434/v1", "model": "qwen2.5-coder:7b"}` for Ollama.
 
 The lines to add to your agent's instructions (`CLAUDE.md`), with and without a Jev section: [docs/claude-md.md](../docs/claude-md.md).
@@ -209,26 +209,26 @@ The lines to add to your agent's instructions (`CLAUDE.md`), with and without a 
 ### Reminder hook (optional)
 
 `reminder` is a UserPromptSubmit hook: a small bash wrapper that runs `reminder.cjs`. If the worker answers
-`GET /models` within 0.5 s with an HTTP 2xx answer it prints one line of `additionalContext` ("local worker up (model X):
+`GET /models` within 0.5 s with an HTTP 2xx answer it prints one line of `additionalContext` ("Axiworker up (model X):
 delegate ..."). It prints nothing, and leaves the stamp, when the worker is down, answers 503 (model still loading), 404 or
 any other non-2xx status, or the URL is not private. The Node part uses the same config and the same endpoint guard
 as the server (so `http://127.0.0.1@evil.com`, `127.0.0.1.evil.com` and public IPs are all refused before any request),
 sends the key only in an HTTP header (never on a command line), and has a hard 900 ms kill.
 
-A failed probe leaves a stamp file (`$XDG_RUNTIME_DIR/localworker-down-<uid>`, else `/tmp/localworker-down-<uid>`; `TMPDIR` is
+A failed probe leaves a stamp file (`$XDG_RUNTIME_DIR/axiworker-down-<uid>`, else `/tmp/axiworker-down-<uid>`; `TMPDIR` is
 not used) and the wrapper stays silent
 without any probe for the next 30 s, so a stopped worker costs a few milliseconds per prompt instead of a node start. The
 stamp is written with `O_NOFOLLOW`, and a symlinked or foreign-owned stamp is ignored.
 
 Register it in `settings.json` under `hooks.UserPromptSubmit` with the command
-`~/.claude/hooks/localworker/reminder` (written as an absolute path under your home directory) and `"timeout": 2`.
+`~/.claude/hooks/axiworker/reminder` (written as an absolute path under your home directory) and `"timeout": 2`.
 
 ## Tests
 
 ```
-node test.cjs                      # unit + mock-server tests; live smoke test too if LOCALWORKER_URL answers
-LOCALWORKER_LIVE=0 node test.cjs   # unit + mock tests only
-LOCALWORKER_URL=http://127.0.0.1:11434/v1 LOCALWORKER_MODEL=qwen2.5-coder:7b node test.cjs   # with Ollama
+node test.cjs                      # unit + mock-server tests; live smoke test too if AXIWORKER_URL answers
+AXIWORKER_LIVE=0 node test.cjs   # unit + mock tests only
+AXIWORKER_URL=http://127.0.0.1:11434/v1 AXIWORKER_MODEL=qwen2.5-coder:7b node test.cjs   # with Ollama
 ```
 
 Part A uses a mock HTTP server (no real model): parsing, chunking, glob and its limits, path/root/URL refusal, content
@@ -243,7 +243,7 @@ reports accuracy as information only. Set `TMPDIR` to control where the test's t
 
 ## Files
 
-- `localworker-mcp.cjs`: stdio JSON-RPC server, tool schemas and descriptions
+- `axiworker-mcp.cjs`: stdio JSON-RPC server, tool schemas and descriptions
 - `lib/lwlib.cjs`: config, endpoint and path guards, glob, chunking, parsing, HTTP client, the four tools
 - `reminder`: UserPromptSubmit hook, bash wrapper with the 30 s negative cache
 - `reminder.cjs`: the hook's Node part (shared config and endpoint guard from `lib/lwlib.cjs`)

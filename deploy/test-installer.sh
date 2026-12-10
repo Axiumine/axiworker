@@ -1,10 +1,10 @@
 #!/bin/bash
-# Tests of install-localworker.sh that touch nothing on the machine: rendering, dry run, rollback listing, and the scrub of the output.
+# Tests of install-axiworker.sh that touch nothing on the machine: rendering, dry run, rollback listing, and the scrub of the output.
 # Run from anywhere:   bash deploy/test-installer.sh
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/.." && pwd)
-INSTALL="$HERE/install-localworker.sh"
+INSTALL="$HERE/install-axiworker.sh"
 T=$(mktemp -d)
 trap 'rm -rf "${T:?}"' EXIT
 pass=0; fail=0
@@ -42,36 +42,36 @@ CONF
 echo "render"
 check "--render-to writes the five files" bash -c "bash '$INSTALL' --render-to '$T/out' --config '$T/axiworker.conf' && [ \$(ls '$T/out' | wc -l) -ge 5 ]"
 check_not "no @PLACEHOLDER@ is left in the rendered files" grep -rE '@[A-Z][A-Z0-9_]*@' "$T/out"
-check "ports and names from the config reach the units" bash -c "grep -q -- '--port 18091' '$T/out/localworker-llm.service' && grep -q -- '--alias test-model' '$T/out/localworker-llm.service' && grep -q 'http://127.0.0.1:18090' '$T/out/localworker-metrics.service'"
+check "ports and names from the config reach the units" bash -c "grep -q -- '--port 18091' '$T/out/axiworker-llm.service' && grep -q -- '--alias test-model' '$T/out/axiworker-llm.service' && grep -q 'http://127.0.0.1:18090' '$T/out/axiworker-metrics.service'"
 check "the rendered dispatcher config is JSON" python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$T/out/dispatcher.config.json"
 check "the dispatcher accepts the rendered config" env CREDENTIALS_DIRECTORY="$T/conf" /usr/bin/python3 "$REPO/dispatcher/dispatcher.py" "$T/out/dispatcher.config.json" --check-config
 if command -v systemd-analyze >/dev/null; then
   mkdir -p "$T/units"
-  for u in localworker-llm.service dispatcher.service localworker-metrics.service localworker-metrics.timer; do cp "$T/out/$u" "$T/units/axtest-$u"; done
-  sed -i 's/^Unit=.*//' "$T/units/axtest-localworker-metrics.timer"
+  for u in axiworker-llm.service dispatcher.service axiworker-metrics.service axiworker-metrics.timer; do cp "$T/out/$u" "$T/units/axtest-$u"; done
+  sed -i 's/^Unit=.*//' "$T/units/axtest-axiworker-metrics.timer"
   check_not "systemd-analyze finds no syntax problem in the units" bash -c "systemd-analyze verify '$T/units'/axtest-* 2>&1 | grep -Ei 'unknown (key|section)|invalid|failed to parse|bad (unit|syntax)|missing .=.'"
 else
   echo "  skip systemd-analyze not installed"
 fi
 check_not "the rendered files hold no private reference" grep -rnEI '(192\.168\.|\b10\.[0-9]+\.[0-9]+\.[0-9]+|\.l[a]n\b|/media/(ai|nvme|hdd)|/home/[a-z]+)' "$T/out" "$HERE/templates" "$HERE/axiworker.conf.example"
-check "the default renders one slot: -c 16384 -np 1, and the dispatcher gets parallel 1" bash -c "grep -q -- '-c 16384 -np 1 -ngl 99' '$T/out/localworker-llm.service' && python3 -c \"import json,sys; sys.exit(json.load(open(sys.argv[1]))['queues']['LIGHT']['parallel'] != 1)\" '$T/out/dispatcher.config.json'"
+check "the default renders one slot: -c 16384 -np 1, and the dispatcher gets parallel 1" bash -c "grep -q -- '-c 16384 -np 1 -ngl 99' '$T/out/axiworker-llm.service' && python3 -c \"import json,sys; sys.exit(json.load(open(sys.argv[1]))['queues']['LIGHT']['parallel'] != 1)\" '$T/out/dispatcher.config.json'"
 { cat "$T/axiworker.conf"; printf 'MODEL_CONTEXT=8192\nMODEL_PARALLEL=4\n'; } > "$T/par.conf"
-check "MODEL_PARALLEL=4 renders -c 32768 -np 4 (the context is per slot) and parallel 4 in the dispatcher config" bash -c "bash '$INSTALL' --render-to '$T/out-par' --config '$T/par.conf' >/dev/null 2>&1 && grep -q -- '-c 32768 -np 4 -ngl 99' '$T/out-par/localworker-llm.service' && python3 -c \"import json,sys; sys.exit(json.load(open(sys.argv[1]))['queues']['LIGHT']['parallel'] != 4)\" '$T/out-par/dispatcher.config.json'"
+check "MODEL_PARALLEL=4 renders -c 32768 -np 4 (the context is per slot) and parallel 4 in the dispatcher config" bash -c "bash '$INSTALL' --render-to '$T/out-par' --config '$T/par.conf' >/dev/null 2>&1 && grep -q -- '-c 32768 -np 4 -ngl 99' '$T/out-par/axiworker-llm.service' && python3 -c \"import json,sys; sys.exit(json.load(open(sys.argv[1]))['queues']['LIGHT']['parallel'] != 4)\" '$T/out-par/dispatcher.config.json'"
 check "the dispatcher accepts the config rendered with parallel 4" env CREDENTIALS_DIRECTORY="$T/conf" /usr/bin/python3 "$REPO/dispatcher/dispatcher.py" "$T/out-par/dispatcher.config.json" --check-config
 { cat "$T/axiworker.conf"; printf 'MODEL_PARALLEL=17\n'; } > "$T/par-bad.conf"
 check_not "MODEL_PARALLEL=17 is refused" bash "$INSTALL" --dry-run --config "$T/par-bad.conf"
 check "the installer help says MODEL_PARALLEL also needs the gpu step" bash -c "sed -n 1,45p '$INSTALL' | grep -q 'without --skip-gpu'"
 
-check "the metrics unit reads the llama.cpp engine by default" grep -q -- '--engine llamacpp' "$T/out/localworker-metrics.service"
+check "the metrics unit reads the llama.cpp engine by default" grep -q -- '--engine llamacpp' "$T/out/axiworker-metrics.service"
 echo "another engine: only the queue and the metrics apply"
 printf 'ENGINE_KEY_FILE=%s/engine.key\nMODEL_PORT=18000\nENGINE_KIND=vllm\nQUEUE_PORT=18090\nDISPATCHER_CONF_DIR=%s/conf\nDISPATCHER_DIR=%s/code/dispatcher\nEXPORTER_DIR=%s/code/exporter\nTEXTFILE_DIR=%s/textfile\nCLIENT_KEY_FILE=%s/client.key\nBACKUP_DIR=%s/backups\nCLIENT_USER=nobody\n' "$T" "$T" "$T" "$T" "$T" "$T" "$T" > "$T/vllm.conf"
 check "ENGINE_KIND=vllm needs neither MODEL_FILE nor ENGINE_BIN (render works)" bash "$INSTALL" --render-to "$T/out-vllm" --config "$T/vllm.conf"
-check "the metrics unit gets --engine vllm and the URL of MODEL_PORT" bash -c "grep -q -- '--engine vllm' '$T/out-vllm/localworker-metrics.service' && grep -q -- '--engine-url http://127.0.0.1:18000' '$T/out-vllm/localworker-metrics.service'"
+check "the metrics unit gets --engine vllm and the URL of MODEL_PORT" bash -c "grep -q -- '--engine vllm' '$T/out-vllm/axiworker-metrics.service' && grep -q -- '--engine-url http://127.0.0.1:18000' '$T/out-vllm/axiworker-metrics.service'"
 check_not "no @PLACEHOLDER@ is left in the vllm files" grep -rE '@[A-Z][A-Z0-9_]*@' "$T/out-vllm"
 echo test-key-0123456789abcdef > "$T/engine.key"
 bash "$INSTALL" --dry-run --config "$T/vllm.conf" > "$T/vllm-dry.txt" 2>&1 || true
 check "the dry run skips the gpu step by itself and says why" grep -q 'gpu step skipped: ENGINE_KIND=vllm' "$T/vllm-dry.txt"
-check_not "and plans no model unit" grep -q 'localworker-llm' "$T/vllm-dry.txt"
+check_not "and plans no model unit" grep -q 'axiworker-llm' "$T/vllm-dry.txt"
 check "the dispatcher and metrics steps are still planned" bash -c "grep -q '^== dispatcher' '$T/vllm-dry.txt' && grep -q '^== metrics' '$T/vllm-dry.txt'"
 rm -f "$T/engine.key"
 bash "$INSTALL" --dry-run --config "$T/vllm.conf" > "$T/vllm-nokey.txt" 2>&1 || true
@@ -155,10 +155,10 @@ echo "rollback"
 check_not "--rollback of a folder that does not exist fails" bash "$INSTALL" --rollback "$T/nope"
 mkdir -p "$T/bk/files/etc/systemd/system"
 echo old > "$T/bk/files/etc/systemd/system/dispatcher.service"
-printf 'restore /etc/systemd/system/dispatcher.service\ncreated /etc/systemd/system/localworker-metrics.timer\n' > "$T/bk/manifest"
+printf 'restore /etc/systemd/system/dispatcher.service\ncreated /etc/systemd/system/axiworker-metrics.timer\n' > "$T/bk/manifest"
 if bash "$INSTALL" --dry-run --rollback "$T/bk" > "$T/rb.txt" 2>&1; then ok "rollback listing exits 0"; else bad "rollback listing exits 0"; fi
 check "rollback restores the old unit" grep -q "cp -a $T/bk/files/etc/systemd/system/dispatcher.service /etc/systemd/system/dispatcher.service" "$T/rb.txt"
-check "rollback stops and removes a unit the install created" bash -c "grep -q 'systemctl disable --now localworker-metrics.timer' '$T/rb.txt' && grep -q 'rm -f /etc/systemd/system/localworker-metrics.timer' '$T/rb.txt'"
+check "rollback stops and removes a unit the install created" bash -c "grep -q 'systemctl disable --now axiworker-metrics.timer' '$T/rb.txt' && grep -q 'rm -f /etc/systemd/system/axiworker-metrics.timer' '$T/rb.txt'"
 check "rollback restarts a unit that existed before" grep -q 'systemctl restart dispatcher.service' "$T/rb.txt"
 
 echo

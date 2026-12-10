@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Generate dashboards/localworker-requests.json: every request of the local LLM worker, one row each (dashboard "Axiworker: every request").
+"""Generate dashboards/axiworker-requests.json: every request of the local LLM worker, one row each (dashboard "Axiworker: every request").
 
 The dispatcher (the queue in front of the model) writes ONE PostgreSQL row per request into dispatcher.request_log (table of
 dispatcher/schema.sql, part 4). This dashboard reads that table, so it shows what the Prometheus dashboard `Axiworker` cannot:
 the exact wait, delivery time and speed of each single request. Sources:
-- a PostgreSQL datasource (default uid `axiworker-pg`, provisioning/datasource-localworker-pg.yaml), a role that can only SELECT
+- a PostgreSQL datasource (default uid `axiworker-pg`, provisioning/datasource-axiworker-pg.yaml), a role that can only SELECT
   (deploy/grafana-reader.sql);
 - table columns used: ts (finish time), client_id (agent session), queue, outcome, http_status, waited_ms (time in the queue),
   ran_ms (time at the model = delivery), total_ms, prompt_tokens (processed, cached ones not counted), prompt_cached_tokens,
@@ -12,8 +12,8 @@ the exact wait, delivery time and speed of each single request. Sources:
 SQL rules: every query filters on `ts` with $__timeFilter (index request_log_ts) and on the variables `client` and `queue` with
 `= ANY(ARRAY[$client]::text[])`: Grafana quotes each value of a multi-value variable ('a','b'), and ARRAY[] still parses when the
 list is empty (a plain IN () would be a syntax error on a quiet range). Everything tolerates NULLs.
-Run:  python3 make-localworker-requests-dashboard.py [--pg-uid UID]    provisioning form (default uid axiworker-pg)
-      python3 make-localworker-requests-dashboard.py --library         grafana.com / import form (dashboards/library/)
+Run:  python3 make-axiworker-requests-dashboard.py [--pg-uid UID]    provisioning form (default uid axiworker-pg)
+      python3 make-axiworker-requests-dashboard.py --library         grafana.com / import form (dashboards/library/)
 Check the statements against a PostgreSQL with the schema: tools/validate_dashboards.py.
 """
 import os
@@ -22,7 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dashlib  # noqa: E402
 
-O = dashlib.options(__doc__, "localworker-requests", "--pg-uid", "axiworker-pg", "grafana-postgresql-datasource", "DS_POSTGRESQL")
+O = dashlib.options(__doc__, "axiworker-requests", "--pg-uid", "axiworker-pg", "grafana-postgresql-datasource", "DS_POSTGRESQL")
 PG = O.ds
 TABLE = "dispatcher.request_log"
 FILTER = "$__timeFilter(ts)\n  AND client_id = ANY(ARRAY[$client]::text[])\n  AND queue = ANY(ARRAY[$queue]::text[])"
@@ -178,7 +178,7 @@ stat("Not served", f"SELECT count(*) FILTER (WHERE outcome <> 'served') AS \"not
 stat("Wait p95", f"SELECT ({pct(0.95, 'waited_ms')} / 1000.0)::float8 AS \"wait p95\"\nFROM {TABLE}\nWHERE {FILTER}", 8, 1, unit="s", decimals=1,
      th=WAIT_TH,
      desc=FILT_NOTE + "19 requests in 20 waited less than this in the queue (exact value of the rows, not a bucket estimate). Orange from 15 s, red from 60 s "
-          "(alert LocalWorkerQueueWaitHigh uses 60 s). Dropped requests count with the time they waited before they were dropped.")
+          "(alert AxiworkerQueueWaitHigh uses 60 s). Dropped requests count with the time they waited before they were dropped.")
 stat("Delivery p95", f"SELECT ({pct(0.95, 'ran_ms')} / 1000.0)::float8 AS \"delivery p95\"\nFROM {TABLE}\nWHERE {FILTER}\n  AND outcome = 'served'", 12, 1,
      unit="s", decimals=1, th=steps((None, "green"), (20, "orange"), (60, "red")),
      desc=FILT_NOTE + "Time at the model, from the moment the request got the slot to the last token (ran_ms), served requests only. 19 in 20 were delivered "
@@ -190,7 +190,7 @@ stat("Prefill, median", f"SELECT ({pct(0.5, 'prefill_tps')})::float8 AS \"prefil
 stat("Decode, median", f"SELECT ({pct(0.5, 'decode_tps')})::float8 AS \"decode tok/s\"\nFROM {TABLE}\nWHERE {FILTER}", 20, 1, unit="suffix:tok/s", decimals=0,
      th=steps((None, "red"), (80, "orange"), (120, "green")),
      desc=FILT_NOTE + "Median speed at which the model generated the answer, tokens per second, over requests that reported timings. Red below 80, orange below 120, "
-          "green from 120 (the GPU does 300+, the CPU about 41; alert LocalWorkerSlowDecode uses 80).")
+          "green from 120 (the GPU does 300+, the CPU about 41; alert AxiworkerSlowDecode uses 80).")
 
 # ---------------------------------------------------------------- a. latest requests
 row("Latest requests", 5)
@@ -259,7 +259,7 @@ INTERVAL_NOTE = ("Each point is one interval: the dashboard picks it from the ti
 lines("Wait in the queue, per interval", per_interval(("waited_ms", "1000.0"), NOT_NULL_WAIT), 0, 36, unit="s",
       overrides=PCT_COLORS, th=WAIT_TH,
       desc=FILT_NOTE + INTERVAL_NOTE + "Time in the queue: median, 95th percentile and the longest wait of each interval. "
-           "p95 above the red line (60 s) for ten minutes fires the alert LocalWorkerQueueWaitHigh.")
+           "p95 above the red line (60 s) for ten minutes fires the alert AxiworkerQueueWaitHigh.")
 lines("Delivery time, per interval", per_interval(("ran_ms", "1000.0"), SERVED_RAN), 12, 36, unit="s", overrides=PCT_COLORS,
       desc=FILT_NOTE + INTERVAL_NOTE + "Time at the model, served requests only: median, 95th percentile and the longest of each interval.")
 lines("Prefill speed, per interval", per_interval(("prefill_tps", ""), HAS_PREFILL), 0, 44, unit="suffix:tok/s", decimals=0, overrides=PCT_COLORS,
@@ -267,7 +267,7 @@ lines("Prefill speed, per interval", per_interval(("prefill_tps", ""), HAS_PREFI
            "p50 is the typical request, max the best one; p95 is the 95th percentile of the speeds, so most requests are slower than it.")
 lines("Decode speed, per interval", per_interval(("decode_tps", ""), HAS_DECODE), 12, 44, unit="suffix:tok/s", decimals=0, overrides=PCT_COLORS,
       desc=FILT_NOTE + INTERVAL_NOTE + "Answer generation speed in tokens per second, over requests that reported timings. "
-           "p50 is the typical request. A median under 80 tok/s for 15 minutes fires the alert LocalWorkerSlowDecode.")
+           "p50 is the typical request. A median under 80 tok/s for 15 minutes fires the alert AxiworkerSlowDecode.")
 
 # ---------------------------------------------------------------- d. outcomes, f. histogram
 row("Outcomes and the shape of the wait", 52)
@@ -346,10 +346,10 @@ templating = [
     var("queue", "Queue", QUEUES, "Dispatcher queue (one per model; the worker normally has one, LIGHT). All = every queue that has requests in the range."),
 ]
 
-d = {"uid": "localworker-requests", "title": "Axiworker: every request", "tags": ["Axiumine", "axiworker", "llm"], "editable": False,
+d = {"uid": "axiworker-requests", "title": "Axiworker: every request", "tags": ["Axiumine", "axiworker", "llm"], "editable": False,
      "description": "Every request of the local LLM worker, one row each, from the PostgreSQL log of the dispatcher: wait in the queue, delivery time, "
                     "prefill and decode speed, per interval and per session. Needs the dispatcher's request log (dispatcher.request_log).",
      "timezone": "browser", "refresh": "30s", "time": {"from": "now-6h", "to": "now"}, "graphTooltip": 1, "schemaVersion": 41, "version": 1,
-     "links": [{"title": "Axiworker", "type": "link", "url": "/d/localworker", "keepTime": True, "icon": "dashboard"}],
+     "links": [{"title": "Axiworker", "type": "link", "url": "/d/axiworker", "keepTime": True, "icon": "dashboard"}],
      "templating": {"list": templating}, "annotations": {"list": []}, "panels": panels}
 dashlib.finish(d, O, panels, "PostgreSQL")

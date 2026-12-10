@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Read, check and apply /etc/axiworker/axiworker.conf (used by install-localworker.sh).
+"""Read, check and apply /etc/axiworker/axiworker.conf (used by install-axiworker.sh).
 
     axiworker-config.py CONFIG --env                      print every key as KEY=VALUE (defaults filled in, values checked)
     axiworker-config.py CONFIG --render TEMPLATE [OUT]    fill the @KEY@ placeholders of TEMPLATE, write to OUT or stdout
@@ -32,7 +32,7 @@ COND_RE = re.compile(r"^@@(?:IF ([A-Z][A-Z0-9_]*)|(ELSE)|(END))@@\s*$")
 
 # name: (default, kind, description). default None = required; a callable default is derived from the other values.
 # Order is the order of axiworker.conf.example.
-ENGINE_KINDS = ("llamacpp", "vllm", "sglang", "generic")   # the adapters of exporter/localworker_exporter.py
+ENGINE_KINDS = ("llamacpp", "vllm", "sglang", "generic")   # the adapters of exporter/axiworker_exporter.py
 NOT_USED = "/not-used"   # MODEL_FILE and ENGINE_BIN of an ENGINE_KIND other than llamacpp: only the gpu step reads them, and that step is llama.cpp only
 KEYS = [
     ("MODEL_FILE", None, "path", "GGUF model file (llama.cpp only)"),
@@ -63,8 +63,8 @@ KEYS = [
     ("AUDIT_REQUEST_LOG", "no", "bool", "yes = also one row per finished request in dispatcher.request_log (needs part 4 of dispatcher/schema.sql)"),
     ("AUDIT_PASS_FILE", lambda v: v["DISPATCHER_CONF_DIR"] + "/dispatcher-pg.pass", "path", "file with the database writer's password, root-only (the unit hands it to the service under the file's own name)"),
     ("AUDIT_CA_FILE", lambda v: v["DISPATCHER_CONF_DIR"] + "/db-ca.crt", "path", "the database server's CA or certificate, root-only (the unit hands it to the service under the file's own name)"),
-    ("CLIENT_KEY_FILE", "/etc/localworker/key", "path", "key the Claude sessions send (the MCP client reads this path by default); created when missing"),
-    ("CLIENT_USER", "", "userorempty", "user whose ~/.config/localworker/config.json is pointed at the queue (default: the user who ran sudo)"),
+    ("CLIENT_KEY_FILE", "/etc/axiworker/key", "path", "key the Claude sessions send (the MCP client reads this path by default); created when missing"),
+    ("CLIENT_USER", "", "userorempty", "user whose ~/.config/axiworker/config.json is pointed at the queue (default: the user who ran sudo)"),
     ("EXPORTER_DIR", "/opt/axiworker/exporter", "path", "where the metrics exporter is installed"),
     ("TEXTFILE_DIR", "/var/lib/node_exporter/textfile", "path", "node_exporter textfile collector directory"),
     ("MAX_QUEUE", "200", "int:1:100000", "most requests waiting in the queue, all callers together (more get 429)"),

@@ -1,11 +1,11 @@
-"""Tests for localworker_exporter.py (standard library only).
+"""Tests for axiworker_exporter.py (standard library only).
 
 Run (from this directory; -I keeps the current directory off sys.path):
 
-    /usr/bin/python3 -I test_localworker_exporter.py -v
-    /usr/bin/python3 -I -m unittest discover -v -s . -p 'test_localworker_exporter.py'
+    /usr/bin/python3 -I test_axiworker_exporter.py -v
+    /usr/bin/python3 -I -m unittest discover -v -s . -p 'test_axiworker_exporter.py'
 
-(`-m unittest test_localworker_exporter` does not work under -I: it needs the current directory on
+(`-m unittest test_axiworker_exporter` does not work under -I: it needs the current directory on
 sys.path, which -I removes on purpose. `discover -s .` adds the start directory explicitly.)
 
 The exporter is run as a real subprocess against fake llama.cpp and dispatcher HTTP servers
@@ -34,7 +34,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.dont_write_bytecode = True  # keep __pycache__ out of the source directory
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(HERE, "localworker_exporter.py")
+SCRIPT = os.path.join(HERE, "axiworker_exporter.py")
 TESTDATA = os.path.join(HERE, "testdata")
 PROMTOOL = "/usr/local/bin/promtool"
 
@@ -61,7 +61,7 @@ SLOTS = [
 
 
 def load_module():
-    spec = importlib.util.spec_from_file_location("localworker_exporter_under_test", SCRIPT)
+    spec = importlib.util.spec_from_file_location("axiworker_exporter_under_test", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -165,7 +165,7 @@ class ExporterCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.textfile_dir = os.path.join(self.tmp, "textfile")
         os.mkdir(self.textfile_dir)
-        self.out = os.path.join(self.textfile_dir, "localworker.prom")
+        self.out = os.path.join(self.textfile_dir, "axiworker.prom")
         self.llama_key_file = self.write_key("llama.key", LLAMA_KEY)
         self.dispatcher_key_file = self.write_key("dispatcher.key", DISPATCHER_KEY)
         self.servers = []
@@ -246,14 +246,14 @@ class TestBothOk(ExporterCase):
         text = self.read_out()
         series = self.assert_valid_exposition(text)
 
-        self.assertEqual(series['localworker_scrape_success{target="llama"}'], "1")
-        self.assertEqual(series['localworker_scrape_success{target="dispatcher"}'], "1")
-        self.assertGreaterEqual(float(series['localworker_scrape_duration_seconds{target="llama"}']), 0)
-        self.assertGreaterEqual(float(series['localworker_scrape_duration_seconds{target="dispatcher"}']), 0)
-        stamp = int(series["localworker_exporter_run_timestamp_seconds"])
+        self.assertEqual(series['axiworker_scrape_success{target="llama"}'], "1")
+        self.assertEqual(series['axiworker_scrape_success{target="dispatcher"}'], "1")
+        self.assertGreaterEqual(float(series['axiworker_scrape_duration_seconds{target="llama"}']), 0)
+        self.assertGreaterEqual(float(series['axiworker_scrape_duration_seconds{target="dispatcher"}']), 0)
+        stamp = int(series["axiworker_exporter_run_timestamp_seconds"])
         self.assertTrue(int(before) <= stamp <= int(after) + 1, stamp)
-        for family in ("localworker_scrape_success", "localworker_scrape_duration_seconds",
-                       "localworker_exporter_run_timestamp_seconds"):
+        for family in ("axiworker_scrape_success", "axiworker_scrape_duration_seconds",
+                       "axiworker_exporter_run_timestamp_seconds"):
             self.assertIn(f"# TYPE {family} gauge", text)
             self.assertIn(f"# HELP {family} ", text)
 
@@ -264,27 +264,27 @@ class TestBothOk(ExporterCase):
                 self.assertIn(line, lines)
 
         # llama.cpp renamed
-        self.assertEqual(series["localworker_llamacpp_prompt_tokens_total"], "3585")
-        self.assertEqual(series["localworker_llamacpp_requests_processing"], "0")
-        self.assertIn("# HELP localworker_llamacpp_prompt_tokens_total Number of prompt tokens processed, "
+        self.assertEqual(series["axiworker_llamacpp_prompt_tokens_total"], "3585")
+        self.assertEqual(series["axiworker_llamacpp_requests_processing"], "0")
+        self.assertIn("# HELP axiworker_llamacpp_prompt_tokens_total Number of prompt tokens processed, "
                       "excluding cached tokens", lines)
-        self.assertIn("# TYPE localworker_llamacpp_prompt_tokens_total counter", lines)
+        self.assertIn("# TYPE axiworker_llamacpp_prompt_tokens_total counter", lines)
         self.assertNotIn("llamacpp:", text)
         for name in ("prompt_tokens_cached_total", "prompt_seconds_total", "tokens_predicted_total",
                      "tokens_predicted_seconds_total", "n_decode_total", "n_tokens_max",
                      "spec_decode_num_draft_tokens_total", "prompt_tokens_seconds",
                      "predicted_tokens_seconds", "requests_deferred", "n_busy_slots_per_decode"):
-            self.assertIn("localworker_llamacpp_" + name, series)
+            self.assertIn("axiworker_llamacpp_" + name, series)
         # a counter without _total is really a gauge
-        self.assertIn("# TYPE localworker_llamacpp_n_tokens_max gauge", lines)
+        self.assertIn("# TYPE axiworker_llamacpp_n_tokens_max gauge", lines)
 
         # slots
-        self.assertEqual(series['localworker_llama_slot_processing{slot="0"}'], "1")
-        self.assertEqual(series['localworker_llama_slot_processing{slot="1"}'], "0")
-        self.assertEqual(series['localworker_llama_slot_context_tokens{slot="0"}'], "16384")
-        self.assertEqual(series['localworker_llama_slot_context_tokens{slot="1"}'], "8192")
-        self.assertIn("# TYPE localworker_llama_slot_processing gauge", lines)
-        self.assertIn("# TYPE localworker_llama_slot_context_tokens gauge", lines)
+        self.assertEqual(series['axiworker_llama_slot_processing{slot="0"}'], "1")
+        self.assertEqual(series['axiworker_llama_slot_processing{slot="1"}'], "0")
+        self.assertEqual(series['axiworker_llama_slot_context_tokens{slot="0"}'], "16384")
+        self.assertEqual(series['axiworker_llama_slot_context_tokens{slot="1"}'], "8192")
+        self.assertIn("# TYPE axiworker_llama_slot_processing gauge", lines)
+        self.assertIn("# TYPE axiworker_llama_slot_context_tokens gauge", lines)
 
         # the keys were used, as Bearer
         self.assertIn(("/metrics", "Bearer " + LLAMA_KEY), self.llama.requests)
@@ -313,7 +313,7 @@ class TestBothOk(ExporterCase):
         proc, _, _ = self.run_both()
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(os.stat(self.out).st_mode & 0o7777, 0o644)
-        self.assertEqual(os.listdir(self.textfile_dir), ["localworker.prom"])
+        self.assertEqual(os.listdir(self.textfile_dir), ["axiworker.prom"])
 
     def test_atomic_replace_of_existing_file_and_stale_tmp(self):
         with open(self.out, "w", encoding="utf-8") as handle:
@@ -324,7 +324,7 @@ class TestBothOk(ExporterCase):
         proc, _, _ = self.run_both()
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("old_metric", self.read_out())
-        self.assertEqual(os.listdir(self.textfile_dir), ["localworker.prom"])
+        self.assertEqual(os.listdir(self.textfile_dir), ["axiworker.prom"])
         self.assertNotEqual(os.stat(self.out).st_ino, inode_before)  # replaced, not rewritten in place
 
     def test_dispatcher_url_alone_sends_no_key(self):
@@ -332,7 +332,7 @@ class TestBothOk(ExporterCase):
         proc = self.run_exporter(llama=self.llama.url, dispatcher=open_dispatcher.url)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         series = self.assert_valid_exposition(self.read_out())
-        self.assertEqual(series['localworker_scrape_success{target="dispatcher"}'], "1")
+        self.assertEqual(series['axiworker_scrape_success{target="dispatcher"}'], "1")
         self.assertEqual(open_dispatcher.requests, [("/metrics", None)])
 
 
@@ -343,12 +343,12 @@ class TestFailures(ExporterCase):
                                  dispatcher_key_file=self.dispatcher_key_file)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         series = self.assert_valid_exposition(self.read_out())
-        self.assertEqual(series['localworker_scrape_success{target="dispatcher"}'], "0")
-        self.assertEqual(series['localworker_scrape_success{target="llama"}'], "1")
-        self.assertNotIn('localworker_scrape_duration_seconds{target="dispatcher"}', series)
+        self.assertEqual(series['axiworker_scrape_success{target="dispatcher"}'], "0")
+        self.assertEqual(series['axiworker_scrape_success{target="llama"}'], "1")
+        self.assertNotIn('axiworker_scrape_duration_seconds{target="dispatcher"}', series)
         self.assertFalse([k for k in series if k.startswith("dispatcher_")])
-        self.assertEqual(series["localworker_llamacpp_prompt_tokens_total"], "3585")
-        self.assertIn('localworker_llama_slot_processing{slot="0"}', series)
+        self.assertEqual(series["axiworker_llamacpp_prompt_tokens_total"], "3585")
+        self.assertIn('axiworker_llama_slot_processing{slot="0"}', series)
         self.assert_clean(proc)
 
     def test_dispatcher_bad_answers(self):
@@ -367,8 +367,8 @@ class TestFailures(ExporterCase):
                                          dispatcher_key_file=self.dispatcher_key_file)
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 series = self.assert_valid_exposition(self.read_out())
-                self.assertEqual(series['localworker_scrape_success{target="dispatcher"}'], "0")
-                self.assertEqual(series['localworker_scrape_success{target="llama"}'], "1")
+                self.assertEqual(series['axiworker_scrape_success{target="dispatcher"}'], "0")
+                self.assertEqual(series['axiworker_scrape_success{target="llama"}'], "1")
                 self.assertFalse([k for k in series if k.startswith("dispatcher_")])
                 self.assert_clean(proc)
 
@@ -379,7 +379,7 @@ class TestFailures(ExporterCase):
                                  dispatcher_key_file=self.dispatcher_key_file)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         series = self.assert_valid_exposition(self.read_out())
-        self.assertEqual(series['localworker_scrape_success{target="dispatcher"}'], "0")
+        self.assertEqual(series['axiworker_scrape_success{target="dispatcher"}'], "0")
         self.assertIn("HTTP 401", proc.stderr)
         # the 401 body of this fake server echoes the key it received: it must not be logged
         self.assert_clean(proc)
@@ -392,11 +392,11 @@ class TestFailures(ExporterCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         text = self.read_out()
         series = self.assert_valid_exposition(text)
-        self.assertEqual(series['localworker_scrape_success{target="llama"}'], "0")
-        self.assertEqual(series['localworker_scrape_success{target="dispatcher"}'], "1")
-        self.assertNotIn('localworker_scrape_duration_seconds{target="llama"}', series)
-        self.assertNotIn("localworker_llamacpp", text)
-        self.assertNotIn("localworker_llama_slot", text)
+        self.assertEqual(series['axiworker_scrape_success{target="llama"}'], "0")
+        self.assertEqual(series['axiworker_scrape_success{target="dispatcher"}'], "1")
+        self.assertNotIn('axiworker_scrape_duration_seconds{target="llama"}', series)
+        self.assertNotIn("axiworker_llamacpp", text)
+        self.assertNotIn("axiworker_llama_slot", text)
         self.assertEqual(series['dispatcher_upstream_up{queue="LIGHT"}'], "1")
         self.assertIn("HTTP 401", proc.stderr)
         self.assert_clean(proc)
@@ -406,11 +406,11 @@ class TestFailures(ExporterCase):
                                  dispatcher_key_file=self.dispatcher_key_file)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         series = self.assert_valid_exposition(self.read_out())
-        self.assertEqual(series['localworker_scrape_success{target="llama"}'], "0")
-        self.assertEqual(series['localworker_scrape_success{target="dispatcher"}'], "0")
-        self.assertIn("localworker_exporter_run_timestamp_seconds", series)
-        self.assertEqual(len(series), 3 + 2)  # + localworker_engine_info and localworker_engine_up (0)
-        self.assertEqual(series["localworker_engine_up"], "0")
+        self.assertEqual(series['axiworker_scrape_success{target="llama"}'], "0")
+        self.assertEqual(series['axiworker_scrape_success{target="dispatcher"}'], "0")
+        self.assertIn("axiworker_exporter_run_timestamp_seconds", series)
+        self.assertEqual(len(series), 3 + 2)  # + axiworker_engine_info and axiworker_engine_up (0)
+        self.assertEqual(series["axiworker_engine_up"], "0")
         result = self.promtool(self.out)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -422,8 +422,8 @@ class TestFailures(ExporterCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         text = self.read_out()
         series = self.assert_valid_exposition(text)
-        self.assertEqual(series['localworker_scrape_success{target="llama"}'], "0")
-        self.assertNotIn("localworker_llamacpp", text)
+        self.assertEqual(series['axiworker_scrape_success{target="llama"}'], "0")
+        self.assertNotIn("axiworker_llamacpp", text)
 
     def test_llama_bad_bodies(self):
         cases = {
@@ -439,9 +439,9 @@ class TestFailures(ExporterCase):
                 proc = self.run_exporter(llama=llama.url)
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 series = self.assert_valid_exposition(self.read_out())
-                self.assertEqual(series['localworker_scrape_success{target="llama"}'], "0")
-                self.assertEqual(len(series), 2 + 2)  # + localworker_engine_info and localworker_engine_up (0)
-                self.assertEqual(series["localworker_engine_up"], "0")
+                self.assertEqual(series['axiworker_scrape_success{target="llama"}'], "0")
+                self.assertEqual(len(series), 2 + 2)  # + axiworker_engine_info and axiworker_engine_up (0)
+                self.assertEqual(series["axiworker_engine_up"], "0")
 
     def test_key_file_missing_or_empty(self):
         llama = self.server(llama_routes(), key=LLAMA_KEY)
@@ -453,7 +453,7 @@ class TestFailures(ExporterCase):
                 proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 series = self.assert_valid_exposition(self.read_out())
-                self.assertEqual(series['localworker_scrape_success{target="llama"}'], "0")
+                self.assertEqual(series['axiworker_scrape_success{target="llama"}'], "0")
         self.assertEqual(llama.requests, [])  # no request without a key
 
     def test_timeout(self):
@@ -474,8 +474,8 @@ class TestFailures(ExporterCase):
         self.assertLess(elapsed, 6)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         series = self.assert_valid_exposition(self.read_out())
-        self.assertEqual(series['localworker_scrape_success{target="llama"}'], "0")
-        self.assertEqual(series['localworker_scrape_success{target="dispatcher"}'], "1")
+        self.assertEqual(series['axiworker_scrape_success{target="llama"}'], "0")
+        self.assertEqual(series['axiworker_scrape_success{target="dispatcher"}'], "1")
         self.assertIn("timeout", proc.stderr)
 
     def test_redirect_is_not_followed(self):
@@ -488,12 +488,12 @@ class TestFailures(ExporterCase):
         proc = self.run_exporter(llama=llama.url)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         series = self.assert_valid_exposition(self.read_out())
-        self.assertEqual(series['localworker_scrape_success{target="llama"}'], "0")
+        self.assertEqual(series['axiworker_scrape_success{target="llama"}'], "0")
         self.assertEqual(elsewhere.requests, [])  # the key never left for another URL
 
     def test_output_cannot_be_written_exits_1(self):
         llama = self.server(llama_routes(), key=LLAMA_KEY)
-        proc = self.run_exporter(llama=llama.url, out=os.path.join(self.tmp, "missing-dir", "localworker.prom"))
+        proc = self.run_exporter(llama=llama.url, out=os.path.join(self.tmp, "missing-dir", "axiworker.prom"))
         self.assertEqual(proc.returncode, 1)
         self.assertIn("cannot write", proc.stderr)
         self.assert_clean(proc)
@@ -517,9 +517,9 @@ class TestNoDispatcher(ExporterCase):
         text = self.read_out()
         series = self.assert_valid_exposition(text)
         self.assertNotIn("dispatcher", text)
-        self.assertEqual(series['localworker_scrape_success{target="llama"}'], "1")
-        self.assertIn('localworker_scrape_duration_seconds{target="llama"}', series)
-        self.assertEqual(series["localworker_llamacpp_prompt_tokens_total"], "3585")
+        self.assertEqual(series['axiworker_scrape_success{target="llama"}'], "1")
+        self.assertIn('axiworker_scrape_duration_seconds{target="llama"}', series)
+        self.assertEqual(series["axiworker_llamacpp_prompt_tokens_total"], "3585")
         result = self.promtool(self.out)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assert_clean(proc)
@@ -537,9 +537,9 @@ class TestExpositionRules(ExporterCase):
             "# HELP dispatcher_x_total Second.\n"
             "# TYPE dispatcher_x_total counter\n"
             'dispatcher_x_total{queue="B"} 3\n'
-            "# HELP localworker_scrape_success Imposter.\n"
-            "# TYPE localworker_scrape_success gauge\n"
-            'localworker_scrape_success{target="llama"} 5\n'
+            "# HELP axiworker_scrape_success Imposter.\n"
+            "# TYPE axiworker_scrape_success gauge\n"
+            'axiworker_scrape_success{target="llama"} 5\n'
             "# HELP dispatcher_wait_seconds Wait time.\n"
             "# TYPE dispatcher_wait_seconds histogram\n"
             'dispatcher_wait_seconds_bucket{le="1"} 1\n'
@@ -556,7 +556,7 @@ class TestExpositionRules(ExporterCase):
         series = self.assert_valid_exposition(text)
         self.assertEqual(series['dispatcher_x_total{queue="A"}'], "1")
         self.assertEqual(series['dispatcher_x_total{queue="B"}'], "3")
-        self.assertEqual(series['localworker_scrape_success{target="llama"}'], "1")
+        self.assertEqual(series['axiworker_scrape_success{target="llama"}'], "1")
         self.assertNotIn("Imposter", text)
         self.assertEqual(series['dispatcher_wait_seconds_bucket{le="+Inf"}'], "2")
         result = self.promtool(self.out)
@@ -580,7 +580,7 @@ class TestEngineAdapters(ExporterCase):
         if key_file:
             cmd += ["--engine-key-file", key_file]
         cmd += list(extra)
-        full_env = {k: v for k, v in os.environ.items() if k != "LOCALWORKER_ENGINE"}
+        full_env = {k: v for k, v in os.environ.items() if k != "AXIWORKER_ENGINE"}
         full_env.update(env or {})
         return subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False, env=full_env)
 
@@ -597,20 +597,20 @@ class TestEngineAdapters(ExporterCase):
         proc = self.run_engine("vllm", srv.url)
         text, series = self.check_output(proc)
         self.assertEqual(proc.stderr, "")
-        self.assertEqual(series['localworker_scrape_success{target="engine"}'], "1")
-        self.assertEqual(series['localworker_engine_info{engine="vllm"}'], "1")
-        self.assertEqual(series["localworker_engine_up"], "1")
-        self.assertEqual(series["localworker_engine_requests_running"], "3")      # 2 + 1 (summed over the engines)
-        self.assertEqual(series["localworker_engine_requests_waiting"], "3")      # 3 + 0
-        self.assertEqual(series["localworker_engine_prompt_tokens_total"], "1234")
-        self.assertEqual(series["localworker_engine_generation_tokens_total"], "600")
-        self.assertEqual(series["localworker_engine_kv_cache_usage_ratio"], "0.5")  # the largest, not the sum
-        self.assertEqual(series["localworker_engine_request_e2e_seconds_sum"], "30")
-        self.assertEqual(series["localworker_engine_request_e2e_seconds_count"], "12")
-        self.assertIn("# TYPE localworker_engine_request_e2e_seconds summary", text)
-        self.assertIn("# TYPE localworker_engine_prompt_tokens_total counter", text)
+        self.assertEqual(series['axiworker_scrape_success{target="engine"}'], "1")
+        self.assertEqual(series['axiworker_engine_info{engine="vllm"}'], "1")
+        self.assertEqual(series["axiworker_engine_up"], "1")
+        self.assertEqual(series["axiworker_engine_requests_running"], "3")      # 2 + 1 (summed over the engines)
+        self.assertEqual(series["axiworker_engine_requests_waiting"], "3")      # 3 + 0
+        self.assertEqual(series["axiworker_engine_prompt_tokens_total"], "1234")
+        self.assertEqual(series["axiworker_engine_generation_tokens_total"], "600")
+        self.assertEqual(series["axiworker_engine_kv_cache_usage_ratio"], "0.5")  # the largest, not the sum
+        self.assertEqual(series["axiworker_engine_request_e2e_seconds_sum"], "30")
+        self.assertEqual(series["axiworker_engine_request_e2e_seconds_count"], "12")
+        self.assertIn("# TYPE axiworker_engine_request_e2e_seconds summary", text)
+        self.assertIn("# TYPE axiworker_engine_prompt_tokens_total counter", text)
         self.assertNotIn("vllm", text.replace('engine="vllm"', ""))   # no engine-named series, no colon
-        self.assertNotIn("localworker_llamacpp", text)
+        self.assertNotIn("axiworker_llamacpp", text)
         self.assertEqual(srv.requests, [("/metrics", None)])
 
     def test_vllm_live_capture(self):
@@ -618,32 +618,32 @@ class TestEngineAdapters(ExporterCase):
         proc = self.run_engine("vllm", srv.url)
         _text, series = self.check_output(proc)
         self.assertEqual(proc.stderr, "")
-        self.assertEqual(series["localworker_engine_up"], "1")
-        self.assertEqual(series["localworker_engine_requests_running"], "6")
-        self.assertEqual(series["localworker_engine_requests_waiting"], "0")
-        self.assertEqual(series["localworker_engine_prompt_tokens_total"], "108")
-        self.assertEqual(series["localworker_engine_generation_tokens_total"], "547")
-        self.assertAlmostEqual(float(series["localworker_engine_kv_cache_usage_ratio"]), 0.0327, places=3)
-        self.assertEqual(series["localworker_engine_request_e2e_seconds_count"], "0")
+        self.assertEqual(series["axiworker_engine_up"], "1")
+        self.assertEqual(series["axiworker_engine_requests_running"], "6")
+        self.assertEqual(series["axiworker_engine_requests_waiting"], "0")
+        self.assertEqual(series["axiworker_engine_prompt_tokens_total"], "108")
+        self.assertEqual(series["axiworker_engine_generation_tokens_total"], "547")
+        self.assertAlmostEqual(float(series["axiworker_engine_kv_cache_usage_ratio"]), 0.0327, places=3)
+        self.assertEqual(series["axiworker_engine_request_e2e_seconds_count"], "0")
 
     def test_sglang_live_capture(self):
         srv = self.server({"/metrics": SGLANG_LIVE}, key=None)
         proc = self.run_engine("sglang", srv.url)
         _text, series = self.check_output(proc)
         self.assertEqual(proc.stderr, "")
-        self.assertEqual(series["localworker_engine_up"], "1")
-        self.assertEqual(series["localworker_engine_requests_running"], "6")
-        self.assertEqual(series["localworker_engine_requests_waiting"], "0")
-        self.assertEqual(series["localworker_engine_prompt_tokens_total"], "6")
-        self.assertEqual(series["localworker_engine_generation_tokens_total"], "8")
-        self.assertEqual(series["localworker_engine_kv_cache_usage_ratio"], "0.07")
-        self.assertEqual(series["localworker_engine_request_e2e_seconds_count"], "1")
+        self.assertEqual(series["axiworker_engine_up"], "1")
+        self.assertEqual(series["axiworker_engine_requests_running"], "6")
+        self.assertEqual(series["axiworker_engine_requests_waiting"], "0")
+        self.assertEqual(series["axiworker_engine_prompt_tokens_total"], "6")
+        self.assertEqual(series["axiworker_engine_generation_tokens_total"], "8")
+        self.assertEqual(series["axiworker_engine_kv_cache_usage_ratio"], "0.07")
+        self.assertEqual(series["axiworker_engine_request_e2e_seconds_count"], "1")
 
     def test_vllm_key_is_sent_as_bearer(self):
         srv = self.server({"/metrics": VLLM_BODY}, key=LLAMA_KEY)
         proc = self.run_engine("vllm", srv.url, key_file=self.llama_key_file)
         _text, series = self.check_output(proc)
-        self.assertEqual(series["localworker_engine_up"], "1")
+        self.assertEqual(series["axiworker_engine_up"], "1")
         self.assertEqual(srv.requests, [("/metrics", "Bearer " + LLAMA_KEY)])
         self.assert_clean(proc, LLAMA_KEY)
 
@@ -651,37 +651,37 @@ class TestEngineAdapters(ExporterCase):
         srv = self.server({"/metrics": SGLANG_BODY}, key=None)
         proc = self.run_engine("sglang", srv.url)
         text, series = self.check_output(proc)
-        self.assertEqual(series['localworker_engine_info{engine="sglang"}'], "1")
-        self.assertEqual(series["localworker_engine_up"], "1")
-        self.assertEqual(series["localworker_engine_requests_running"], "4")      # both ranks say 4: the largest, not 8
-        self.assertEqual(series["localworker_engine_requests_waiting"], "7")
-        self.assertEqual(series["localworker_engine_prompt_tokens_total"], "2500")  # summed over is_streaming
-        self.assertEqual(series["localworker_engine_generation_tokens_total"], "1000")
-        self.assertEqual(series["localworker_engine_kv_cache_usage_ratio"], "0.75")
-        self.assertEqual(series["localworker_engine_request_e2e_seconds_sum"], "18")
-        self.assertEqual(series["localworker_engine_request_e2e_seconds_count"], "5")
+        self.assertEqual(series['axiworker_engine_info{engine="sglang"}'], "1")
+        self.assertEqual(series["axiworker_engine_up"], "1")
+        self.assertEqual(series["axiworker_engine_requests_running"], "4")      # both ranks say 4: the largest, not 8
+        self.assertEqual(series["axiworker_engine_requests_waiting"], "7")
+        self.assertEqual(series["axiworker_engine_prompt_tokens_total"], "2500")  # summed over is_streaming
+        self.assertEqual(series["axiworker_engine_generation_tokens_total"], "1000")
+        self.assertEqual(series["axiworker_engine_kv_cache_usage_ratio"], "0.75")
+        self.assertEqual(series["axiworker_engine_request_e2e_seconds_sum"], "18")
+        self.assertEqual(series["axiworker_engine_request_e2e_seconds_count"], "5")
         self.assertNotIn("sglang", text.replace('engine="sglang"', ""))
 
     def test_generic_probe(self):
         srv = self.server({"/v1/models": (200, "application/json", '{"data": []}')}, key=None)
         proc = self.run_engine("generic", srv.url)
         _text, series = self.check_output(proc)
-        self.assertEqual(series['localworker_scrape_success{target="engine"}'], "1")
-        self.assertEqual(series['localworker_engine_info{engine="generic"}'], "1")
-        self.assertEqual(series["localworker_engine_up"], "1")
-        self.assertGreaterEqual(float(series["localworker_engine_probe_seconds"]), 0)
-        engine_names = sorted(k for k in series if k.startswith("localworker_engine_"))
-        self.assertEqual(engine_names, ['localworker_engine_info{engine="generic"}', "localworker_engine_probe_seconds",
-                                        "localworker_engine_up"])
+        self.assertEqual(series['axiworker_scrape_success{target="engine"}'], "1")
+        self.assertEqual(series['axiworker_engine_info{engine="generic"}'], "1")
+        self.assertEqual(series["axiworker_engine_up"], "1")
+        self.assertGreaterEqual(float(series["axiworker_engine_probe_seconds"]), 0)
+        engine_names = sorted(k for k in series if k.startswith("axiworker_engine_"))
+        self.assertEqual(engine_names, ['axiworker_engine_info{engine="generic"}', "axiworker_engine_probe_seconds",
+                                        "axiworker_engine_up"])
         self.assertEqual(srv.requests, [("/v1/models", None)])
 
     def test_generic_probe_failure(self):
         srv = self.server({"/v1/models": (503, "text/plain", "loading")}, key=None)
         proc = self.run_engine("generic", srv.url)
         _text, series = self.check_output(proc)
-        self.assertEqual(series['localworker_scrape_success{target="engine"}'], "0")
-        self.assertEqual(series["localworker_engine_up"], "0")
-        self.assertNotIn("localworker_engine_probe_seconds", series)
+        self.assertEqual(series['axiworker_scrape_success{target="engine"}'], "0")
+        self.assertEqual(series["axiworker_engine_up"], "0")
+        self.assertNotIn("axiworker_engine_probe_seconds", series)
         self.assertIn("HTTP 503", proc.stderr)
 
     def test_failures_give_up_zero_and_no_engine_series(self):
@@ -697,11 +697,11 @@ class TestEngineAdapters(ExporterCase):
                 proc = self.run_engine(engine, url)
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 series = self.assert_valid_exposition(self.read_out())
-                self.assertEqual(series['localworker_scrape_success{target="engine"}'], "0")
+                self.assertEqual(series['axiworker_scrape_success{target="engine"}'], "0")
                 self.assertEqual(sorted(series), [
-                    'localworker_engine_info{engine="%s"}' % engine, "localworker_engine_up",
-                    "localworker_exporter_run_timestamp_seconds", 'localworker_scrape_success{target="engine"}'])
-                self.assertEqual(series["localworker_engine_up"], "0")
+                    'axiworker_engine_info{engine="%s"}' % engine, "axiworker_engine_up",
+                    "axiworker_exporter_run_timestamp_seconds", 'axiworker_scrape_success{target="engine"}'])
+                self.assertEqual(series["axiworker_engine_up"], "0")
 
     def test_missing_series_are_left_out_not_made_up(self):
         body = ("# TYPE vllm:num_requests_running gauge\n"
@@ -713,22 +713,22 @@ class TestEngineAdapters(ExporterCase):
         srv = self.server({"/metrics": body})
         proc = self.run_engine("vllm", srv.url)
         _text, series = self.check_output(proc)
-        self.assertEqual(series["localworker_engine_requests_running"], "1")
+        self.assertEqual(series["axiworker_engine_requests_running"], "1")
         for name in ("requests_waiting", "prompt_tokens_total", "generation_tokens_total", "kv_cache_usage_ratio",
                      "request_e2e_seconds_sum", "request_e2e_seconds_count"):
-            self.assertNotIn("localworker_engine_" + name, series)
+            self.assertNotIn("axiworker_engine_" + name, series)
 
     def test_engine_from_environment_and_bad_values(self):
         srv = self.server({"/metrics": SGLANG_BODY})
         cmd = [sys.executable, "-I", SCRIPT, "--out", self.out, "--engine-url", srv.url]
         env = {k: v for k, v in os.environ.items()}
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60, env={**env, "LOCALWORKER_ENGINE": "sglang"})
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60, env={**env, "AXIWORKER_ENGINE": "sglang"})
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn('localworker_engine_info{engine="sglang"} 1', self.read_out())
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60, env={**env, "LOCALWORKER_ENGINE": "bogus"})
+        self.assertIn('axiworker_engine_info{engine="sglang"} 1', self.read_out())
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60, env={**env, "AXIWORKER_ENGINE": "bogus"})
         self.assertEqual(proc.returncode, 2)
         self.assertIn("invalid choice", proc.stderr)
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60, env={**{k: v for k, v in env.items() if k != "LOCALWORKER_ENGINE"}})
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60, env={**{k: v for k, v in env.items() if k != "AXIWORKER_ENGINE"}})
         self.assertEqual(proc.returncode, 2)   # llamacpp is the default and needs its key file
         self.assertIn("--engine-key-file", proc.stderr)
 
@@ -736,14 +736,14 @@ class TestEngineAdapters(ExporterCase):
         llama = self.server(llama_routes(), key=LLAMA_KEY)
         proc = self.run_exporter(llama=llama.url)
         text, series = self.check_output(proc)
-        self.assertEqual(series['localworker_engine_info{engine="llamacpp"}'], "1")
-        self.assertEqual(series["localworker_engine_up"], "1")
-        self.assertEqual(series["localworker_engine_requests_running"], "0")
-        self.assertEqual(series["localworker_engine_requests_waiting"], "0")
-        self.assertEqual(series["localworker_engine_prompt_tokens_total"], "3585")
-        self.assertEqual(series["localworker_engine_generation_tokens_total"], "2179")
+        self.assertEqual(series['axiworker_engine_info{engine="llamacpp"}'], "1")
+        self.assertEqual(series["axiworker_engine_up"], "1")
+        self.assertEqual(series["axiworker_engine_requests_running"], "0")
+        self.assertEqual(series["axiworker_engine_requests_waiting"], "0")
+        self.assertEqual(series["axiworker_engine_prompt_tokens_total"], "3585")
+        self.assertEqual(series["axiworker_engine_generation_tokens_total"], "2179")
         for name in ("kv_cache_usage_ratio", "request_e2e_seconds_sum"):   # llama.cpp has no such metric: not made up
-            self.assertNotIn("localworker_engine_" + name, series)
+            self.assertNotIn("axiworker_engine_" + name, series)
 
     def test_llamacpp_output_is_the_old_output_plus_lines_at_the_end(self):
         """The text before the normalized block equals what the exporter wrote before engines existed (recorded from the
@@ -763,7 +763,7 @@ class TestEngineAdapters(ExporterCase):
         text = mod.build_text(args, 1700000000)
         self.assertTrue(text.startswith(LEGACY_OUTPUT))
         tail = text[len(LEGACY_OUTPUT):]
-        self.assertTrue(tail.startswith("# HELP localworker_engine_info"), tail[:80])
+        self.assertTrue(tail.startswith("# HELP axiworker_engine_info"), tail[:80])
         self.assertNotIn("dispatcher", tail)
 
 
@@ -801,9 +801,9 @@ class TestAdapterUnits(unittest.TestCase):
         out = self.mod.Output()
         for fam in fams:
             self.assertTrue(out.add_family(fam))
-        self.assertIn("localworker_engine_request_e2e_seconds_sum 2.5", out.lines)
-        self.assertIn("localworker_engine_request_e2e_seconds_count 2", out.lines)
-        self.assertIn('localworker_engine_info{engine="vllm"} 1', out.lines)
+        self.assertIn("axiworker_engine_request_e2e_seconds_sum 2.5", out.lines)
+        self.assertIn("axiworker_engine_request_e2e_seconds_count 2", out.lines)
+        self.assertIn('axiworker_engine_info{engine="vllm"} 1', out.lines)
         down = self.mod.engine_families("vllm", None, False)
         self.assertEqual(len(down), 2)
 
@@ -836,11 +836,11 @@ class TestParser(unittest.TestCase):
         for fam in fams:
             out.add_family(fam)
         self.assertEqual(out.lines, [
-            "# HELP localworker_llamacpp_a_total A",
-            "# TYPE localworker_llamacpp_a_total counter",
-            "localworker_llamacpp_a_total 1",
-            "# TYPE localworker_llamacpp_b gauge",
-            "localworker_llamacpp_b 2",
+            "# HELP axiworker_llamacpp_a_total A",
+            "# TYPE axiworker_llamacpp_a_total counter",
+            "axiworker_llamacpp_a_total 1",
+            "# TYPE axiworker_llamacpp_b gauge",
+            "axiworker_llamacpp_b 2",
         ])
 
     def test_slot_label_escaping_and_duplicates(self):
@@ -851,9 +851,9 @@ class TestParser(unittest.TestCase):
         out = self.mod.Output()
         for fam in fams:
             out.add_family(fam)
-        self.assertIn('localworker_llama_slot_processing{slot="0"} 0', out.lines)
-        self.assertIn('localworker_llama_slot_context_tokens{slot="0"} 10', out.lines)
-        self.assertEqual(len([ln for ln in out.lines if ln.startswith("localworker_llama_slot_")]), 2)
+        self.assertIn('axiworker_llama_slot_processing{slot="0"} 0', out.lines)
+        self.assertIn('axiworker_llama_slot_context_tokens{slot="0"} 10', out.lines)
+        self.assertEqual(len([ln for ln in out.lines if ln.startswith("axiworker_llama_slot_")]), 2)
 
 
 if __name__ == "__main__":

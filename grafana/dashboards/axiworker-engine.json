@@ -1,68 +1,13 @@
 {
- "__inputs": [
-  {
-   "name": "DS_PROMETHEUS",
-   "label": "Prometheus",
-   "description": "",
-   "type": "datasource",
-   "pluginId": "prometheus",
-   "pluginName": "Prometheus"
-  }
- ],
- "__elements": {},
- "__requires": [
-  {
-   "type": "grafana",
-   "id": "grafana",
-   "name": "Grafana",
-   "version": "12.0.0"
-  },
-  {
-   "type": "datasource",
-   "id": "prometheus",
-   "name": "Prometheus",
-   "version": "1.0.0"
-  },
-  {
-   "type": "panel",
-   "id": "bargauge",
-   "name": "Bar gauge",
-   "version": ""
-  },
-  {
-   "type": "panel",
-   "id": "heatmap",
-   "name": "Heatmap",
-   "version": ""
-  },
-  {
-   "type": "panel",
-   "id": "stat",
-   "name": "Stat",
-   "version": ""
-  },
-  {
-   "type": "panel",
-   "id": "text",
-   "name": "Text",
-   "version": ""
-  },
-  {
-   "type": "panel",
-   "id": "timeseries",
-   "name": "Time series",
-   "version": ""
-  }
- ],
- "uid": "localworker-engine",
+ "uid": "axiworker-engine",
  "title": "Axiworker (other engines)",
  "tags": [
   "Axiumine",
   "axiworker",
   "llm"
  ],
- "editable": true,
- "description": "The local LLM worker on an inference engine other than llama.cpp (vLLM, SGLang, or any OpenAI-compatible server) behind the dispatcher queue: how long sessions wait, load, problems, engine, GPU, health. Reads the engine-independent series localworker_engine_* of the Axiworker exporter (ENGINE_KIND) and the dispatcher metrics in Prometheus; for llama.cpp use the dashboard Axiworker.",
+ "editable": false,
+ "description": "The local LLM worker on an inference engine other than llama.cpp (vLLM, SGLang, or any OpenAI-compatible server) behind the dispatcher queue: how long sessions wait, load, problems, engine, GPU, health. Reads the engine-independent series axiworker_engine_* of the Axiworker exporter (ENGINE_KIND) and the dispatcher metrics in Prometheus; for llama.cpp use the dashboard Axiworker.",
  "timezone": "browser",
  "refresh": "15s",
  "time": {
@@ -72,7 +17,14 @@
  "graphTooltip": 1,
  "schemaVersion": 41,
  "version": 1,
- "links": [],
+ "links": [
+  {
+   "title": "Axiworker: every request",
+   "type": "link",
+   "url": "/d/axiworker-requests",
+   "keepTime": true
+  }
+ ],
  "templating": {
   "list": [
    {
@@ -81,14 +33,14 @@
     "label": "Instance",
     "datasource": {
      "type": "prometheus",
-     "uid": "${DS_PROMETHEUS}"
+     "uid": "axiworker-prometheus"
     },
     "description": "The node_exporter instance that carries the worker's metrics (the textfile of the exporter). All = every instance.",
     "query": {
-     "query": "label_values(localworker_scrape_success, instance)",
+     "query": "label_values(axiworker_scrape_success, instance)",
      "refId": "instance"
     },
-    "definition": "label_values(localworker_scrape_success, instance)",
+    "definition": "label_values(axiworker_scrape_success, instance)",
     "refresh": 2,
     "multi": true,
     "includeAll": true,
@@ -133,9 +85,9 @@
    "id": 2,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
-   "description": "Requests waiting in the queue right now, all priority classes together. 0 is the goal; the model takes one request per slot (one slot by default). Alert LocalWorkerQueueLong above 20 for 5 minutes.",
+   "description": "Requests waiting in the queue right now, all priority classes together. 0 is the goal; the model takes one request per slot (one slot by default). Alert AxiworkerQueueLong above 20 for 5 minutes.",
    "gridPos": {
     "h": 4,
     "w": 4,
@@ -146,7 +98,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(dispatcher_queue_length{instance=~\"$instance\"})",
      "refId": "A",
@@ -203,7 +155,7 @@
    "id": 3,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "How long the request that has waited longest has been waiting. A class 1 request (an interactive session) is dropped and answered HTTP 504 after 300 s, so red (240 s) means drops are close.",
    "gridPos": {
@@ -216,7 +168,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "max(dispatcher_queue_oldest_wait_seconds{instance=~\"$instance\"})",
      "refId": "A",
@@ -268,7 +220,7 @@
    "id": 4,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Half of the requests that started in the last 5 minutes waited less than this. 'no requests': none started in the window. Time from arrival to getting the slot, from the histogram dispatcher_queue_wait_seconds.",
    "gridPos": {
@@ -281,7 +233,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.5, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "A",
@@ -345,9 +297,9 @@
    "id": 5,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
-   "description": "19 requests in 20 waited less than this (last 5 minutes). This is the number to watch: alert LocalWorkerQueueWaitHigh fires above 60 s for 10 minutes. Bucket interpolation, so it is exact only to the bucket width.",
+   "description": "19 requests in 20 waited less than this (last 5 minutes). This is the number to watch: alert AxiworkerQueueWaitHigh fires above 60 s for 10 minutes. Bucket interpolation, so it is exact only to the bucket width.",
    "gridPos": {
     "h": 4,
     "w": 4,
@@ -358,7 +310,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.95, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "A",
@@ -422,7 +374,7 @@
    "id": 6,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "The unluckiest 1 request in 100 waited more than this (last 5 minutes). Approaches 300 s (the class 1 deadline) when sessions start to be dropped.",
    "gridPos": {
@@ -435,7 +387,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.99, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "A",
@@ -499,7 +451,7 @@
    "id": 7,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Mean wait of the requests that started in the last 5 minutes (sum / count of the histogram). A few very long waits pull it up, so compare with p50 and p95.",
    "gridPos": {
@@ -512,7 +464,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(rate(dispatcher_queue_wait_seconds_sum{instance=~\"$instance\"}[5m])) / sum(rate(dispatcher_queue_wait_seconds_count{instance=~\"$instance\"}[5m]))",
      "refId": "A",
@@ -576,7 +528,7 @@
    "id": 8,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Wait before the model took the request: percentiles over a 5 minute window, plus the age of the oldest request still waiting (that one is live, the percentiles only count requests that already started). Lines near 300 s mean class 1 drops.",
    "gridPos": {
@@ -589,7 +541,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.5, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "A",
@@ -598,7 +550,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.95, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "B",
@@ -607,7 +559,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.99, sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "C",
@@ -616,7 +568,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "max(dispatcher_queue_oldest_wait_seconds{instance=~\"$instance\"})",
      "refId": "D",
@@ -716,7 +668,7 @@
    "id": 9,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Requests waiting, by priority class: 1 = interactive agent sessions, 2 = automated jobs, 3 = batch (only when 1 and 2 are empty). Stacked, so the top is the total.",
    "gridPos": {
@@ -729,7 +681,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum by (priority) (dispatcher_queue_length{instance=~\"$instance\"})",
      "refId": "A",
@@ -772,7 +724,7 @@
    "id": 10,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Each column is a moment, each row a wait time (log scale, seconds), the colour is how many requests per second waited that long. A dark band that moves up means waits are growing; a band at the bottom means the queue is empty.",
    "gridPos": {
@@ -785,7 +737,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum by (le) (rate(dispatcher_queue_wait_seconds_bucket{instance=~\"$instance\"}[$__rate_interval]))",
      "refId": "A",
@@ -845,7 +797,7 @@
    "id": 11,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Average time a request waits (queue) against the average time the model works on it (service), 5 minute window. Wait much larger than service means the model is the bottleneck: each request in front of you costs one service time.",
    "gridPos": {
@@ -858,7 +810,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(rate(dispatcher_queue_wait_seconds_sum{instance=~\"$instance\"}[5m])) / sum(rate(dispatcher_queue_wait_seconds_count{instance=~\"$instance\"}[5m]))",
      "refId": "A",
@@ -867,7 +819,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) / sum(rate(dispatcher_service_seconds_count{instance=~\"$instance\"}[5m]))",
      "refId": "B",
@@ -919,9 +871,9 @@
    "id": 13,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
-   "description": "Share of its slots the model keeps busy: the rate of dispatcher_service_seconds_sum divided by the number of slots (dispatcher_queue_parallel, 1 with one slot); the busiest queue. Above 80% the queue grows, because requests arrive in bursts; at 100% it never drains. Alert LocalWorkerModelSaturated above 90% for 15 minutes.",
+   "description": "Share of its slots the model keeps busy: the rate of dispatcher_service_seconds_sum divided by the number of slots (dispatcher_queue_parallel, 1 with one slot); the busiest queue. Above 80% the queue grows, because requests arrive in bursts; at 100% it never drains. Alert AxiworkerModelSaturated above 90% for 15 minutes.",
    "gridPos": {
     "h": 4,
     "w": 6,
@@ -932,7 +884,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "max(sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) / on (queue) (max by (queue) (dispatcher_queue_parallel{instance=~\"$instance\"}) or (0 * sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) + 1)))",
      "refId": "A",
@@ -987,7 +939,7 @@
    "id": 14,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Requests the dispatcher holds right now: the ones at the model (in flight, at most one per slot) plus the ones waiting.",
    "gridPos": {
@@ -1000,7 +952,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(dispatcher_in_flight{instance=~\"$instance\"}) + sum(dispatcher_queue_length{instance=~\"$instance\"})",
      "refId": "A",
@@ -1045,7 +997,7 @@
    "id": 15,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Agent sessions (clients) that got at least one answer in the last 15 minutes. The first answer of a brand-new session only shows from its second one (a counter has to start before it can grow). Clients over the 200 limit share the name 'other' and are not counted.",
    "gridPos": {
@@ -1058,7 +1010,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "count(sum by (client) (increase(dispatcher_client_requests_total{instance=~\"$instance\",outcome=\"served\",client!=\"other\"}[15m])) > 0) or (0 * count(dispatcher_client_requests_total{instance=~\"$instance\"}))",
      "refId": "A",
@@ -1103,7 +1055,7 @@
    "id": 16,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Requests answered by the model per minute, last 5 minutes. A drop while the queue is long means the model is slow or stuck.",
    "gridPos": {
@@ -1116,7 +1068,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(rate(dispatcher_requests_served_total{instance=~\"$instance\"}[5m])) * 60",
      "refId": "A",
@@ -1161,9 +1113,9 @@
    "id": 17,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
-   "description": "Share of its slots the model keeps busy (service seconds per second divided by the number of slots), 5 minute window. Orange from 80%: the queue starts to grow; red from 90%: the alert LocalWorkerModelSaturated is close.",
+   "description": "Share of its slots the model keeps busy (service seconds per second divided by the number of slots), 5 minute window. Orange from 80%: the queue starts to grow; red from 90%: the alert AxiworkerModelSaturated is close.",
    "gridPos": {
     "h": 8,
     "w": 8,
@@ -1174,7 +1126,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) / on (queue) (max by (queue) (dispatcher_queue_parallel{instance=~\"$instance\"}) or (0 * sum by (queue) (rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[5m])) + 1))",
      "refId": "A",
@@ -1234,7 +1186,7 @@
    "id": 18,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Requests the dispatcher holds: at most one per slot at the model (in flight), the rest waiting. The top of the stack is how many sessions are blocked on the model.",
    "gridPos": {
@@ -1247,7 +1199,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(dispatcher_in_flight{instance=~\"$instance\"})",
      "refId": "A",
@@ -1256,7 +1208,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(dispatcher_queue_length{instance=~\"$instance\"})",
      "refId": "B",
@@ -1299,7 +1251,7 @@
    "id": 19,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Requests answered by the model per minute (5 minute rate), by priority class. This is the throughput; compare it with how many sessions are active.",
    "gridPos": {
@@ -1312,7 +1264,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum by (priority) (rate(dispatcher_requests_served_total{instance=~\"$instance\"}[5m])) * 60",
      "refId": "A",
@@ -1355,7 +1307,7 @@
    "id": 20,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "The 10 sessions with the most answered requests per minute at each moment (5 minute rate). One line is one agent session. The set changes over time, so more than 10 names can appear in the legend.",
    "gridPos": {
@@ -1368,7 +1320,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "topk(10, sum by (client) (rate(dispatcher_client_requests_total{instance=~\"$instance\",outcome=\"served\",client!=\"other\"}[5m])) * 60 > 0)",
      "refId": "A",
@@ -1407,7 +1359,7 @@
    "id": 21,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Answered requests of each session over the time range picked at the top right (the 20 busiest). Shows who uses the model most; sessions beyond the 200 limit share 'other' and are left out.",
    "gridPos": {
@@ -1420,7 +1372,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sort_desc(topk(20, sum by (client) (increase(dispatcher_client_requests_total{instance=~\"$instance\",outcome=\"served\",client!=\"other\"}[$__range])) > 0))",
      "refId": "A",
@@ -1487,7 +1439,7 @@
    "id": 23,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Requests that left without an answer. In the queue: deadline (waited too long, HTTP 504), disconnected (the client hung up), cancelled. At the model: deadline_running, aborted, cancelled_running. shutdown: the service stopped. Any deadline is a bad sign.",
    "gridPos": {
@@ -1500,7 +1452,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum by (reason) (increase(dispatcher_requests_dropped_total{instance=~\"$instance\"}[$__rate_interval]))",
      "refId": "A",
@@ -1544,7 +1496,7 @@
    "id": 24,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Requests refused at the door: queue_full and class_limit (too many waiting, HTTP 429), client_limit (one session has too many waiting), key_limit (too many connections of one key), upstream_down (the model is down, HTTP 503).",
    "gridPos": {
@@ -1557,7 +1509,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum by (reason) (increase(dispatcher_requests_rejected_total{instance=~\"$instance\"}[$__rate_interval]))",
      "refId": "A",
@@ -1601,7 +1553,7 @@
    "id": 25,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Failures talking to the inference engine: connect (cannot connect), timeout, bad_response, auth (key refused), http_5xx (the model itself answered 5xx).",
    "gridPos": {
@@ -1614,7 +1566,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum by (kind) (increase(dispatcher_upstream_errors_total{instance=~\"$instance\"}[$__rate_interval]))",
      "refId": "A",
@@ -1658,7 +1610,7 @@
    "id": 26,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Requests refused with HTTP 401 (missing or wrong key). Normally 0; a steady count is a client with an old key.",
    "gridPos": {
@@ -1671,7 +1623,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "increase(dispatcher_auth_failures_total{instance=~\"$instance\"}[$__rate_interval])",
      "refId": "A",
@@ -1711,7 +1663,7 @@
    "id": 27,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Answers sent to the clients, by status code. 200 is fine. 429 queue full (orange), 503 model down or shutting down (red), 504 deadline passed (purple) are the ones to look at.",
    "gridPos": {
@@ -1724,7 +1676,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum by (code) (increase(dispatcher_responses_total{instance=~\"$instance\"}[$__rate_interval]))",
      "refId": "A",
@@ -1844,7 +1796,7 @@
    "id": 28,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "With one slot (the default), a session that holds the slot keeps it for up to 4 requests or 10 s, so its requests share the engine's prompt cache. continued: the slot stayed with the same session. cut no_followup: it sent nothing more. cut overdue: another session waited too long and took over.",
    "gridPos": {
@@ -1857,7 +1809,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(increase(dispatcher_burst_continued_total{instance=~\"$instance\"}[$__rate_interval]))",
      "refId": "A",
@@ -1866,7 +1818,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum by (reason) (increase(dispatcher_burst_cut_total{instance=~\"$instance\"}[$__rate_interval]))",
      "refId": "B",
@@ -1919,7 +1871,7 @@
    "id": 30,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Work done by the engine, averaged over 5 minutes, from the engine's own counters: prompt tokens processed and tokens generated. Both are counted over wall time, so idle time lowers them. What 'prompt tokens' counts is the engine's own definition (llama.cpp leaves out the tokens it took from its cache; for vLLM and SGLang see their documentation).",
    "gridPos": {
@@ -1932,18 +1884,18 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "sum(rate(localworker_engine_prompt_tokens_total{instance=~\"$instance\"}[5m]))",
+     "expr": "sum(rate(axiworker_engine_prompt_tokens_total{instance=~\"$instance\"}[5m]))",
      "refId": "A",
      "legendFormat": "prompt tokens/s"
     },
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "sum(rate(localworker_engine_generation_tokens_total{instance=~\"$instance\"}[5m]))",
+     "expr": "sum(rate(axiworker_engine_generation_tokens_total{instance=~\"$instance\"}[5m]))",
      "refId": "B",
      "legendFormat": "generated tokens/s"
     }
@@ -1980,7 +1932,7 @@
    "id": 31,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "running: requests the engine works on now. waiting: requests the engine holds back in its own queue (llama.cpp: deferred). The dispatcher lets no more requests through than the engine has slots, so waiting should stay near 0.",
    "gridPos": {
@@ -1993,18 +1945,18 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "sum(localworker_engine_requests_running{instance=~\"$instance\"})",
+     "expr": "sum(axiworker_engine_requests_running{instance=~\"$instance\"})",
      "refId": "A",
      "legendFormat": "running"
     },
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "sum(localworker_engine_requests_waiting{instance=~\"$instance\"})",
+     "expr": "sum(axiworker_engine_requests_waiting{instance=~\"$instance\"})",
      "refId": "B",
      "legendFormat": "waiting in the engine"
     }
@@ -2042,7 +1994,7 @@
    "id": 32,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Share of the engine's KV cache in use (vLLM: kv_cache_usage_perc; SGLang: token_usage, the share of its token pool). Near 100% new requests wait or old ones are evicted. No line: the engine does not expose it (llama.cpp does not in this setup).",
    "gridPos": {
@@ -2055,9 +2007,9 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "max(localworker_engine_kv_cache_usage_ratio{instance=~\"$instance\"})",
+     "expr": "max(axiworker_engine_kv_cache_usage_ratio{instance=~\"$instance\"})",
      "refId": "A",
      "legendFormat": "share in use"
     }
@@ -2115,7 +2067,7 @@
    "id": 33,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Mean time the engine took per finished request (from its histogram: sum divided by count, 5 minute window), without the wait in the dispatcher queue. No line: no request finished in the window, or the engine has no such metric (llama.cpp has none).",
    "gridPos": {
@@ -2128,9 +2080,9 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "sum(rate(localworker_engine_request_e2e_seconds_sum{instance=~\"$instance\"}[5m])) / sum(rate(localworker_engine_request_e2e_seconds_count{instance=~\"$instance\"}[5m]))",
+     "expr": "sum(rate(axiworker_engine_request_e2e_seconds_sum{instance=~\"$instance\"}[5m])) / sum(rate(axiworker_engine_request_e2e_seconds_count{instance=~\"$instance\"}[5m]))",
      "refId": "A",
      "legendFormat": "average, last 5 minutes"
     }
@@ -2167,9 +2119,9 @@
    "id": 34,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
-   "description": "The exporter could read the engine's metrics on its last run (the same as 'Engine metrics' in the row Health). The engine's name is the label of localworker_engine_info.",
+   "description": "The exporter could read the engine's metrics on its last run (the same as 'Engine metrics' in the row Health). The engine's name is the label of axiworker_engine_info.",
    "gridPos": {
     "h": 8,
     "w": 4,
@@ -2180,9 +2132,9 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "min(localworker_engine_up{instance=~\"$instance\"})",
+     "expr": "min(axiworker_engine_up{instance=~\"$instance\"})",
      "refId": "A",
      "legendFormat": ""
     }
@@ -2253,9 +2205,9 @@
    "id": 36,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
-   "description": "Tokens generated per second the requests spent at the model, last 15 minutes, from the dispatcher's counters. The service time includes reading the prompt, so this is lower than the engine's pure decode speed, and it counts only what the engine reports in `usage` (a streamed answer needs stream_options.include_usage). No threshold and no alert: there is no engine-independent decode speed (the alert LocalWorkerSlowDecode is llama.cpp only). 'idle': nothing was generated in 15 minutes.",
+   "description": "Tokens generated per second the requests spent at the model, last 15 minutes, from the dispatcher's counters. The service time includes reading the prompt, so this is lower than the engine's pure decode speed, and it counts only what the engine reports in `usage` (a streamed answer needs stream_options.include_usage). No threshold and no alert: there is no engine-independent decode speed (the alert AxiworkerSlowDecode is llama.cpp only). 'idle': nothing was generated in 15 minutes.",
    "gridPos": {
     "h": 8,
     "w": 4,
@@ -2266,7 +2218,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(rate(dispatcher_completion_tokens_total{instance=~\"$instance\"}[15m])) / sum(rate(dispatcher_service_seconds_sum{instance=~\"$instance\"}[15m]))",
      "refId": "A",
@@ -2323,9 +2275,9 @@
    "id": 37,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
-   "description": "Memory of the whole card (NVIDIA DCGM exporter), for scale. It holds everything on the card: the local worker (about 2.5 to 3 GB expected for the reference model) and any other GPU user. Not filtered by the instance variable.",
+   "description": "Memory of the whole card (NVIDIA DCGM exporter), for scale. It holds everything on the card: the Axiworker (about 2.5 to 3 GB expected for the reference model) and any other GPU user. Not filtered by the instance variable.",
    "gridPos": {
     "h": 8,
     "w": 5,
@@ -2336,7 +2288,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "max(DCGM_FI_DEV_FB_USED) * 1048576",
      "refId": "A",
@@ -2345,7 +2297,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "max(DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE) * 1048576",
      "refId": "B",
@@ -2384,7 +2336,7 @@
    "id": 38,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "How busy the whole card is (share of the time a kernel runs), not only the worker. Compare with 'Model busy'.",
    "gridPos": {
@@ -2397,7 +2349,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "max(DCGM_FI_DEV_GPU_UTIL)",
      "refId": "A",
@@ -2437,7 +2389,7 @@
    "id": 39,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Power drawn by the whole card. A decoding worker shows as a rise above the idle level.",
    "gridPos": {
@@ -2450,7 +2402,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "max(DCGM_FI_DEV_POWER_USAGE)",
      "refId": "A",
@@ -2489,7 +2441,7 @@
    "id": 40,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Temperature of the whole card. Sustained values near the card's limit make it slow down.",
    "gridPos": {
@@ -2502,7 +2454,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "max(DCGM_FI_DEV_GPU_TEMP)",
      "refId": "A",
@@ -2553,7 +2505,7 @@
    "id": 42,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "The exporter could read /metrics of the dispatcher on its last run. FAILED: the dispatcher is stopped or does not answer (journalctl -u dispatcher).",
    "gridPos": {
@@ -2566,9 +2518,9 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "localworker_scrape_success{instance=~\"$instance\",target=\"dispatcher\"}",
+     "expr": "axiworker_scrape_success{instance=~\"$instance\",target=\"dispatcher\"}",
      "refId": "A",
      "legendFormat": ""
     }
@@ -2626,9 +2578,9 @@
    "id": 43,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
-   "description": "The dispatcher's own health check of the inference engine (dispatcher_upstream_up). DOWN: new requests get HTTP 503 at once instead of waiting. Alert LocalWorkerDown after 2 minutes.",
+   "description": "The dispatcher's own health check of the inference engine (dispatcher_upstream_up). DOWN: new requests get HTTP 503 at once instead of waiting. Alert AxiworkerDown after 2 minutes.",
    "gridPos": {
     "h": 4,
     "w": 4,
@@ -2639,7 +2591,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "min(dispatcher_upstream_up{instance=~\"$instance\"})",
      "refId": "A",
@@ -2699,9 +2651,9 @@
    "id": 44,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
-   "description": "The exporter could read the metrics of the engine (vLLM, SGLang, or the probe of a generic engine) on its last run. FAILED: the engine is stopped, does not answer, has no metrics endpoint switched on (SGLang needs --enable-metrics) or the key is refused (journalctl -u localworker-metrics). Alert LocalWorkerDown.",
+   "description": "The exporter could read the metrics of the engine (vLLM, SGLang, or the probe of a generic engine) on its last run. FAILED: the engine is stopped, does not answer, has no metrics endpoint switched on (SGLang needs --enable-metrics) or the key is refused (journalctl -u axiworker-metrics). Alert AxiworkerDown.",
    "gridPos": {
     "h": 4,
     "w": 4,
@@ -2712,9 +2664,9 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "min(localworker_engine_up{instance=~\"$instance\"})",
+     "expr": "min(axiworker_engine_up{instance=~\"$instance\"})",
      "refId": "A",
      "legendFormat": ""
     }
@@ -2772,9 +2724,9 @@
    "id": 45,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
-   "description": "Age of localworker.prom, the file the exporter rewrites on every run. Red above 120 s: the exporter stopped and every other panel here is stale. Alert LocalWorkerMetricsStale.",
+   "description": "Age of axiworker.prom, the file the exporter rewrites on every run. Red above 120 s: the exporter stopped and every other panel here is stale. Alert AxiworkerMetricsStale.",
    "gridPos": {
     "h": 4,
     "w": 4,
@@ -2785,9 +2737,9 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "time() - node_textfile_mtime_seconds{instance=~\"$instance\",file=~\".*/localworker.prom\"}",
+     "expr": "time() - node_textfile_mtime_seconds{instance=~\"$instance\",file=~\".*/axiworker.prom\"}",
      "refId": "A",
      "legendFormat": ""
     }
@@ -2837,9 +2789,9 @@
    "id": 46,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
-   "description": "node_exporter could not parse one of its textfiles (any file in the folder, not only localworker.prom). ERROR: the file is half written or malformed.",
+   "description": "node_exporter could not parse one of its textfiles (any file in the folder, not only axiworker.prom). ERROR: the file is half written or malformed.",
    "gridPos": {
     "h": 4,
     "w": 4,
@@ -2850,7 +2802,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "max(node_textfile_scrape_error{instance=~\"$instance\"})",
      "refId": "A",
@@ -2910,7 +2862,7 @@
    "id": 47,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "DCGM FB used is the whole card and includes the worker: about 2.5 to 3 GB of it is expected to be the reference model (llama.cpp with a 1-bit model and its cache). A value far below that while the model is UP means it runs on the CPU. Not filtered by the instance variable.",
    "gridPos": {
@@ -2923,7 +2875,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "max(DCGM_FI_DEV_FB_USED) * 1048576",
      "refId": "A",
@@ -2967,7 +2919,7 @@
    "id": 48,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "How long the exporter took to read each target on its last run. Seconds here mean the model or dispatcher answers slowly (a busy engine still answers /metrics).",
    "gridPos": {
@@ -2980,9 +2932,9 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "localworker_scrape_duration_seconds{instance=~\"$instance\"}",
+     "expr": "axiworker_scrape_duration_seconds{instance=~\"$instance\"}",
      "refId": "A",
      "legendFormat": "{{target}}"
     }
@@ -3019,7 +2971,7 @@
    "id": 49,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Seconds since the exporter last wrote its file (and since the run it reports). A sawtooth below the exporter interval is healthy; a line that only climbs means it stopped.",
    "gridPos": {
@@ -3032,18 +2984,18 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "time() - node_textfile_mtime_seconds{instance=~\"$instance\",file=~\".*/localworker.prom\"}",
+     "expr": "time() - node_textfile_mtime_seconds{instance=~\"$instance\",file=~\".*/axiworker.prom\"}",
      "refId": "A",
-     "legendFormat": "age of localworker.prom"
+     "legendFormat": "age of axiworker.prom"
     },
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
-     "expr": "time() - localworker_exporter_run_timestamp_seconds{instance=~\"$instance\"}",
+     "expr": "time() - axiworker_exporter_run_timestamp_seconds{instance=~\"$instance\"}",
      "refId": "B",
      "legendFormat": "age of the last exporter run"
     }
@@ -3093,7 +3045,7 @@
    "id": 51,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "How fast the model read the prompt of a request, tokens per second (tokens taken from the cache not counted). One observation per request that reported timings (the engine's own measurement of that request), histogram over 5 minutes, interpolated inside the buckets, so exact only to the bucket width. The speed panels in the row 'Model (inference engine)' divide total tokens by total busy time (big requests weigh more); these show how the speed of single requests is spread. p50: the typical request; p95: 19 requests in 20 were slower. About 4,700 to 5,100 tok/s was normal on the reference GPU (a recent NVIDIA card). No line: no request in the window. The speeds come from the `timings` object that llama.cpp adds to its answers: other engines send none, so this stays empty (the dispatcher then counts only tokens, from `usage`, and every request counts as 'without timings').",
    "gridPos": {
@@ -3106,7 +3058,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.5, sum by (le) (rate(dispatcher_prefill_tokens_per_second_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "A",
@@ -3115,7 +3067,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.95, sum by (le) (rate(dispatcher_prefill_tokens_per_second_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "B",
@@ -3185,9 +3137,9 @@
    "id": 52,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
-   "description": "How fast the model generated the answer of a request, tokens per second. One observation per request that reported timings (the engine's own measurement of that request), histogram over 5 minutes, interpolated inside the buckets, so exact only to the bucket width. The speed panels in the row 'Model (inference engine)' divide total tokens by total busy time (big requests weigh more); these show how the speed of single requests is spread. 300+ was normal on the reference GPU, about 41 on its CPU; the alert LocalWorkerSlowDecode fires when it stays under 80. The speeds come from the `timings` object that llama.cpp adds to its answers: other engines send none, so this stays empty (the dispatcher then counts only tokens, from `usage`, and every request counts as 'without timings').",
+   "description": "How fast the model generated the answer of a request, tokens per second. One observation per request that reported timings (the engine's own measurement of that request), histogram over 5 minutes, interpolated inside the buckets, so exact only to the bucket width. The speed panels in the row 'Model (inference engine)' divide total tokens by total busy time (big requests weigh more); these show how the speed of single requests is spread. 300+ was normal on the reference GPU, about 41 on its CPU; the alert AxiworkerSlowDecode fires when it stays under 80. The speeds come from the `timings` object that llama.cpp adds to its answers: other engines send none, so this stays empty (the dispatcher then counts only tokens, from `usage`, and every request counts as 'without timings').",
    "gridPos": {
     "h": 8,
     "w": 8,
@@ -3198,7 +3150,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.5, sum by (le) (rate(dispatcher_decode_tokens_per_second_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "A",
@@ -3207,7 +3159,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.95, sum by (le) (rate(dispatcher_decode_tokens_per_second_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "B",
@@ -3277,7 +3229,7 @@
    "id": 53,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Tokens per second of wall time, averaged over 5 minutes, summed over the requests the dispatcher saw: in = prompt tokens the model had to read, in (cache) = prompt tokens it already had, out = tokens generated. Idle time lowers all three; the speed panels next to it are per request.",
    "gridPos": {
@@ -3290,7 +3242,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(rate(dispatcher_prompt_tokens_total{instance=~\"$instance\"}[5m]))",
      "refId": "A",
@@ -3299,7 +3251,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(rate(dispatcher_prompt_cached_tokens_total{instance=~\"$instance\"}[5m]))",
      "refId": "B",
@@ -3308,7 +3260,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(rate(dispatcher_completion_tokens_total{instance=~\"$instance\"}[5m]))",
      "refId": "C",
@@ -3347,7 +3299,7 @@
    "id": 54,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Wait in the queue plus time at the model: what the caller saw from sending the request to the last byte (histogram dispatcher_request_total_seconds, 5 minute window, bucket interpolation). Compare with 'Wait time over time' above: the gap between the two is the delivery time.",
    "gridPos": {
@@ -3360,7 +3312,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.5, sum by (le) (rate(dispatcher_request_total_seconds_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "A",
@@ -3369,7 +3321,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.95, sum by (le) (rate(dispatcher_request_total_seconds_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "B",
@@ -3378,7 +3330,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "histogram_quantile(0.99, sum by (le) (rate(dispatcher_request_total_seconds_bucket{instance=~\"$instance\"}[5m])))",
      "refId": "C",
@@ -3463,7 +3415,7 @@
    "id": 55,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Share of the prompt tokens that came from the engine's cache instead of being read again, from the per-request counters of the dispatcher, last 5 minutes. Same idea as 'Prompt-cache reuse' in the row 'Model', but counted request by request. High is good: a session that keeps the slot for a burst reuses its prefix.",
    "gridPos": {
@@ -3476,7 +3428,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(rate(dispatcher_prompt_cached_tokens_total{instance=~\"$instance\"}[5m])) / (sum(rate(dispatcher_prompt_cached_tokens_total{instance=~\"$instance\"}[5m])) + sum(rate(dispatcher_prompt_tokens_total{instance=~\"$instance\"}[5m])))",
      "refId": "A",
@@ -3516,7 +3468,7 @@
    "id": 56,
    "datasource": {
     "type": "prometheus",
-    "uid": "${DS_PROMETHEUS}"
+    "uid": "axiworker-prometheus"
    },
    "description": "Requests for which the engine returned no timings (for example a cut stream or an error), so no speed could be measured and they are missing from the speed histograms; their tokens may be missing from the counters too. Normally 0. The speeds come from the `timings` object that llama.cpp adds to its answers: other engines send none, so this stays empty (the dispatcher then counts only tokens, from `usage`, and every request counts as 'without timings').",
    "gridPos": {
@@ -3529,7 +3481,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "${DS_PROMETHEUS}"
+      "uid": "axiworker-prometheus"
      },
      "expr": "sum(increase(dispatcher_timings_missing_total{instance=~\"$instance\"}[$__rate_interval]))",
      "refId": "A",
@@ -3575,9 +3527,8 @@
    },
    "options": {
     "mode": "markdown",
-    "content": "The exact **wait, delivery time and speed of every single request**, per session, are on the dashboard **Axiworker: every request** (import it from the same package; the dispatcher writes one row per request to PostgreSQL). The panels in this row come from the dispatcher's own counters and histograms, one observation per request: they show how the speed is spread and how it moves, but not which session or which request."
+    "content": "The exact **wait, delivery time and speed of every single request**, per session, are on the dashboard [Axiworker: every request](/d/axiworker-requests) (the dispatcher writes one row per request to PostgreSQL). The panels in this row come from the dispatcher's own counters and histograms, one observation per request: they show how the speed is spread and how it moves, but not which session or which request."
    }
   }
- ],
- "id": null
+ ]
 }

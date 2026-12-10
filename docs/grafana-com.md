@@ -6,15 +6,15 @@ The first two dashboards are published in the Grafana community library (https:/
 
 | Dashboard | File to upload | Listing text | Screenshots |
 |---|---|---|---|
-| Axiworker (Prometheus) | `grafana/dashboards/library/localworker.json` | `grafana/library/listing-localworker.md` | `screenshots/local-worker/1.png` to `5.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/localworker-top.png`, `localworker-full.png`) |
-| Axiworker: every request (PostgreSQL) | `grafana/dashboards/library/localworker-requests.json` | `grafana/library/listing-localworker-requests.md` | `screenshots/every-request/1.png` to `3.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/localworker-requests-top.png`, `localworker-requests-full.png`) |
-| Axiworker (other engines) (Prometheus) | `grafana/dashboards/library/localworker-engine.json` | `grafana/library/listing-localworker-engine.md` | `screenshots/other-engines/1.png` to `3.png` (demo data from the clean-room test, said so in the listing) |
+| Axiworker (Prometheus) | `grafana/dashboards/library/axiworker.json` | `grafana/library/listing-axiworker.md` | `screenshots/axiworker/1.png` to `5.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/axiworker-top.png`, `axiworker-full.png`) |
+| Axiworker: every request (PostgreSQL) | `grafana/dashboards/library/axiworker-requests.json` | `grafana/library/listing-axiworker-requests.md` | `screenshots/every-request/1.png` to `3.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/axiworker-requests-top.png`, `axiworker-requests-full.png`) |
+| Axiworker (other engines) (Prometheus) | `grafana/dashboards/library/axiworker-engine.json` | `grafana/library/listing-axiworker-engine.md` | `screenshots/other-engines/1.png` to `3.png` (demo data from the clean-room test, said so in the listing) |
 
 The JSON files are the **Classic** dashboard model in the form for sharing externally: the data source is an input (`__inputs`: `DS_PROMETHEUS` or `DS_POSTGRESQL`, referenced as `${DS_...}`), `__requires` lists Grafana (12.0.0 or newer), the data source and the panel types, and there are no links to a site. The generators write them; never edit them by hand:
 
 ```
-python3 grafana/make-localworker-dashboard.py --library
-python3 grafana/make-localworker-requests-dashboard.py --library
+python3 grafana/make-axiworker-dashboard.py --library
+python3 grafana/make-axiworker-requests-dashboard.py --library
 ```
 
 ## Upload (web form, by the account owner)
@@ -23,9 +23,9 @@ Grafana Labs documents publishing as a web-form task only (Grafana documentation
 
 1. Sign in at https://grafana.com with the account that owns the listing (the Axiumine organization).
 2. Open **My dashboards**, then **Upload dashboard**.
-3. Upload `localworker.json`. When the form asks for metadata, copy it from `grafana/library/listing-localworker.md`: title, short description, description (the README text), tags. Add the two screenshots of that dashboard from `grafana/library/screenshots/`, in the order given in the listing file.
+3. Upload `axiworker.json`. When the form asks for metadata, copy it from `grafana/library/listing-axiworker.md`: title, short description, description (the README text), tags. Add the two screenshots of that dashboard from `grafana/library/screenshots/`, in the order given in the listing file.
 4. Click **Save and Publish**. The public page can take several hours to appear and may answer 404 until then (Grafana's note); if it is still missing the next day, contact Grafana Support.
-5. Repeat for `localworker-requests.json` with `grafana/library/listing-localworker-requests.md`.
+5. Repeat for `axiworker-requests.json` with `grafana/library/listing-axiworker-requests.md`.
 6. Note the numeric ID of each listing (the number in `https://grafana.com/grafana/dashboards/<ID>-...`) and give both IDs to the repository maintainer, who adds them to `README.md` and `CHANGELOG.md`. A user then imports a dashboard with Dashboards, New, Import, ID, Load.
 
 Grafana's documentation only says that after publishing the button becomes **Submit** and saves metadata changes (screenshots, logo, README). Use it for later text changes.
@@ -46,7 +46,7 @@ A community post in November 2026 reports that the site's own endpoints accept a
 python3 -I scripts/secrets.py run --secret GRAFANA_COM_TOKEN -- bash -c '
   curl --fail-with-body --silent --show-error \
     -H @<(printf "Authorization: Bearer %s\n" "$GRAFANA_COM_TOKEN") \
-    -F "json=@grafana/dashboards/library/localworker.json;type=application/json" \
+    -F "json=@grafana/dashboards/library/axiworker.json;type=application/json" \
     "https://grafana.com/api/dashboards/${DASHBOARD_ID:?set the listing ID}/revisions"'
 ```
 

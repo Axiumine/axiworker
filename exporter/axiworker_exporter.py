@@ -1,10 +1,10 @@
 #!/usr/bin/python3
-"""Prometheus textfile exporter for the local worker.
+"""Prometheus textfile exporter for the Axiworker.
 
 One run fetches the metrics of the inference engine and GET /metrics of the queue dispatcher, and writes ONE node_exporter
-textfile (default /var/lib/node_exporter/textfile/localworker.prom). A systemd timer runs it every 15 seconds.
+textfile (default /var/lib/node_exporter/textfile/axiworker.prom). A systemd timer runs it every 15 seconds.
 
-Engines (--engine, or the environment variable LOCALWORKER_ENGINE; default llamacpp):
+Engines (--engine, or the environment variable AXIWORKER_ENGINE; default llamacpp):
   llamacpp  GET /metrics and GET /slots of llama-server (the reference engine; needs --engine-key-file).
   vllm      GET /metrics of vLLM's OpenAI server.
   sglang    GET /metrics of SGLang (started with --enable-metrics).
@@ -13,21 +13,21 @@ Another engine is one more class in ENGINE_ADAPTERS below (the mapping of its me
 
 Output contract:
   * dispatcher: every HELP / TYPE / sample line is copied verbatim (names stay `dispatcher_*`).
-  * llama.cpp: the prefix `llamacpp:` becomes `localworker_llamacpp_` (no colon in the output).
+  * llama.cpp: the prefix `llamacpp:` becomes `axiworker_llamacpp_` (no colon in the output).
     A llama.cpp metric typed `counter` whose name does not end in `_total` (n_tokens_max) is
     really a gauge; it is retyped to `gauge` so `promtool check metrics` passes.
-  * /slots: `localworker_llama_slot_processing{slot}` (1/0) and
-    `localworker_llama_slot_context_tokens{slot}` (n_ctx).
-  * extras: `localworker_scrape_success{target}` (target `llama` for the llamacpp engine, `engine` for the others, and
-    `dispatcher`), and for the targets that worked `localworker_scrape_duration_seconds{target}`, plus
-    `localworker_exporter_run_timestamp_seconds`.
+  * /slots: `axiworker_llama_slot_processing{slot}` (1/0) and
+    `axiworker_llama_slot_context_tokens{slot}` (n_ctx).
+  * extras: `axiworker_scrape_success{target}` (target `llama` for the llamacpp engine, `engine` for the others, and
+    `dispatcher`), and for the targets that worked `axiworker_scrape_duration_seconds{target}`, plus
+    `axiworker_exporter_run_timestamp_seconds`.
   * normalized engine series, written AFTER everything above (so the output of the llamacpp engine is the output it had before
-    these series existed, plus lines at the end): `localworker_engine_info{engine}`, `localworker_engine_up` (1 or 0, also
+    these series existed, plus lines at the end): `axiworker_engine_info{engine}`, `axiworker_engine_up` (1 or 0, also
     written when the scrape failed), and, for what the engine has and the adapter maps (nothing is guessed or made up):
-    `localworker_engine_requests_running`, `localworker_engine_requests_waiting`, `localworker_engine_prompt_tokens_total`,
-    `localworker_engine_generation_tokens_total`, `localworker_engine_kv_cache_usage_ratio` (0 to 1),
-    `localworker_engine_request_e2e_seconds` (summary: _sum and _count only), and for the generic engine
-    `localworker_engine_probe_seconds`. Labels of the engine's own series are summed (counters, requests) or maximised (gauges
+    `axiworker_engine_requests_running`, `axiworker_engine_requests_waiting`, `axiworker_engine_prompt_tokens_total`,
+    `axiworker_engine_generation_tokens_total`, `axiworker_engine_kv_cache_usage_ratio` (0 to 1),
+    `axiworker_engine_request_e2e_seconds` (summary: _sum and _count only), and for the generic engine
+    `axiworker_engine_probe_seconds`. Labels of the engine's own series are summed (counters, requests) or maximised (gauges
     that every rank repeats) into one series without labels.
   * A target that fails (connect error, HTTP error, timeout, bad body, bad key file) gets
     success 0 and no other series (apart from the engine_info / engine_up pair); the other target is still written. The llama
@@ -54,12 +54,12 @@ import urllib.request
 
 DEFAULT_LLAMA_URL = "http://127.0.0.1:8091"
 DEFAULT_DISPATCHER_URL = "http://127.0.0.1:8090"
-DEFAULT_OUT = "/var/lib/node_exporter/textfile/localworker.prom"
+DEFAULT_OUT = "/var/lib/node_exporter/textfile/axiworker.prom"
 DEFAULT_TIMEOUT = 4.0
 
 MAX_BODY_BYTES = 8 * 1024 * 1024
 LLAMA_PREFIX = "llamacpp:"
-LLAMA_NEW_PREFIX = "localworker_llamacpp_"
+LLAMA_NEW_PREFIX = "axiworker_llamacpp_"
 
 _NAME = r"[a-zA-Z_:][a-zA-Z0-9_:]*"
 _HELP_RE = re.compile(rf"^# HELP ({_NAME})(?: (.*))?$")
@@ -258,11 +258,11 @@ def slot_families(slots):
     out = []
     if processing:
         out.append(gauge_family(
-            "localworker_llama_slot_processing",
+            "axiworker_llama_slot_processing",
             "1 while the llama.cpp slot is processing a request (is_processing of GET /slots).",
             processing))
         out.append(gauge_family(
-            "localworker_llama_slot_context_tokens",
+            "axiworker_llama_slot_context_tokens",
             "Context size in tokens of the llama.cpp slot (n_ctx of GET /slots).",
             context))
     return out
@@ -299,7 +299,7 @@ def http_get(url, key, deadline):
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise ScrapeError("timeout")
-    headers = {"Accept": "text/plain, application/json", "User-Agent": "localworker-exporter"}
+    headers = {"Accept": "text/plain, application/json", "User-Agent": "axiworker-exporter"}
     if key:
         headers["Authorization"] = "Bearer " + key
     try:
@@ -353,27 +353,27 @@ def scrape_dispatcher(base_url, key_file, timeout):
 
 
 # ---------------------------------------------------------------------------------------------
-# Engine adapters: the engine's own /metrics -> the normalized localworker_engine_* series
+# Engine adapters: the engine's own /metrics -> the normalized axiworker_engine_* series
 # ---------------------------------------------------------------------------------------------
 
 # The normalized series. key -> (full metric name, type, help). A key is only written when the adapter maps it AND the engine
 # exposed it in this run; the dashboard "Axiworker (other engines)" reads exactly these names.
 NORMALIZED = {
-    "requests_running": ("localworker_engine_requests_running", "gauge",
+    "requests_running": ("axiworker_engine_requests_running", "gauge",
                          "Requests the engine is working on now."),
-    "requests_waiting": ("localworker_engine_requests_waiting", "gauge",
+    "requests_waiting": ("axiworker_engine_requests_waiting", "gauge",
                          "Requests waiting inside the engine itself."),
-    "prompt_tokens": ("localworker_engine_prompt_tokens_total", "counter",
+    "prompt_tokens": ("axiworker_engine_prompt_tokens_total", "counter",
                       "Prompt tokens the engine processed (what the engine counts; a prefix cache may or may not be included)."),
-    "generation_tokens": ("localworker_engine_generation_tokens_total", "counter",
+    "generation_tokens": ("axiworker_engine_generation_tokens_total", "counter",
                           "Tokens the engine generated."),
-    "kv_cache_usage": ("localworker_engine_kv_cache_usage_ratio", "gauge",
+    "kv_cache_usage": ("axiworker_engine_kv_cache_usage_ratio", "gauge",
                        "Share of the engine's KV cache (token pool) in use, 0 to 1."),
 }
-E2E_NAME = "localworker_engine_request_e2e_seconds"
-PROBE_NAME = "localworker_engine_probe_seconds"
-INFO_NAME = "localworker_engine_info"
-UP_NAME = "localworker_engine_up"
+E2E_NAME = "axiworker_engine_request_e2e_seconds"
+PROBE_NAME = "axiworker_engine_probe_seconds"
+INFO_NAME = "axiworker_engine_info"
+UP_NAME = "axiworker_engine_up"
 
 # How a normalized value is built from several labelled series of one engine metric: "sum" adds them (counters, requests of
 # several engines of a data-parallel server), "max" takes the largest (a gauge that every tensor-parallel rank repeats).
@@ -417,7 +417,7 @@ def _number(value):
 
 
 def engine_families(engine, norm, up):
-    """The normalized localworker_engine_* families of one run (norm is None or {} when the scrape failed)."""
+    """The normalized axiworker_engine_* families of one run (norm is None or {} when the scrape failed)."""
     out = [gauge_family(INFO_NAME, "The inference engine the exporter reads (label engine); value always 1.",
                         [('{engine="%s"}' % label_value(engine), "1")]),
            gauge_family(UP_NAME, "1 when the last scrape of the engine worked, 0 when it failed.",
@@ -448,7 +448,7 @@ class EngineAdapter:
     put the class in ENGINE_ADAPTERS, add a recorded sample under testdata/ and a test."""
 
     name = ""
-    target = "engine"          # label `target` of localworker_scrape_success
+    target = "engine"          # label `target` of axiworker_scrape_success
     default_url = ""
     key_required = False
     prefix = ""                # every engine metric starts with this (checked: a body without it is not this engine)
@@ -560,10 +560,10 @@ def run_target(name, func, *args):
     try:
         families = func(*args)
     except ScrapeError as err:
-        sys.stderr.write(f"localworker_exporter: {name}: {err}\n")
+        sys.stderr.write(f"axiworker_exporter: {name}: {err}\n")
         return None, 0.0
     except Exception as err:  # noqa: BLE001
-        sys.stderr.write(f"localworker_exporter: {name}: error {type(err).__name__}\n")
+        sys.stderr.write(f"axiworker_exporter: {name}: error {type(err).__name__}\n")
         return None, 0.0
     return families, time.monotonic() - started
 
@@ -591,15 +591,15 @@ def build_text(args, now):
 
     out = Output()
     out.add_family(gauge_family(
-        "localworker_scrape_success",
+        "axiworker_scrape_success",
         "1 when the last scrape of the target worked, 0 when it failed.", success))
     if durations:
         out.add_family(gauge_family(
-            "localworker_scrape_duration_seconds",
+            "axiworker_scrape_duration_seconds",
             "Seconds the last successful scrape of the target took.", durations))
     out.add_family(gauge_family(
-        "localworker_exporter_run_timestamp_seconds",
-        "Unix time of the last run of the local worker exporter.", [("", str(int(now)))]))
+        "axiworker_exporter_run_timestamp_seconds",
+        "Unix time of the last run of the Axiworker exporter.", [("", str(int(now)))]))
     for _name, fams, _dur in results:
         for fam in fams or []:
             out.add_family(fam)
@@ -654,10 +654,10 @@ def _positive(value):
 
 
 def parse_args(argv):
-    parser = argparse.ArgumentParser(description="Write the local worker metrics as a node_exporter textfile.")
+    parser = argparse.ArgumentParser(description="Write the Axiworker metrics as a node_exporter textfile.")
     parser.add_argument("--engine", choices=sorted(ENGINE_ADAPTERS),
-                        default=os.environ.get("LOCALWORKER_ENGINE", DEFAULT_ENGINE),
-                        help="inference engine to read (default $LOCALWORKER_ENGINE or %(default)s)")
+                        default=os.environ.get("AXIWORKER_ENGINE", DEFAULT_ENGINE),
+                        help="inference engine to read (default $AXIWORKER_ENGINE or %(default)s)")
     parser.add_argument("--engine-url", "--llama-url", dest="engine_url", type=_url, default=None,
                         help="the engine's HTTP server (default: llamacpp %s, vllm %s, sglang %s, generic %s)"
                              % tuple(ENGINE_ADAPTERS[n].default_url for n in ("llamacpp", "vllm", "sglang", "generic")))
@@ -673,7 +673,7 @@ def parse_args(argv):
     parser.add_argument("--timeout", type=_positive, default=DEFAULT_TIMEOUT,
                         help="seconds allowed per target (default %(default)s)")
     args = parser.parse_args(argv)
-    if args.engine not in ENGINE_ADAPTERS:  # a bad $LOCALWORKER_ENGINE (the default is not checked against choices)
+    if args.engine not in ENGINE_ADAPTERS:  # a bad $AXIWORKER_ENGINE (the default is not checked against choices)
         parser.error("argument --engine: invalid choice: %r (choose from %s)" % (args.engine, ", ".join(sorted(ENGINE_ADAPTERS))))
     if ENGINE_ADAPTERS[args.engine].key_required and not args.engine_key_file:
         parser.error("the following arguments are required: --engine-key-file (--llama-key-file) for engine %s" % args.engine)
@@ -689,7 +689,7 @@ def main(argv=None):
     try:
         write_atomic(args.out, text)
     except OSError as err:
-        sys.stderr.write(f"localworker_exporter: cannot write {args.out}: {err.strerror or type(err).__name__}\n")
+        sys.stderr.write(f"axiworker_exporter: cannot write {args.out}: {err.strerror or type(err).__name__}\n")
         return 1
     return 0
 

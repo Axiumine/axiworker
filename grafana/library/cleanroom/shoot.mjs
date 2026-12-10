@@ -7,9 +7,9 @@ const base = process.env.BASE;
 const out = process.env.OUT;
 const WIDTH = 1600;
 const dashboards = [
-  { uid: 'localworker', slug: 'localworker', top: 935 },
-  { uid: 'localworker-engine', slug: 'localworker-engine', top: 935, section: 'Model (inference engine)' },
-  { uid: 'localworker-requests', slug: 'localworker-requests', top: 1085 },
+  { uid: 'axiworker', slug: 'axiworker', top: 935 },
+  { uid: 'axiworker-engine', slug: 'axiworker-engine', top: 935, section: 'Model (inference engine)' },
+  { uid: 'axiworker-requests', slug: 'axiworker-requests', top: 1085 },
 ];
 const NO_DATA = ['no data yet', 'no requests in this range', 'No data'];
 

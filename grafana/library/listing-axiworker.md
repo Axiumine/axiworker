@@ -1,7 +1,7 @@
 # Listing text: Axiworker (Prometheus)
 
-Files: `grafana/dashboards/library/localworker.json` (Classic dashboard JSON with `__inputs` and `__requires`).
-Screenshots to upload, in this order (real data, 1920x1080, five minutes of gentle load from `dispatcher/tools/repo_audit_load.py`): `screenshots/local-worker/1.png` to `5.png` in the repository root.
+Files: `grafana/dashboards/library/axiworker.json` (Classic dashboard JSON with `__inputs` and `__requires`).
+Screenshots to upload, in this order (real data, 1920x1080, five minutes of gentle load from `dispatcher/tools/repo_audit_load.py`): `screenshots/axiworker/1.png` to `5.png` in the repository root.
 
 ## Title
 
@@ -29,14 +29,14 @@ A small local model (a few requests at a time, one by default; reference engine 
 - **Health**: dispatcher and engine scrape status, model up or down, exporter freshness, text file errors.
 - **Speed per request**: prefill and decode speed p50 / p95 per request, tokens in and out, end-to-end time, cache hit ratio, requests without timings.
 
-An `Instance` variable (All by default) selects the node_exporter instance that carries the worker's metrics. Every query selects by metric name (`dispatcher_*`, `localworker_*`), so no job or instance name has to match.
+An `Instance` variable (All by default) selects the node_exporter instance that carries the worker's metrics. Every query selects by metric name (`dispatcher_*`, `axiworker_*`), so no job or instance name has to match.
 
 **What it needs**
 
 - A Prometheus data source (you pick it on import).
 - The Axiworker dispatcher (`/metrics`) and the Axiworker exporter, which writes the dispatcher and llama.cpp metrics to a node_exporter textfile every 15 s, scraped by your node_exporter job.
 - Optional: the NVIDIA DCGM exporter, for the GPU memory, utilisation, power and temperature panels and the GPU memory stat in the Health row (no other panel needs it; those show "no data yet" without it).
-- Optional: the seven alert rules of the repository (`prometheus/rules/localworker.yml`), which this dashboard refers to in its panel help texts.
+- Optional: the seven alert rules of the repository (`prometheus/rules/axiworker.yml`), which this dashboard refers to in its panel help texts.
 
 **Import**: Dashboards, New, Import, enter the ID of this page or upload the JSON, choose your Prometheus data source for the input `DS_PROMETHEUS`. Needs Grafana 12 or newer. Tested on Grafana 12.2, 13.0 and 13.2 against synthetic data (every panel returns data without an error); see `docs/grafana-com.md` in the repository.
 

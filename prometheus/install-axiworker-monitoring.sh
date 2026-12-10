@@ -1,25 +1,25 @@
 #!/bin/bash
-# Install the local worker alert rules (rules/localworker.yml) on a Prometheus server, here or over SSH.
+# Install the Axiworker alert rules (rules/axiworker.yml) on a Prometheus server, here or over SSH.
 # No scrape job is needed: the dispatcher, llama.cpp and exporter series reach Prometheus through the textfile of the node_exporter
 # job you already have. The rules select by metric name only, so they work with any job and instance names.
 #
-# Usage: install-localworker-monitoring.sh [options]
+# Usage: install-axiworker-monitoring.sh [options]
 #   --rules-dir DIR        directory Prometheus reads rule files from (default /etc/prometheus/rules)
 #   --config FILE          prometheus.yml, checked with the new rule file in place (default /etc/prometheus/prometheus.yml)
 #   --reload-cmd CMD       command that makes Prometheus re-read its configuration (default: systemctl reload prometheus)
 #   --ssh-target USER@HOST install on that host instead of this one (needs ssh and tar here, and promtool there)
 #   --ssh-port PORT        SSH port of the target (default 22)
 #   --priv-cmd CMD         command that runs the install as root on the target (default sudo; use "" when already root)
-#   --rules-file FILE      rule file to install (default: rules/localworker.yml beside this script)
+#   --rules-file FILE      rule file to install (default: rules/axiworker.yml beside this script)
 #   --dry-run              check the rule file and print what would change; change nothing
 # Every option can also come from the environment: AXIWORKER_PROM_RULES_DIR, AXIWORKER_PROM_CONFIG, AXIWORKER_PROM_RELOAD_CMD,
 # AXIWORKER_PROM_SSH_TARGET, AXIWORKER_PROM_SSH_PORT, AXIWORKER_PROM_PRIV_CMD.
 # The rule file goes in only if promtool accepts it and the whole configuration; otherwise the previous file is put back (or the new
-# one removed) and nothing changes. A rule file that was already there is kept as localworker.yml.bak-<date> (the first time only).
+# one removed) and nothing changes. A rule file that was already there is kept as axiworker.yml.bak-<date> (the first time only).
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-RULES_FILE="$HERE/rules/localworker.yml"
+RULES_FILE="$HERE/rules/axiworker.yml"
 RULES_DIR=${AXIWORKER_PROM_RULES_DIR:-/etc/prometheus/rules}
 CONFIG=${AXIWORKER_PROM_CONFIG:-/etc/prometheus/prometheus.yml}
 RELOAD_CMD=${AXIWORKER_PROM_RELOAD_CMD:-systemctl reload prometheus}
@@ -52,7 +52,7 @@ done
 install_here() {
   local promtool target backup="" had_rule=0 stamp
   promtool=$(command -v promtool) || die "promtool not found in PATH"
-  target="$RULES_DIR/localworker.yml"
+  target="$RULES_DIR/axiworker.yml"
   "$promtool" check rules "$RULES_FILE"
   if [ "$DRY" = 1 ]; then
     echo "dry run: would install $RULES_FILE as $target, check $CONFIG with promtool, then run: $RELOAD_CMD"
@@ -96,9 +96,9 @@ cleanup() {
 }
 trap cleanup EXIT
 cp "$0" "$stage/install.sh"
-cp "$RULES_FILE" "$stage/localworker.yml"
+cp "$RULES_FILE" "$stage/axiworker.yml"
 tar -C "$stage" -cf - . | "${SSH[@]}" "$SSH_TARGET" "tar -C $(printf %q "$remote_dir") -xf -"
-cmd=$(printf '%q ' bash "$remote_dir/install.sh" --rules-file "$remote_dir/localworker.yml" --rules-dir "$RULES_DIR" --config "$CONFIG" \
+cmd=$(printf '%q ' bash "$remote_dir/install.sh" --rules-file "$remote_dir/axiworker.yml" --rules-dir "$RULES_DIR" --config "$CONFIG" \
   --reload-cmd "$RELOAD_CMD")
 [ "$DRY" = 0 ] || cmd+="--dry-run"
 "${SSH[@]}" -t "$SSH_TARGET" "$PRIV $cmd"

@@ -7,47 +7,47 @@ Operations notes for a running installation. To install, see `docs/install.md`. 
 
 ```mermaid
 flowchart LR
-    C["MCP client<br/>~/.config/localworker"] -->|"http://127.0.0.1:8090"| D["dispatcher.service"]
-    D -->|"127.0.0.1:8091, own key"| M["localworker-llm.service<br/>llama-server on the GPU"]
-    T["localworker-metrics.timer<br/>every 15 s"] --> X["localworker_exporter.py"]
+    C["MCP client<br/>~/.config/axiworker"] -->|"http://127.0.0.1:8090"| D["dispatcher.service"]
+    D -->|"127.0.0.1:8091, own key"| M["axiworker-llm.service<br/>llama-server on the GPU"]
+    T["axiworker-metrics.timer<br/>every 15 s"] --> X["axiworker_exporter.py"]
     D -. "/metrics" .-> X
     M -. "/metrics, /slots" .-> X
-    X --> F["TEXTFILE_DIR/localworker.prom"] --> NE["node_exporter"] --> P["Prometheus"] --> G["Grafana"]
+    X --> F["TEXTFILE_DIR/axiworker.prom"] --> NE["node_exporter"] --> P["Prometheus"] --> G["Grafana"]
 ```
 
-- **Model:** `localworker-llm.service`: llama.cpp `llama-server` on `127.0.0.1:8091` (`MODEL_PORT`), `MODEL_PARALLEL` slots (`-np`, default 1), 16384 context per slot
+- **Model:** `axiworker-llm.service`: llama.cpp `llama-server` on `127.0.0.1:8091` (`MODEL_PORT`), `MODEL_PARALLEL` slots (`-np`, default 1), 16384 context per slot
   (`MODEL_CONTEXT`), its own API key (read through `LoadCredential=`). **On the GPU for good**: `-ngl 99`, and `ExecStartPre=nvidia-smi -L`
   makes the unit refuse to start (and keep retrying) when the GPU is not usable, instead of running on the CPU unseen. The unit is
-  rendered from `deploy/templates/localworker-llm.service.in`.
+  rendered from `deploy/templates/axiworker-llm.service.in`.
 - **Queue:** `dispatcher.service` (code `dispatcher/`, installed to `DISPATCHER_DIR`, user `SERVICE_USER`, state in `/var/lib/<STATE_NAME>`,
   `127.0.0.1:8090`). LIGHT queue only, audit database off unless `AUDIT=yes` (`deploy/templates/dispatcher.config.json.in`, `deploy/templates/dispatcher.service.in`). At most
   `MODEL_PARALLEL` requests in the model at once (default 1); the order is fair per session (`X-Client-Id` = agent session id, which the MCP client already
   sends), and with 1 slot a session may send a short burst of up to 4 requests (so the prompt cache is reused); with more slots there is no burst hold.
-- **Metrics:** `localworker_exporter.py` runs every 15 s (`localworker-metrics.timer`) and writes `TEXTFILE_DIR/localworker.prom`
-  with the dispatcher's series (`dispatcher_*`), llama.cpp's (`localworker_llamacpp_*`) and, for every engine, the normalized
-  `localworker_engine_*` series. The engine is `ENGINE_KIND` in `axiworker.conf` (`llamacpp` default, `vllm`, `sglang`, `generic`;
+- **Metrics:** `axiworker_exporter.py` runs every 15 s (`axiworker-metrics.timer`) and writes `TEXTFILE_DIR/axiworker.prom`
+  with the dispatcher's series (`dispatcher_*`), llama.cpp's (`axiworker_llamacpp_*`) and, for every engine, the normalized
+  `axiworker_engine_*` series. The engine is `ENGINE_KIND` in `axiworker.conf` (`llamacpp` default, `vllm`, `sglang`, `generic`;
   `docs/install.md`, "Other inference engines"). node_exporter serves that folder, so there is no new scrape job, port or firewall rule.
-- **Dashboards and rules:** `grafana/` (two dashboard generators and the generated JSON) and `prometheus/rules/localworker.yml` with
-  its tests in `prometheus/test/localworker.test.yml`.
+- **Dashboards and rules:** `grafana/` (two dashboard generators and the generated JSON) and `prometheus/rules/axiworker.yml` with
+  its tests in `prometheus/test/axiworker.test.yml`.
 
 ## Install, change, roll back
 - Install, and every config change that needs a restart: edit `/etc/axiworker/axiworker.conf`, run
-  `bash deploy/install-localworker.sh --dry-run`, then `sudo bash deploy/install-localworker.sh`. It backs up what it replaces to
+  `bash deploy/install-axiworker.sh --dry-run`, then `sudo bash deploy/install-axiworker.sh`. It backs up what it replaces to
   `BACKUP_DIR/install-<time>/`, probes the model and the queue, and stops with a clear message if a probe fails.
-- Undo one run: `sudo bash deploy/install-localworker.sh --rollback <backup dir>`.
+- Undo one run: `sudo bash deploy/install-axiworker.sh --rollback <backup dir>`.
 - Sessions that were open before the clients step keep calling the model directly on its own port until they restart (the MCP client
   reads its config at start). They are still served (llama.cpp holds them while its slots are busy), just outside the fair queue
   and outside the dispatcher's metrics.
 
 ## Daily checks
-- `systemctl is-active localworker-llm dispatcher localworker-metrics.timer`
+- `systemctl is-active axiworker-llm dispatcher axiworker-metrics.timer`
 - `curl -s http://127.0.0.1:8090/health` (queue) and the dashboard row "Waiting in the queue" (p50/p95/p99), "model busy %" (above 80%
   the queue keeps growing).
-- `journalctl -u dispatcher -n 50`, `journalctl -u localworker-llm -n 50`. Logs, metrics and rows hold ids, times and counts, never
+- `journalctl -u dispatcher -n 50`, `journalctl -u axiworker-llm -n 50`. Logs, metrics and rows hold ids, times and counts, never
   prompts or answers.
 - With another engine (`ENGINE_KIND` not `llamacpp`) the model unit is yours (`systemctl status <your engine unit>`), the exporter reports it as
-  `localworker_engine_up` and `localworker_scrape_success{target="engine"}`, and the dashboard is "Axiworker (other engines)". Checked on a live vLLM 0.35.0 and SGLang 1.0.0 (their `/metrics`).
-- All alerts are described in `docs/alerts.md`. Alert `LocalWorkerSlowDecode` is the proxy for "the model fell back to the CPU"; set its threshold from the first real GPU measurement.
+  `axiworker_engine_up` and `axiworker_scrape_success{target="engine"}`, and the dashboard is "Axiworker (other engines)". Checked on a live vLLM 0.35.0 and SGLang 1.0.0 (their `/metrics`).
+- All alerts are described in `docs/alerts.md`. Alert `AxiworkerSlowDecode` is the proxy for "the model fell back to the CPU"; set its threshold from the first real GPU measurement.
 
 ## Limits (all in `axiworker.conf`)
 
@@ -64,7 +64,7 @@ There is no limit on the number of sessions. What the dispatcher caps is queued 
 | `MAX_CONNECTIONS_PER_KEY` | 96 | POST requests of one key file in flight at once |
 
 The installer writes them into `config.json` when it creates it. An existing `config.json` is kept as it is, so after you change a value run
-`sudo bash deploy/install-localworker.sh --skip-gpu --skip-clients --skip-metrics --update-limits`: it sets only these keys (after a backup) and restarts the
+`sudo bash deploy/install-axiworker.sh --skip-gpu --skip-clients --skip-metrics --update-limits`: it sets only these keys (after a backup) and restarts the
 dispatcher. A key missing from `axiworker.conf` is set to its default. The dispatcher's own check (`dispatcher.py CONFIG --check-config`) rejects values it cannot use.
 
 ## Measured (one machine, 2026-12-08)
@@ -111,7 +111,7 @@ and speed numbers.
 - The dispatcher counts up to 200 distinct session ids since its start; later ones share `client="other"` in the per-session panels.
   Restart the dispatcher weekly or raise the limit if that panel gets crowded.
 - The model's API key and the clients' key are the same value on an installation moved from an older layout (the MCP client reads keys
-  from `/etc/localworker` or `~/.config/localworker`). A fresh install creates two different keys. Rotate the model's own key once
+  from `/etc/axiworker` or `~/.config/axiworker`). A fresh install creates two different keys. Rotate the model's own key once
   every session uses the queue, so nobody can bypass it.
 - Audit database: off unless `AUDIT=yes` in `axiworker.conf`. It records every deadline expiry, cancellation, disconnect and upstream
   abort per request, and with `AUDIT_REQUEST_LOG=yes` one row per request (metadata only). Setup: `docs/install.md`, "With the audit

@@ -1,7 +1,7 @@
 # LLM request dispatcher
 
 A small asyncio service that sits in front of local inference-engine models (llama.cpp's `llama-server` in the reference setup) and lets **a fixed number of requests** reach each model: **one at a time** by default, or `parallel` at once (see "Parallel slots").
-Many agent sessions (for example through the localworker MCP server) send OpenAI-style requests to one address; the dispatcher routes
+Many agent sessions (for example through the axiworker MCP server) send OpenAI-style requests to one address; the dispatcher routes
 them by the `model` field to the queue of that model (one queue per model; the example has one, LIGHT), orders them fairly, and answers each caller.
 
 ```mermaid
@@ -405,7 +405,7 @@ Findings of the security review (2 red, 10 yellow, 5 green) and what was done; e
    the dispatcher polls its upstreams. **Check the journal for `SIGSYS` (a killed process, status 31/SYS) on the first start**: `SystemCallFilter=@system-service` is not tested on every system; if the service dies that way, `journalctl -u dispatcher` and `systemd-analyze syscall-filter` say which call to allow. Make the root-owned `/etc/axiworker/dispatcher/dispatcher-pg.pass` with `tools/pg_secret.py <path>` (as root) and run the `ALTER ROLE llm_dispatcher PASSWORD '<verifier>'` it prints, so the password
    lives only in that root-owned file and arrives through `LoadCredential=`; if the password was created under another user or in an earlier layout, this **rotates** it: delete the old file afterwards. `db.example.com` is not resolvable under the unit's address filter: either `/etc/hosts` resolves it or `audit.host` is the address
    (`192.0.2.10` in the example; `verify-ca` does not check the name).
-2. Local worker: `LOCALWORKER_URL=http://127.0.0.1:8090/v1` and a key file named `claude` in its `key_file` (a name from the example config, any name works). It already sends `X-Client-Id` (the
+2. Axiworker: `AXIWORKER_URL=http://127.0.0.1:8090/v1` and a key file named `claude` in its `key_file` (a name from the example config, any name works). It already sends `X-Client-Id` (the
    agent session id), so every session is one fair-share client. `ids[0]` of `/v1/models` is the light model.
 3. Reverse proxy (optional, for callers on the network): the dispatcher itself listens on 127.0.0.1 only. A proxy in front must overwrite
    `X-Client-Id` and remove `X-Priority` for every network client, so that a caller cannot choose its own identity or class (the class then

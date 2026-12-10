@@ -41,7 +41,7 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(v["QUEUE_PORT"], "8090")
         self.assertEqual(v["DISPATCHER_DIR"], "/opt/axiworker/dispatcher")
         self.assertEqual((v["SERVICE_USER"], v["STATE_NAME"], v["AUDIT"], v["AUDIT_REQUEST_LOG"]), ("llmdisp", "axiworker/dispatcher", "no", "no"))
-        self.assertEqual(v["CLIENT_KEY_FILE"], "/etc/localworker/key")
+        self.assertEqual(v["CLIENT_KEY_FILE"], "/etc/axiworker/key")
         self.assertEqual(v["ENGINE_LIB_PATH"], "/m:/usr/local/cuda/lib64")
         self.assertEqual(v["CLIENT_USER"], "")
         self.assertEqual(list(v), cfg.NAMES)
@@ -173,7 +173,7 @@ class ConfigTest(unittest.TestCase):
 
     def test_unit_and_dispatcher_config_follow_model_parallel(self):
         tdir = os.path.join(HERE, "templates")
-        unit, conf = read(os.path.join(tdir, "localworker-llm.service.in")), read(os.path.join(tdir, "dispatcher.config.json.in"))
+        unit, conf = read(os.path.join(tdir, "axiworker-llm.service.in")), read(os.path.join(tdir, "dispatcher.config.json.in"))
         default = cfg.derived(self.load(REQUIRED))
         self.assertIn("-c 16384 -np 1 -ngl 99", cfg.render(unit, default))                       # the default is the old single slot
         self.assertEqual(json.loads(cfg.render(conf, default))["queues"]["LIGHT"]["parallel"], 1)
@@ -260,7 +260,7 @@ class ConfigTest(unittest.TestCase):
             self.load("ENGINE_KIND=vllm\n")                  # the key file stays required
 
     def test_metrics_unit_gets_the_engine(self):
-        text = read(os.path.join(HERE, "templates", "localworker-metrics.service.in"))
+        text = read(os.path.join(HERE, "templates", "axiworker-metrics.service.in"))
         out = cfg.render(text, cfg.derived(self.load(REQUIRED + "ENGINE_KIND=vllm\nMODEL_PORT=8000\n")))
         self.assertIn("--engine vllm \\\n  --engine-url http://127.0.0.1:8000 \\\n  --engine-key-file ${CREDENTIALS_DIRECTORY}/engine.key", out)
         out = cfg.render(text, cfg.derived(self.load(REQUIRED)))
@@ -293,7 +293,7 @@ class ConfigTest(unittest.TestCase):
     def test_command_line(self):
         path = self.conf(REQUIRED)
         out = os.path.join(self.dir.name, "unit")
-        self.assertEqual(cfg.main([path, "--render", os.path.join(HERE, "templates", "localworker-llm.service.in"), out]), 0)
+        self.assertEqual(cfg.main([path, "--render", os.path.join(HERE, "templates", "axiworker-llm.service.in"), out]), 0)
         self.assertTrue(os.path.getsize(out) > 100)
         self.assertEqual(cfg.main([path, "--render", os.path.join(HERE, "templates", "dispatcher.config.json.in"), out]), 0)
         json.loads(read(out))

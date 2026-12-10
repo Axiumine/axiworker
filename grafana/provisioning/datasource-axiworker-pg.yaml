@@ -1,5 +1,5 @@
-# Grafana datasource provisioning: the per-request log of the local worker in PostgreSQL.
-# Used by the dashboard "Axiworker: every request" (dashboards/localworker-requests.json), which refers to this datasource by uid:
+# Grafana datasource provisioning: the per-request log of the Axiworker in PostgreSQL.
+# Used by the dashboard "Axiworker: every request" (dashboards/axiworker-requests.json), which refers to this datasource by uid:
 # keep `uid` equal to the --pg-uid you generated the dashboard with (default axiworker-pg).
 #
 # Install: grafana/deploy/deploy-grafana.sh renders this file with your values and installs it with the password and the CA (docs/audit.md).
@@ -17,7 +17,7 @@
 #                                              PostgreSQL server certificate (public; root:grafana 0644)
 apiVersion: 1
 datasources:
-  - name: Local worker requests (PostgreSQL)
+  - name: Axiworker requests (PostgreSQL)
     uid: axiworker-pg
     type: grafana-postgresql-datasource
     access: proxy

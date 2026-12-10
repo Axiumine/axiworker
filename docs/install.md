@@ -73,7 +73,7 @@ The model step starts llama.cpp. To monitor another engine (vLLM, SGLang, ...) t
 ## 5. Look before you change anything
 
 ```
-bash deploy/install-localworker.sh --dry-run
+bash deploy/install-axiworker.sh --dry-run
 ```
 
 This works as a normal user and changes nothing. It checks the config and the machine (python3, the model file, the engine
@@ -84,30 +84,30 @@ what will be installed.
 ## 6. Install
 
 ```
-sudo bash deploy/install-localworker.sh
+sudo bash deploy/install-axiworker.sh
 ```
 
 In order, each step with a probe:
 
 1. **gpu**: creates `MODEL_USER` and a random model key (`ENGINE_KEY_FILE`, mode 0600) if they do not exist, installs
-   `localworker-llm.service`, starts it, waits for `/health`, sends one request and measures the decode speed, and checks with
+   `axiworker-llm.service`, starts it, waits for `/health`, sends one request and measures the decode speed, and checks with
    `nvidia-smi` that the process is on the card. If any of this fails, or the speed is below `MIN_DECODE_TPS`, the installer puts
    everything back and exits with "GPU RULE NOT MET".
 2. **dispatcher**: creates `SERVICE_USER` (default `llmdisp`) and a random client key (`CLIENT_KEY_FILE`, default
-   `/etc/localworker/key`, mode 0644: the sessions read it) if missing, installs every module of `dispatcher/` in `DISPATCHER_DIR`, the
+   `/etc/axiworker/key`, mode 0644: the sessions read it) if missing, installs every module of `dispatcher/` in `DISPATCHER_DIR`, the
    config and key copies in `DISPATCHER_CONF_DIR`, starts `dispatcher.service` (state in `/var/lib/axiworker/dispatcher`) and sends a
    request through the queue. **An existing `config.json` in `DISPATCHER_CONF_DIR` is never overwritten**: it is kept as it is, so a
    tuned config or one with the audit log on survives a re-install. `--replace-config` writes the rendered default instead (the old file
    is backed up first). If the kept config has audit on but `AUDIT=no`, the installer stops (the unit would not hand the database
    password to the service): set `AUDIT=yes` ("With the audit log" below) or use `--replace-config`.
-3. **metrics**: installs the exporter in `EXPORTER_DIR` and `localworker-metrics.timer` (every 15 s); after 20 s checks that
-   `TEXTFILE_DIR/localworker.prom` exists and reports the engine as up. It reads the engine named by `ENGINE_KIND` (default `llamacpp`).
-4. **clients**: sets `url` in `~/.config/localworker/config.json` of `CLIENT_USER` (default: the user who ran `sudo`) to
+3. **metrics**: installs the exporter in `EXPORTER_DIR` and `axiworker-metrics.timer` (every 15 s); after 20 s checks that
+   `TEXTFILE_DIR/axiworker.prom` exists and reports the engine as up. It reads the engine named by `ENGINE_KIND` (default `llamacpp`).
+4. **clients**: sets `url` in `~/.config/axiworker/config.json` of `CLIENT_USER` (default: the user who ran `sudo`) to
    `http://127.0.0.1:8090/v1`; the file is created if missing.
 
 ```mermaid
 flowchart TD
-    START["install-localworker.sh"] --> RENDER["Read axiworker.conf<br/>render units and config, back up what is replaced"]
+    START["install-axiworker.sh"] --> RENDER["Read axiworker.conf<br/>render units and config, back up what is replaced"]
     RENDER --> GPU["1. gpu: model unit, health, one request,<br/>decode speed, process on the card"]
     GPU -->|"probe fails or speed below MIN_DECODE_TPS"| RB["Roll back everything<br/>GPU RULE NOT MET"]
     GPU -->|ok| DISP["2. dispatcher: users, keys, modules,<br/>kept config.json, one request through the queue"]
@@ -128,17 +128,17 @@ queue work on your GPU.
 ## 7. Verify
 
 ```
-systemctl is-active localworker-llm dispatcher localworker-metrics.timer
+systemctl is-active axiworker-llm dispatcher axiworker-metrics.timer
 curl -s http://127.0.0.1:8090/health
-curl -s -H @<(printf 'Authorization: Bearer %s\n' "$(head -n1 /etc/localworker/key)") -H 'X-Client-Id: manual-test' \
+curl -s -H @<(printf 'Authorization: Bearer %s\n' "$(head -n1 /etc/axiworker/key)") -H 'X-Client-Id: manual-test' \
   -H 'Content-Type: application/json' http://127.0.0.1:8090/v1/chat/completions \
   -d '{"model":"bonsai-8b-q1","messages":[{"role":"user","content":"Say OK."}],"max_tokens":8}'
-grep -c . /var/lib/node_exporter/textfile/localworker.prom
+grep -c . /var/lib/node_exporter/textfile/axiworker.prom
 nvidia-smi --query-compute-apps=pid,used_memory --format=csv     # the llama-server process is listed
 ```
 
 Use your `MODEL_ALIAS`, `QUEUE_PORT`, `CLIENT_KEY_FILE` and `TEXTFILE_DIR` if you changed them. The key goes through a process
-substitution, so it does not appear in the process list. `journalctl -u localworker-llm -u dispatcher -n 50` shows the logs; they hold
+substitution, so it does not appear in the process list. `journalctl -u axiworker-llm -u dispatcher -n 50` shows the logs; they hold
 ids, times and counts, never prompts or answers.
 
 ## 8. Connect your agent (MCP client; Claude Code shown)
@@ -146,25 +146,25 @@ ids, times and counts, never prompts or answers.
 On each machine where sessions run, as the user who runs them:
 
 ```
-install -d ~/.claude/hooks/localworker
-cp -a mcp/. ~/.claude/hooks/localworker/
-claude mcp add --scope user localworker -- "$(command -v node)" "$HOME/.claude/hooks/localworker/localworker-mcp.cjs"
+install -d ~/.claude/hooks/axiworker
+cp -a mcp/. ~/.claude/hooks/axiworker/
+claude mcp add --scope user axiworker -- "$(command -v node)" "$HOME/.claude/hooks/axiworker/axiworker-mcp.cjs"
 ```
 
-Settings (URL, key file, extra allowed folders, folders that are never read) go in `~/.config/localworker/config.json`; the
-installer already wrote `url`. `mcp/README.md` lists every key and the `LOCALWORKER_*` variables. New sessions pick it up after a
+Settings (URL, key file, extra allowed folders, folders that are never read) go in `~/.config/axiworker/config.json`; the
+installer already wrote `url`. `mcp/README.md` lists every key and the `AXIWORKER_*` variables. New sessions pick it up after a
 restart; sessions that were open before keep calling their old URL. Optional: the reminder hook, see `mcp/README.md`.
 
 ## 9. Monitoring (optional)
 
-The exporter writes `localworker_*` and `dispatcher_*` series to the textfile; node_exporter serves them, so Prometheus needs no new
-scrape job. Load the alert rules from `prometheus/rules/localworker.yml` and import the dashboards from `grafana/` (see the README in
+The exporter writes `axiworker_*` and `dispatcher_*` series to the textfile; node_exporter serves them, so Prometheus needs no new
+scrape job. Load the alert rules from `prometheus/rules/axiworker.yml` and import the dashboards from `grafana/` (see the README in
 each folder). For llama.cpp use the dashboard "Axiworker"; for another engine use "Axiworker (other engines)" (below).
 
 ## Other inference engines (vLLM, SGLang, others)
 
 The queue (dispatcher) talks to any OpenAI-compatible server, and the monitoring has an adapter per engine. What the installer does
-NOT do: start another engine. Its model step (`localworker-llm`) starts llama.cpp's `llama-server` and nothing else, so for another
+NOT do: start another engine. Its model step (`axiworker-llm`) starts llama.cpp's `llama-server` and nothing else, so for another
 engine **you run the engine yourself** and the installer only does the queue, the metrics and the clients.
 
 1. Start the engine on `127.0.0.1:MODEL_PORT` (the dispatcher and the exporter both use that port), with `MODEL_ALIAS`
@@ -180,16 +180,16 @@ MODEL_PORT=8000
 #ENGINE_URL=http://127.0.0.1:8000   # default: http://127.0.0.1:MODEL_PORT, a local address only
 ```
 
-3. `sudo bash deploy/install-localworker.sh --dry-run`, then without `--dry-run`. With `ENGINE_KIND` other than `llamacpp` the installer
+3. `sudo bash deploy/install-axiworker.sh --dry-run`, then without `--dry-run`. With `ENGINE_KIND` other than `llamacpp` the installer
    skips the gpu step by itself and says so; the GPU rule and `MIN_DECODE_TPS` of that step are not applied to your engine.
-4. Dashboard: generate and import "Axiworker (other engines)" (`localworker-engine`, `grafana/make-localworker-dashboard.py --engine
+4. Dashboard: generate and import "Axiworker (other engines)" (`axiworker-engine`, `grafana/make-axiworker-dashboard.py --engine
    normalized`; `deploy-grafana.sh --engine-dashboard` installs it too). It reads the engine-independent series below.
 
-What the exporter writes for every engine (`localworker_engine_*`; llama.cpp fills them as well, next to its own
-`localworker_llamacpp_*`): `localworker_engine_info{engine}`, `localworker_engine_up`, and, when the engine has them,
-`localworker_engine_requests_running`, `_requests_waiting`, `_prompt_tokens_total`, `_generation_tokens_total`,
-`_kv_cache_usage_ratio` (0 to 1) and `localworker_engine_request_e2e_seconds` (`_sum` and `_count`). A series the engine does not
-expose is left out, never made up. `generic` has none of these: only `localworker_engine_up` and `localworker_engine_probe_seconds`, the
+What the exporter writes for every engine (`axiworker_engine_*`; llama.cpp fills them as well, next to its own
+`axiworker_llamacpp_*`): `axiworker_engine_info{engine}`, `axiworker_engine_up`, and, when the engine has them,
+`axiworker_engine_requests_running`, `_requests_waiting`, `_prompt_tokens_total`, `_generation_tokens_total`,
+`_kv_cache_usage_ratio` (0 to 1) and `axiworker_engine_request_e2e_seconds` (`_sum` and `_count`). A series the engine does not
+expose is left out, never made up. `generic` has none of these: only `axiworker_engine_up` and `axiworker_engine_probe_seconds`, the
 time of one `GET /v1/models`.
 
 Metric names the adapters read (checked against these pages on 2026-12-09; the `_total` counters are what `/metrics` shows):
@@ -209,12 +209,12 @@ SGLang <https://docs.sglang.io/references/production_metrics.html> and
 `num_running_reqs`); llama.cpp: the recorded `exporter/testdata/llama_metrics_sample.txt`. Counters and histograms with several label
 sets (vLLM engines, SGLang `is_streaming`) are summed; SGLang gauges repeat per rank (`tp_rank`...), so the largest is used.
 TensorRT-LLM is not mapped: its metric names were not verified. To add an engine (or TensorRT-LLM once you have checked its names), add a class
-in `exporter/localworker_exporter.py` (a mapping of a few names), a recorded sample in `exporter/testdata/` and a test.
+in `exporter/axiworker_exporter.py` (a mapping of a few names), a recorded sample in `exporter/testdata/` and a test.
 
 **What is verified, and what is not.** The metric names were checked against a live vLLM 0.35.0 and a live SGLang 1.0.0 on the reference machine (2026-12-09): `exporter/testdata/vllm_metrics_live.txt` and `sglang_metrics_live.txt` are their `/metrics` output taken under load, not edited, and the tests run the exporter on them. `*_constructed.txt` are written from the documentation with several engine indexes or ranks, only to test the summing; one GPU cannot produce them. TensorRT-LLM was not run. A different engine version may name a metric differently (the series is then missing, and the exporter still works).
 Also, with another engine: the per-request speed panels of the dispatcher stay empty (the speeds come from llama.cpp's `timings`; the
 dispatcher then counts tokens from `usage` only), the dispatcher's burst and slot logic was only tested against llama.cpp, and the alert
-`LocalWorkerSlowDecode` is llama.cpp only (`docs/alerts.md`).
+`AxiworkerSlowDecode` is llama.cpp only (`docs/alerts.md`).
 
 ## With the audit log (PostgreSQL, optional)
 
@@ -242,9 +242,9 @@ IP address (the unit allows no DNS lookups and lets the service reach that one a
 4. Run the installer (dry run first). It checks that `python3-psycopg` and the two files are there. With a fresh install the rendered
    config has the audit block on. With an existing `config.json` (kept, see above) either add the block from
    `dispatcher/config.example.json` yourself or run the installer with `--replace-config`.
-5. On the Grafana host (the short way: `grafana/deploy/deploy-grafana.sh`, then `dispatcher/tools/check_request_log.py`; both are described in [audit.md](audit.md)): copy `grafana/provisioning/datasource-localworker-pg.yaml` to `/etc/grafana/provisioning/datasources/`, edit
+5. On the Grafana host (the short way: `grafana/deploy/deploy-grafana.sh`, then `dispatcher/tools/check_request_log.py`; both are described in [audit.md](audit.md)): copy `grafana/provisioning/datasource-axiworker-pg.yaml` to `/etc/grafana/provisioning/datasources/`, edit
    the database address in it, put the reader's password in `/etc/grafana/secrets/axiworker-pg.pass` and the database CA in
-   `/etc/grafana/secrets/axiworker-pg-ca.crt` (root:grafana, 0640 and 0644), copy `grafana/provisioning/dashboards-localworker.yaml` and the
+   `/etc/grafana/secrets/axiworker-pg-ca.crt` (root:grafana, 0640 and 0644), copy `grafana/provisioning/dashboards-axiworker.yaml` and the
    dashboards (`grafana/README.md`), then restart `grafana-server`. The datasource uid is `axiworker-pg`, the one the dashboard expects.
 6. Check: one row per request, for example `psql -h db.example.com -U grafana_llm_read -d llm_dispatcher -c 'select count(*) from dispatcher.request_log'`
    grows while a session works.
@@ -256,9 +256,9 @@ with other data that must stay invisible to them), put a drop-in next to the uni
 never touches drop-ins other than the old `gpu.conf`:
 
 ```
-sudo install -d /etc/systemd/system/localworker-llm.service.d
-printf '[Service]\nInaccessiblePaths=-/srv/other-data\n' | sudo tee /etc/systemd/system/localworker-llm.service.d/site-hardening.conf
-sudo systemctl daemon-reload && sudo systemctl restart localworker-llm
+sudo install -d /etc/systemd/system/axiworker-llm.service.d
+printf '[Service]\nInaccessiblePaths=-/srv/other-data\n' | sudo tee /etc/systemd/system/axiworker-llm.service.d/site-hardening.conf
+sudo systemctl daemon-reload && sudo systemctl restart axiworker-llm
 ```
 
 ## Roll back
@@ -267,20 +267,20 @@ The installer prints the backup folder at the end (`BACKUP_DIR/install-<time>`, 
 with a manifest of what it created.
 
 ```
-sudo bash deploy/install-localworker.sh --rollback /var/backups/axiworker/install-<time>
+sudo bash deploy/install-axiworker.sh --rollback /var/backups/axiworker/install-<time>
 ```
 
 restores the replaced files, stops and removes the units and files the run created, and restarts the units that existed before. It
 leaves the system users, the code folders, generated key files and the config file (harmless). To remove everything by hand:
 
 ```
-sudo systemctl disable --now localworker-metrics.timer dispatcher localworker-llm
-sudo rm -f /etc/systemd/system/localworker-llm.service /etc/systemd/system/dispatcher.service \
-  /etc/systemd/system/localworker-metrics.service /etc/systemd/system/localworker-metrics.timer
+sudo systemctl disable --now axiworker-metrics.timer dispatcher axiworker-llm
+sudo rm -f /etc/systemd/system/axiworker-llm.service /etc/systemd/system/dispatcher.service \
+  /etc/systemd/system/axiworker-metrics.service /etc/systemd/system/axiworker-metrics.timer
 sudo systemctl daemon-reload
 ```
 
-and delete `DISPATCHER_DIR`, `EXPORTER_DIR`, `DISPATCHER_CONF_DIR`, the key files and `TEXTFILE_DIR/localworker.prom`.
+and delete `DISPATCHER_DIR`, `EXPORTER_DIR`, `DISPATCHER_CONF_DIR`, the key files and `TEXTFILE_DIR/axiworker.prom`.
 
 ## Move an older installation to this layout
 
@@ -293,7 +293,7 @@ MODEL_USER=llmrun
 DISPATCHER_DIR=/opt/llm-dispatcher
 DISPATCHER_CONF_DIR=/etc/llm-dispatcher
 STATE_NAME=llm-dispatcher
-EXPORTER_DIR=/usr/local/lib/localworker
+EXPORTER_DIR=/usr/local/lib/axiworker
 ```
 
 `SERVICE_USER` already defaults to `llmdisp`. If the old installation already writes the audit log, also set `AUDIT=yes`, `AUDIT_HOST`

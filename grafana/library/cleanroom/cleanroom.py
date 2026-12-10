@@ -305,9 +305,9 @@ def main():
         time.sleep(20)
 
         total = 0
-        for name, inputs in (("localworker", {"DS_PROMETHEUS": ("prometheus", PROM_DS)}),
-                             ("localworker-engine", {"DS_PROMETHEUS": ("prometheus", PROM_DS)}),
-                             ("localworker-requests", {"DS_POSTGRESQL": ("grafana-postgresql-datasource", PG_DS)})):
+        for name, inputs in (("axiworker", {"DS_PROMETHEUS": ("prometheus", PROM_DS)}),
+                             ("axiworker-engine", {"DS_PROMETHEUS": ("prometheus", PROM_DS)}),
+                             ("axiworker-requests", {"DS_POSTGRESQL": ("grafana-postgresql-datasource", PG_DS)})):
             dash = json.load(open(os.path.join(a.dashboards, name + ".json")))
             assert set(i["name"] for i in dash["__inputs"]) == set(inputs), "library inputs differ from the ones this test maps"
             body = {"dashboard": dash, "overwrite": True, "folderId": 0,

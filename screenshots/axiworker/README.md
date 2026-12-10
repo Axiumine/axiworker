@@ -1,6 +1,6 @@
 # Axiworker (Prometheus)
 
-[Dashboard JSON](../../grafana/dashboards/library/localworker.json)
+[Dashboard JSON](../../grafana/dashboards/library/axiworker.json)
 
 ![Waiting in the queue](1.png)
 ![Load and problems](2.png)

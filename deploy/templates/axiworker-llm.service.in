@@ -1,11 +1,11 @@
-# Model unit, rendered from deploy/templates/localworker-llm.service.in by install-localworker.sh (values come from axiworker.conf).
-# Installed as /etc/systemd/system/localworker-llm.service. MODEL_PARALLEL slots (-np, default 1 = one request at a time): the queue in
+# Model unit, rendered from deploy/templates/axiworker-llm.service.in by install-axiworker.sh (values come from axiworker.conf).
+# Installed as /etc/systemd/system/axiworker-llm.service. MODEL_PARALLEL slots (-np, default 1 = one request at a time): the queue in
 # front of it (the dispatcher, queues.LIGHT.parallel = the same number) does the sharing and never sends more requests than slots.
 # -c is the context of ALL slots together: MODEL_CONTEXT x MODEL_PARALLEL. The model stays on the GPU for good: every layer on the card (-ngl 99), and no silent CPU fallback, because
 # the unit refuses to start while the GPU is not usable (ExecStartPre) and keeps retrying (no start limit) instead of running on the
 # CPU without anyone noticing. The model API key reaches the process through LoadCredential= and is never printed.
 [Unit]
-Description=Local worker LLM for coding-agent sessions (llama.cpp, @MODEL_PARALLEL@ slot(s), GPU, 127.0.0.1:@MODEL_PORT@)
+Description=Axiworker LLM for coding-agent sessions (llama.cpp, @MODEL_PARALLEL@ slot(s), GPU, 127.0.0.1:@MODEL_PORT@)
 After=network-online.target
 StartLimitIntervalSec=0
 RequiresMountsFor=@ENGINE_BIN@ @MODEL_FILE@ @ENGINE_KEY_FILE@
@@ -15,10 +15,10 @@ Type=simple
 User=@MODEL_USER@
 Group=@MODEL_USER@
 SupplementaryGroups=@GPU_GROUPS@
-Environment=HOME=/var/lib/localworker-llm
+Environment=HOME=/var/lib/axiworker-llm
 Environment=LD_LIBRARY_PATH=@ENGINE_LIB_PATH@
 Environment=CUDA_VISIBLE_DEVICES=@GPU_DEVICE@
-StateDirectory=localworker-llm
+StateDirectory=axiworker-llm
 StateDirectoryMode=0700
 LoadCredential=engine.key:@ENGINE_KEY_FILE@
 ExecStartPre=/usr/bin/nvidia-smi -L

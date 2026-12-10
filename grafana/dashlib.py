@@ -48,9 +48,9 @@ def options(doc, file_name, uid_flag, uid_default, ds_type, ds_input, with_gpu=F
                         help="leave out the panels that need the NVIDIA DCGM exporter (GPU memory, utilisation, power, temperature)")
     if engine_file:
         ap.add_argument("--engine", choices=("llamacpp", "normalized"), default="llamacpp",
-                        help="llamacpp (default): the dashboard for llama.cpp, from the localworker_llamacpp_* series, written to %s.json; "
+                        help="llamacpp (default): the dashboard for llama.cpp, from the axiworker_llamacpp_* series, written to %s.json; "
                              "normalized: the dashboard for other engines (vLLM, SGLang, ...), from the engine-independent "
-                             "localworker_engine_* series, written to %s.json" % (file_name, engine_file))
+                             "axiworker_engine_* series, written to %s.json" % (file_name, engine_file))
     a = ap.parse_args(argv)
     engine = getattr(a, "engine", "llamacpp")
     if engine == "normalized":
