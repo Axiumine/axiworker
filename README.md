@@ -157,25 +157,23 @@ Thank you to everyone whose result is in the tables. Each accepted result adds a
 
 ## Which model to use
 
-The speed tables above say how fast a model answers, not whether the answers are good. The quality scores ([docs/benchmarks/scoring.md](docs/benchmarks/scoring.md), dataset v1, provisional until a person has reviewed the answers) say that. For the Axiworker, with a big model such as Claude Sonnet 5.5 or Opus 5.5 in charge, the best choice is **Ternary-Bonsai-2.5-27B with thinking off** (`MODEL_REASONING=off`).
+The speed tables above say how fast a model answers, not whether the answers are good. The quality scores ([docs/benchmarks/scoring.md](docs/benchmarks/scoring.md), dataset v2: two runs for each model, answers reviewed by a person) say that. For the Axiworker, with a big model such as Claude Sonnet 5.5 or Opus 5.5 in charge, the best choice is **Ternary-Bonsai-2.5-27B with thinking off** (`MODEL_REASONING=off`).
 
 | Model | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Yes/no checks per second |
 |---|---|---|---|---|---|---|
-| Ternary-Bonsai-2.5-27B, thinking off | 95.7% | 95.7% | 90% | 97.3% | 8.9% | 0.49 |
-| Ternary-Bonsai-2-9B, thinking off | 85.1% | 87.0% | 80% | 87.8% | 3.5% | 1.76 |
-| Ternary-Bonsai-8B | 76.6% | 100% | 75% | 91.9% | 3.2% | 1.59 |
-| Bonsai-8B (Q1_0) | 68.1% | 84.2% | 72.5% | 74.3% | 0% | 1.80 |
+| Ternary-Bonsai-2.5-27B, thinking off | 98.6% | 96.5% | 95.8% | 94.8% | 9.2% | 0.49 |
+| Ternary-Bonsai-2-9B, thinking off | 88.7% | 78.7% | 84.1% | 85.7% | 3.0% | 1.76 |
+| Ternary-Bonsai-8B | 75.6% | 74.6% | 83.4% | 80.5% | 1.3% | 1.59 |
+| Bonsai-8B (Q1_0) | 69.2% | 65.4% | 65.1% | 74.5% | 2.9% | 1.80 |
 
-The full table, with every model and the dataset counts, is in [docs/benchmarks](docs/benchmarks/#quality-of-the-answers). Differences under about 5 points are noise at this size of dataset.
-
-The larger dataset v2 (two runs for each model, answers reviewed by a person) gives the same choice with a wider gap: Ternary-Bonsai-2.5-27B with thinking off has 98.6% recall and 96.5% precision of `yes`, 95.8% right labels and 94.8% of the facts kept (9.2% invented); the next model, Ternary-Bonsai-2-9B with thinking off, has 88.7% recall and 78.7% precision.
+The full table, with every model and the dataset counts, is in [docs/benchmarks](docs/benchmarks/#quality-of-the-answers). The score of a model is the mean of two runs; the model pages in that folder give the 95% interval of each score, and two models whose intervals overlap are not told apart. The smaller dataset v1 (provisional: a person has not reviewed its answers) gives the same order.
 
 ### Why this one
 
-- **A missed `yes` is the costly error.** The big model opens every `yes` and `unsure` and never looks at a `no`, which only means "not flagged". A false `yes` costs one read; a missed one costs a problem nobody looks at. So recall of `yes` decides, and the 27B misses about 4% of the real ones where Bonsai-8B misses about 32%.
-- **Thinking off is required for the Ternary models.** A model that thinks first spends the answer tokens of a check on its thoughts and returns an empty answer; on the test the 27B with thinking on scores 0% on labels. Set `MODEL_REASONING=off` in `axiworker.conf` (the unit then starts `llama-server --reasoning off`).
-- **The price is speed.** About 3.7 times slower than Bonsai-8B on yes/no checks (0.49 against 1.80 per second with 8 clients), and 0.14 summaries per second. A session that sends many questions over many files waits longer; the queue's limit for a waiting session (5 minutes) is the number to watch. If the speed or the GPU memory is a problem, Ternary-Bonsai-2-9B with thinking off is as fast as Bonsai-8B with 17 points more recall.
-- **It invents some summary content** (8.9% on the test). The big model must open the source for anything it acts on, as for every worker answer.
+- **A missed `yes` is the costly error.** The big model opens every `yes` and `unsure` and never looks at a `no`, which only means "not flagged". A false `yes` costs one read; a missed one costs a problem nobody looks at. So recall of `yes` decides, and the 27B misses about 1% of the real ones where Bonsai-8B misses about 31%.
+- **Thinking off is required for the Ternary models.** A model that thinks first spends the answer tokens of a check on its thoughts and returns an empty answer; on the test the 27B with thinking on gets 3.7% of the labels right. Set `MODEL_REASONING=off` in `axiworker.conf` (the unit then starts `llama-server --reasoning off`).
+- **The price is speed.** About 3.7 times slower than Bonsai-8B on yes/no checks (0.49 against 1.80 per second with 8 clients), and 0.14 summaries per second. A session that sends many questions over many files waits longer; the queue's limit for a waiting session (5 minutes) is the number to watch. If the speed or the GPU memory is a problem, Ternary-Bonsai-2-9B with thinking off is as fast as Bonsai-8B with 19 points more recall.
+- **It invents some summary content** (9.2% on the test). The big model must open the source for anything it acts on, as for every worker answer.
 
 ### With Sonnet 5.5 or Opus 5.5
 
