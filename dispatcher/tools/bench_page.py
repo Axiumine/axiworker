@@ -378,6 +378,66 @@ def vram_runs(rep):
     return sorted(runs, key=lambda r: r["slots"]) if all(r.get("slots") and r.get("vram_mib_after_warmup") for r in runs) else []
 
 
+def has_ram(runs):
+    return bool(runs) and all(r.get("ram_mib_after_warmup") for r in runs)
+
+
+MEMORY_NOTE = ("\nRAM is the system memory the engine itself uses: the resident memory (`VmRSS`) of the engine process and its child processes, read from `/proc` after the warm-up request "
+               "(\"not file cache\" is the part that is not backed by a file, `RssAnon`). Child processes that share pages (the workers of vLLM and SGLang) can count a shared page twice. "
+               "It is not the RAM of the machine, which is in the table at the top of a CPU chapter.\n")
+
+
+def memory_section(src, att, cpu):
+    """The memory chapter of a result: the GPU memory (VRAM) and the system memory (RAM) of the engine, by slot count for llama.cpp and in one
+    row for an attached engine. ``src`` is the memory report when there is one, else the yes/no report (the speed runs measure it too).
+    Empty when nothing was measured and the engine runs on a GPU, "Not measured" for an attached engine without any number."""
+    runs = src["runs"]
+    if att:
+        r = runs[0]
+        vram_v = r.get("vram_mib_peak") or r.get("vram_mib_after_warmup")
+        ram_v, anon_v = r.get("ram_mib_peak") or r.get("ram_mib_after_warmup"), r.get("ram_anon_mib_peak") or r.get("ram_anon_mib_after_warmup")
+        if not (vram_v or ram_v) and cpu:
+            return ""
+        title = "GPU memory (VRAM) and system memory (RAM)" if ram_v else "GPU memory (VRAM)"
+        out = "\n### %s\n\n" % title
+        if not (vram_v or ram_v):
+            return out + "Not measured: the run had no `--engine-pid` (or `nvidia-smi` did not list the engine's process).\n"
+        head, row = ["Engine"], [engine_name(src)]
+        for name, v in (("VRAM", vram_v), ("RAM", ram_v), ("RAM, not file cache", anon_v)):
+            if v:
+                head.append(name)
+                row.append("%s MiB" % format(v, ","))
+        how = "Measured with `nvidia-smi` for the engine's process (and its child processes), highest value seen during the test" + ("; RAM from `/proc`" if ram_v else "")
+        out += "%s:\n\n| %s |\n|%s\n| %s |\n" % (how, " | ".join(head), "---|" * len(head), " | ".join(row))
+        return out + (MEMORY_NOTE if ram_v else "")
+    vrams, rams = vram_runs(src), (sorted(runs, key=lambda r: r["slots"]) if has_ram(runs) and all(r.get("slots") for r in runs) else [])
+    if not (vrams or rams):
+        return ""
+    both = bool(vrams and rams)
+    title = "GPU memory (VRAM) and system memory (RAM)" if both else ("System memory (RAM)" if rams else "GPU memory (VRAM)")
+    ctx = runs[0]["context_per_slot"]
+    if rams:
+        how = "Measured on the test server after the warm-up request (context %d tokens per slot)%s; RAM from `/proc`" % (ctx, "; VRAM with `nvidia-smi`" if vrams else "")
+    else:
+        how = "Measured with `nvidia-smi` on the test server after the warm-up request (context %d tokens per slot)" % ctx
+    out = "\n### %s\n\n%s:\n\n" % (title, how)
+    cols = ["Slots"] + (["VRAM of the engine", "Per extra slot"] if vrams else []) + (["RAM of the engine", "Per extra slot", "RAM, not file cache"] if rams else [])
+    out += "| %s |\n|%s\n" % (" | ".join(cols), "---|" * len(cols))
+    prev_v = prev_r = None
+    for r in sorted(runs, key=lambda x: x["slots"]):
+        cells = [str(r["slots"])]
+        if vrams:
+            v = r["vram_mib_after_warmup"]
+            cells += ["%s MiB" % format(v, ","), "" if prev_v is None else "+%s MiB" % format(v - prev_v, ",")]
+            prev_v = v
+        if rams:
+            m = r["ram_mib_after_warmup"]
+            cells += ["%s MiB" % format(m, ","), "" if prev_r is None else "%+d MiB" % (m - prev_r), "%s MiB" % format(r.get("ram_anon_mib_after_warmup") or 0, ",")]
+            prev_r = m
+        out += "| %s |\n" % " | ".join(cells)
+    return out + (MEMORY_NOTE if rams else "")
+
+
 def chapter(slug, key, yes, summ, vram, quals=()):
     quant, eng = key
     qual = first_quality(quals)
@@ -415,23 +475,7 @@ def chapter(slug, key, yes, summ, vram, quals=()):
         s += "\n### Long answers (summaries)\n\nRequests per second (higher is better):\n\n" + table(summ, "req_per_s", "rps")
         s += "\nAnswer tokens per second, all clients together:\n\n" + table(summ, "answer_tok_per_s_total", "tps")
         s += "\np95 latency, the slowest 5% of requests (lower is better):\n\n" + table(summ, "p95_s", "p95") + note
-    if att:
-        src = (vram or yes)["runs"][0]
-        v = src.get("vram_mib_peak") or src.get("vram_mib_after_warmup")
-        s += "\n### GPU memory (VRAM)\n\n"
-        if v:
-            s += "Measured with `nvidia-smi` for the engine's process (and its child processes), highest value seen during the test:\n\n| Engine | VRAM |\n|---|---|\n| %s | %s MiB |\n" % (engine_name(yes), format(v, ","))
-        else:
-            s += "Not measured: the run had no `--vram-pid` (or `nvidia-smi` did not list the engine's process).\n"
-    elif vram_runs(vram or yes):
-        runs = vram_runs(vram or yes)
-        s += "\n### GPU memory (VRAM)\n\nMeasured with `nvidia-smi` on the test server after the warm-up request (context %d tokens per slot):\n\n" % runs[0]["context_per_slot"]
-        s += "| Slots | VRAM of the engine | Per extra slot |\n|---|---|---|\n"
-        prev = None
-        for r in runs:
-            v = r["vram_mib_after_warmup"]
-            s += "| %d | %s MiB | %s |\n" % (r["slots"], format(v, ","), "" if prev is None else "+%s MiB" % format(v - prev, ","))
-            prev = v
+    s += memory_section(vram or yes, att, cpu)
     s += "".join(quality_section(g) for g in quals)
     s += "\n### Raw data\n\n"
     for kind, rep in (("yesno", yes), ("summary", summ), ("vram", vram)):

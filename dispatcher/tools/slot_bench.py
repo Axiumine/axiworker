@@ -27,7 +27,7 @@ nvidia-smi and its RAM from /proc; without it the report has no VRAM and no RAM.
 MEMORY: every run has the VRAM and the system RAM of the engine after the warm-up request and the highest value seen between the client counts:
 ram_mib_* is the resident memory (VmRSS) of the engine process and its children, ram_anon_mib_* the part of it that is not file cache (RssAnon).
 Children that share pages (the worker processes of vLLM and SGLang) can count a shared page twice. The memory pass for the pages is one yes/no
-run with few requests: --mode yesno --slots 1,2,3,4 --clients 8 --per 2 (llama.cpp), written as <engine>-vram.json.
+run with one request: --mode summary --slots 1,2,3,4 --clients 1 --per 1 (llama.cpp), written as <engine>-vram.json.
 """
 import argparse
 import glob

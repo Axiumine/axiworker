@@ -124,7 +124,7 @@ You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script star
    ```
    python3 -I dispatcher/tools/slot_bench.py --attach http://127.0.0.1:8000 --request-model NAME_THE_SERVER_EXPECTS --engine-name vLLM \
      --engine-version 0.x.y --settings "max-num-seqs 32, prefix caching off" --model-name MODEL --quantization Q4_K_M --root . \
-     --mode yesno --clients 1,2,3,4,5,6,7,8 --per 6 [--api-key-file key.txt] [--vram-pid PID] --out result-yesno.json
+     --mode yesno --clients 1,2,3,4,5,6,7,8 --per 6 [--api-key-file key.txt] [--engine-pid PID] --out result-yesno.json
    ```
 
    Run it again with `--mode summary --per 4 --out result-summary.json`. The address and the key are not written to the files.
@@ -149,7 +149,7 @@ These are the rules; a pull request that follows them is merged quickly.
 2. Put the files, exactly as the script wrote them, here (folder names are lower case; use an existing model or GPU folder when there is one, else make a new one):
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-yesno.json`
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-summary.json`
-   - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-vram.json` (llama.cpp only, the third run)
+   - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-vram.json` (llama.cpp only, the third run: the VRAM and the RAM of the engine for each slot count)
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-quality-v2-run1.json` and `<engine>-quality-v2-run2.json` (the two quality runs, when you made them; `<engine>-quality.json` is a run of the older dataset v1)
 
    For example `docs/benchmarks/bonsai-8b/data/rtx-4090/Q1_0/llama-cpp-yesno.json`. `<engine>` is the engine as a file name (`llama-cpp`, `vllm`, `sglang`); add the build when two builds of an engine are compared (`llama-cpp-prism-b12335`).
