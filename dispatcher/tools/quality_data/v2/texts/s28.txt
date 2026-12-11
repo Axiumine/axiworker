@@ -1,0 +1,61 @@
+LANTERND SECURITY ADVISORY LSA-2026-007
+
+Title:      Path traversal in the pipeline upload of the admin interface
+Published:  2026-03-24
+Severity:   High (CVSS 3.1 base score 8.1)
+Weakness:   CWE-22
+Component:  lanternd admin interface
+
+SUMMARY
+The admin interface of lanternd lets a logged-in user upload a pipeline file. The file
+name sent by the browser was joined to the upload directory without being cleaned. A name
+such as ../../etc/cron.d/job is written outside the upload directory, with the rights of
+the lanternd process.
+
+WHO CAN USE IT
+An attacker needs a valid login with the role operator or admin. The role viewer cannot
+upload. No login, no attack: the endpoint cannot be reached without a session. The
+reporter first rated the issue 9.8, on the assumption that it could be used without a
+login; the score was corrected after we confirmed that authentication is required.
+
+IMPACT
+A user with the operator role can create or overwrite any file that the service account
+of lanternd may write. On a default package installation this includes the pipeline
+directory and the service's own configuration, which is enough to run commands as that
+account the next time the service restarts. Log data that was already shipped is not
+exposed by this bug.
+
+AFFECTED VERSIONS
+  4.0.0 through 4.3.1    affected
+  3.9 LTS line           not affected (the upload was added in the 4.x line)
+  3.8 and earlier        not affected, and no longer supported
+
+FIXED VERSION
+  4.3.2, released together with this advisory. It keeps only the last part of the file
+  name and refuses a name that holds a path separator.
+
+The fix is in one endpoint: POST /admin/api/upload. We reviewed the other endpoint that
+takes a file name, /admin/api/export, and found it safe: it builds the name on the server.
+
+IF YOU CANNOT UPGRADE NOW
+Turn the upload off in lanternd.conf and restart the service:
+
+    [admin]
+    upload_enabled = false
+
+The setting admin.upload_enabled exists in every affected version. Pipelines can still be
+installed by copying files into the pipeline directory. Restricting the admin interface
+to a management network (admin.listen) lowers the exposure but does not remove the bug.
+
+HOW TO CHECK WHETHER YOU WERE ATTACKED
+Look for upload entries whose file name holds "..":
+
+    grep '"action":"upload"' /var/log/lanternd/audit.log | grep '\.\.'
+
+TIMELINE
+  2026-03-03  Report received from an external researcher.
+  2026-03-05  Confirmed, score corrected.
+  2026-03-17  Fix merged.
+  2026-03-24  Release and advisory.
+
+4.4.0, the next feature release, is planned for May and is not needed for this fix.

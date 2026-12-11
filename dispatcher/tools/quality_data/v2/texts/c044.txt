@@ -1,0 +1,116 @@
+"""Loads the product feeds of the suppliers into the staging tables.
+
+Each supplier has a section in feeds.yaml (where the file is, which columns
+map to ours, which currency it uses). The loader reads one feed, cleans the
+rows, drops repeated article numbers and hands the batch to the writer.
+"""
+import csv
+import decimal
+import logging
+import pathlib
+import sys
+
+import yaml
+
+from warehouse.staging import StagingWriter
+
+log = logging.getLogger("feeds")
+
+REQUIRED_KEYS = ("path", "delimiter", "columns", "currency")
+
+
+class FeedError(Exception):
+    """A feed that cannot be loaded at all (a single bad row is only skipped)."""
+
+
+def load_feed_config(config_path, supplier):
+    """The section of one supplier from the feeds file."""
+    with open(config_path, encoding="utf-8") as handle:
+        document = yaml.load(handle, Loader=yaml.FullLoader)
+    feeds = (document or {}).get("feeds", {})
+    if supplier not in feeds:
+        raise FeedError("no feed is configured for supplier %r" % supplier)
+    section = feeds[supplier]
+    missing = [key for key in REQUIRED_KEYS if key not in section]
+    if missing:
+        raise FeedError("feed %s lacks %s" % (supplier, ", ".join(missing)))
+    return section
+
+
+def clean_row(raw, columns, currency):
+    """One row of the feed in our names, or None when it cannot be used."""
+    try:
+        article = raw[columns["article"]].strip().upper()
+        price = decimal.Decimal(raw[columns["price"]].replace(",", "."))
+        stock = int(raw[columns["stock"]] or 0)
+    except (KeyError, ValueError, decimal.InvalidOperation) as exc:
+        log.warning("row skipped: %s (%s)", exc.__class__.__name__, exc)
+        return None
+    if not article or price <= 0:
+        return None
+    return {"article": article, "price": price.quantize(decimal.Decimal("0.01")), "currency": currency, "stock": max(stock, 0)}
+
+
+def dedupe(rows, seen=[]):
+    """Keeps the first row of every article number.
+
+    seen collects the article numbers met so far, so that a caller can pass
+    its own list and carry it over several files of one supplier.
+    """
+    unique = []
+    for row in rows:
+        if row["article"] in seen:
+            log.info("article %s is in the feed more than once, later row dropped", row["article"])
+            continue
+        seen.append(row["article"])
+        unique.append(row)
+    return unique
+
+
+def read_feed(section):
+    path = pathlib.Path(section["path"])
+    if not path.is_file():
+        raise FeedError("the feed file %s does not exist" % path)
+    rows = []
+    with path.open(newline="", encoding=section.get("encoding", "utf-8")) as handle:
+        reader = csv.DictReader(handle, delimiter=section["delimiter"])
+        for raw in reader:
+            row = clean_row(raw, section["columns"], section["currency"])
+            if row is not None:
+                rows.append(row)
+    return rows
+
+
+def load(config_path, supplier, writer=None):
+    section = load_feed_config(config_path, supplier)
+    rows = dedupe(read_feed(section))
+    if not rows:
+        raise FeedError("feed %s holds no usable row" % supplier)
+    writer = writer or StagingWriter.from_environment()
+    batch = writer.begin(supplier)
+    try:
+        writer.write(batch, rows)
+    except Exception:
+        writer.abort(batch)
+        log.exception("feed %s: batch %s aborted", supplier, batch)
+        raise
+    writer.commit(batch)
+    log.info("feed %s: %d rows in batch %s", supplier, len(rows), batch)
+    return len(rows)
+
+
+def main(argv):
+    if len(argv) != 3:
+        print("usage: load_feed.py FEEDS_YAML SUPPLIER", file=sys.stderr)
+        return 2
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    try:
+        load(argv[1], argv[2])
+    except FeedError as exc:
+        log.error("%s", exc)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

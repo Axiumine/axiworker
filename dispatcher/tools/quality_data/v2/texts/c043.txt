@@ -1,0 +1,172 @@
+"""Report service of the support desk.
+
+A small Flask application that answers the questions the weekly review asks:
+how many tickets a team closed, how long the first answer took, and which
+customers wait longest. It reads from the reporting replica only.
+"""
+import csv
+import datetime as dt
+import io
+import logging
+import os
+import statistics
+
+import psycopg2
+import psycopg2.extras
+from flask import Flask, Response, abort, jsonify, request
+
+log = logging.getLogger("reports")
+app = Flask(__name__)
+
+DEFAULT_COLUMNS = ("team", "closed", "median_first_answer_min", "oldest_open_days")
+MAX_RANGE_DAYS = 92
+
+
+def connect():
+    """A connection to the reporting replica, read-only, with a short statement timeout."""
+    conn = psycopg2.connect(os.environ["REPORTS_DSN"], connect_timeout=5)
+    conn.set_session(readonly=True, autocommit=True)
+    with conn.cursor() as cur:
+        cur.execute("SET statement_timeout = '15s'")
+    return conn
+
+
+def parse_day(value, name):
+    try:
+        return dt.date.fromisoformat(value)
+    except (TypeError, ValueError):
+        abort(400, description="%s must be a date such as 2026-03-01" % name)
+
+
+def date_range():
+    """The (first, last) day asked for, both inclusive; the last 28 days when nothing is given."""
+    today = dt.date.today()
+    last = parse_day(request.args["to"], "to") if "to" in request.args else today
+    first = parse_day(request.args["from"], "from") if "from" in request.args else last - dt.timedelta(days=27)
+    if first > last:
+        abort(400, description="from is after to")
+    if (last - first).days > MAX_RANGE_DAYS:
+        abort(400, description="at most %d days in one report" % MAX_RANGE_DAYS)
+    return first, last
+
+
+def closed_tickets(conn, team_id, first, last):
+    """One row per ticket of the team closed in the range, with the minutes until the first answer."""
+    with conn.cursor(cursor_factory=psycopg2.extras.DictCursor) as cur:
+        cur.execute(
+            """SELECT id, customer_id, opened_at, closed_at, first_answer_minutes
+               FROM tickets
+               WHERE team_id = %s AND closed_at >= %s AND closed_at < %s
+               ORDER BY closed_at""",
+            (team_id, first, last + dt.timedelta(days=1)),
+        )
+        return cur.fetchall()
+
+
+def oldest_open_days(conn, team_id, today):
+    with conn.cursor() as cur:
+        cur.execute("SELECT min(opened_at) FROM tickets WHERE team_id = %s AND closed_at IS NULL", (team_id,))
+        oldest = cur.fetchone()[0]
+    return (today - oldest.date()).days if oldest else 0
+
+
+def median_minutes(rows):
+    """The median of the first-answer times, or None when no ticket has one."""
+    values = []
+    for row in rows:
+        try:
+            values.append(float(row["first_answer_minutes"]))
+        except:
+            # tickets imported from the old system have no first answer time
+            log.debug("ticket %s has no usable first answer time", row["id"])
+    return round(statistics.median(values), 1) if values else None
+
+
+def build_report(rows, team, oldest, columns=None):
+    """The report line of one team as a dict, limited to the columns asked for."""
+    if columns is None:
+        columns = DEFAULT_COLUMNS
+    line = {
+        "team": team,
+        "closed": len(rows),
+        "median_first_answer_min": median_minutes(rows),
+        "oldest_open_days": oldest,
+    }
+    return {name: line[name] for name in columns if name in line}
+
+
+def team_names(conn):
+    with conn.cursor() as cur:
+        cur.execute("SELECT id, name FROM teams WHERE active ORDER BY name")
+        return cur.fetchall()
+
+
+@app.get("/reports/teams")
+def teams_report():
+    first, last = date_range()
+    wanted = request.args.get("columns")
+    columns = tuple(c for c in wanted.split(",") if c in DEFAULT_COLUMNS) if wanted else None
+    conn = connect()
+    try:
+        lines = []
+        for team_id, name in team_names(conn):
+            rows = closed_tickets(conn, team_id, first, last)
+            lines.append(build_report(rows, name, oldest_open_days(conn, team_id, dt.date.today()), columns))
+    finally:
+        conn.close()
+    if request.args.get("format") == "csv":
+        return as_csv(lines)
+    return jsonify({"from": first.isoformat(), "to": last.isoformat(), "teams": lines})
+
+
+def as_csv(lines):
+    out = io.StringIO()
+    if lines:
+        writer = csv.DictWriter(out, fieldnames=list(lines[0]))
+        writer.writeheader()
+        writer.writerows(lines)
+    return Response(out.getvalue(), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=teams.csv"})
+
+
+@app.get("/reports/waiting")
+def waiting_report():
+    """The customers with the oldest open tickets, at most 50."""
+    limit = min(request.args.get("limit", default=20, type=int), 50)
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT c.name, count(*) AS open_tickets, min(t.opened_at) AS oldest
+                   FROM tickets t JOIN customers c ON c.id = t.customer_id
+                   WHERE t.closed_at IS NULL
+                   GROUP BY c.name ORDER BY oldest LIMIT %s""",
+                (limit,),
+            )
+            rows = cur.fetchall()
+    finally:
+        conn.close()
+    return jsonify([{"customer": n, "open_tickets": k, "oldest": o.isoformat()} for n, k, o in rows])
+
+
+@app.errorhandler(400)
+@app.errorhandler(404)
+def client_error(error):
+    """Errors as JSON, so that the dashboard can show the description."""
+    return jsonify({"error": error.description}), error.code
+
+
+@app.errorhandler(psycopg2.OperationalError)
+def database_down(error):
+    log.error("the reporting replica is not reachable: %s", str(error).strip().splitlines()[0])
+    return jsonify({"error": "the reporting database is not available"}), 503
+
+
+@app.get("/healthz")
+def healthz():
+    return {"status": "ok"}
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # The reverse proxy on the same machine is the only client.
+    app.run(host="127.0.0.1", port=8085)

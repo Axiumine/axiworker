@@ -45,6 +45,7 @@ KEYS = [
     ("MODEL_CONTEXT", "16384", "int:512:2097152", "context of each slot (the unit starts llama-server with -c MODEL_CONTEXT x MODEL_PARALLEL)"),
     ("MODEL_PARALLEL", "1", "int:1:16", "requests the model serves at once (llama-server -np) = the dispatcher's queues.LIGHT.parallel; 1 = one at a time"),
     ("MODEL_THREADS", "4", "int:1:256", "CPU threads (llama-server -t); the GPU does the work"),
+    ("MODEL_REASONING", "auto", "enum:auto|on|off", "thinking of the model (llama-server --reasoning); auto leaves the flag out (the engine decides from the chat template), off is for models that think by default"),
     ("MODEL_USER", "axiworker-llm", "user", "system user that runs the model (created when missing)"),
     ("GPU_DEVICE", "0", "device", "CUDA_VISIBLE_DEVICES of the model unit"),
     ("GPU_GROUPS", lambda v: " ".join(g for g in ("video", "render") if _group_exists(g)), "groups", "groups the model user needs for the GPU (default: video and render, those that exist)"),
@@ -208,6 +209,7 @@ def derived(values):
     out = dict(values)
     out["AUDIT_PASS_NAME"] = os.path.basename(values["AUDIT_PASS_FILE"])
     out["AUDIT_CA_NAME"] = os.path.basename(values["AUDIT_CA_FILE"])
+    out["MODEL_REASONING_ARG"] = "" if values["MODEL_REASONING"] == "auto" else " --reasoning " + values["MODEL_REASONING"]   # no flag for auto: an older llama-server may not know it
     out["MODEL_CONTEXT_TOTAL"] = str(int(values["MODEL_CONTEXT"]) * int(values["MODEL_PARALLEL"]))   # llama-server -c is shared by all slots
     return out
 

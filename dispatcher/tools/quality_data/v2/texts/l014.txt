@@ -1,0 +1,69 @@
+Running with gitlab-runner 17.5.3 (66a723c3)
+  on runner-b2 x9KQpLwt, system ID: s_41f0c2d1a7b3
+Preparing the "shell" executor
+Using Shell (bash) executor...
+Getting source from Git repository
+Fetching changes with git depth set to 20...
+Reinitialized existing Git repository in /srv/ci/builds/media/thumbnailer/.git/
+Checking out 7c41e9a2 as detached HEAD (ref is feat/thumbnail-cache)...
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+$ pip install -q -r requirements-dev.txt
+$ pytest -q tests/unit
+........................................................................ [ 61%]
+..............................................                           [100%]
+118 passed in 6.84s
+$ pytest -v tests/storage -k "disk"
+tests/storage/test_volume.py::test_disk_full_error_is_reported PASSED    [ 50%]
+tests/storage/test_volume.py::test_disk_usage_is_rounded_down PASSED     [100%]
+2 passed, 37 deselected in 0.41s
+$ docker build -t registry.example.com/media/thumbnailer:7c41e9a2 .
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.12kB done
+#1 DONE 0.0s
+#2 [internal] load metadata for registry.example.com/base/python:3.12-slim
+#2 DONE 0.4s
+#3 [1/6] FROM registry.example.com/base/python:3.12-slim@sha256:3f1c9a27d0b84e6c
+#3 CACHED
+#4 [2/6] WORKDIR /app
+#4 CACHED
+#5 [3/6] RUN apt-get update && apt-get install -y --no-install-recommends libvips42
+#5 0.412 Get:1 http://deb.example.org/debian bookworm InRelease [151 kB]
+#5 1.204 Get:2 http://deb.example.org/debian bookworm/main amd64 Packages [8788 kB]
+#5 3.118 Fetched 9116 kB in 3s (3211 kB/s)
+#5 4.902 The following NEW packages will be installed:
+#5 4.902   libicu72 libvips42 libwebp7 libxml2
+#5 14.90 Unpacking libicu72:amd64 (72.1-3) ...
+#5 15.31 dpkg: error processing archive /var/cache/apt/archives/libicu72_72.1-3_amd64.deb (--unpack):
+#5 15.31  cannot copy extracted data for './usr/lib/x86_64-linux-gnu/libicudata.so.72.1' to '/usr/lib/x86_64-linux-gnu/libicudata.so.72.1.dpkg-new': failed to write (No space left on device)
+#5 15.33 E: Sub-process /usr/bin/dpkg returned an error code (1)
+#5 ERROR: process "/bin/sh -c apt-get update && apt-get install -y --no-install-recommends libvips42" did not complete successfully: exit code: 100
+------
+ > [3/6] RUN apt-get update && apt-get install -y --no-install-recommends libvips42:
+------
+Dockerfile:9
+--------------------
+   7 |     WORKDIR /app
+   8 |
+   9 | >>> RUN apt-get update && apt-get install -y --no-install-recommends libvips42
+  10 |     COPY requirements.txt .
+--------------------
+ERROR: failed to solve: process "/bin/sh -c apt-get update && apt-get install -y --no-install-recommends libvips42" did not complete successfully: exit code: 100
+Running after_script
+$ df -h /var/lib/docker
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p3  118G  118G   20K 100% /var/lib/docker
+$ docker system df
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          212       9         71.4GB    66.2GB (92%)
+Containers      11        2         1.204GB   1.118GB (92%)
+Local Volumes   38        6         31.9GB    24.1GB (75%)
+Build Cache     941       0         12.8GB    12.8GB
+$ docker builder prune -f --filter until=72h
+Total reclaimed space: 9.412GB
+Uploading artifacts for failed job
+Uploading artifacts...
+reports/junit.xml: found 1 matching artifact files and directories
+Uploading artifacts as "junit" to coordinator... 201 Created  id=88412 responseStatus=201 Created
+Cleaning up project directory and file based variables
+ERROR: Job failed: exit code 1

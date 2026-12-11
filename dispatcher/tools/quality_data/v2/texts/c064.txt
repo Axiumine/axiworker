@@ -1,0 +1,64 @@
+-- Roles and permissions of the "ledger" database.
+-- Run as a superuser with psql; the passwords come from psql variables that
+-- the provisioning tool sets from the secret store:
+--
+--   psql -d ledger -v app_rw_password="$APP_RW" -v readonly_password="$RO" -f roles.sql
+
+\set ON_ERROR_STOP on
+
+-- 1. roles -------------------------------------------------------------------------
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ledger_app') THEN
+        CREATE ROLE ledger_app LOGIN;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ledger_readonly') THEN
+        CREATE ROLE ledger_readonly LOGIN;
+    END IF;
+END
+$$;
+
+ALTER ROLE ledger_app PASSWORD :'app_rw_password' CONNECTION LIMIT 40;
+ALTER ROLE ledger_readonly PASSWORD :'readonly_password' CONNECTION LIMIT 10;
+
+-- 2. nothing by default ----------------------------------------------------------------
+
+REVOKE ALL ON DATABASE ledger FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+REVOKE ALL ON ALL TABLES IN SCHEMA ledger FROM PUBLIC;
+
+-- 3. the application --------------------------------------------------------------------
+
+GRANT CONNECT ON DATABASE ledger TO ledger_app, ledger_readonly;
+GRANT USAGE ON SCHEMA public TO ledger_app;
+GRANT USAGE ON SCHEMA ledger TO ledger_app, ledger_readonly;
+GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA ledger TO ledger_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ledger TO ledger_app;
+
+-- Postings are never changed or removed once written.
+REVOKE UPDATE, DELETE ON ledger.postings FROM ledger_app;
+
+-- 4. read-only access for the auditors -----------------------------------------------------
+
+GRANT SELECT ON ALL TABLES IN SCHEMA ledger TO ledger_readonly;
+ALTER DEFAULT PRIVILEGES IN SCHEMA ledger GRANT SELECT ON TABLES TO ledger_readonly;
+
+-- 5. record the run ---------------------------------------------------------------------------
+
+UPDATE ledger.settings
+   SET value = to_char(now(), 'YYYY-MM-DD"T"HH24:MI:SSOF')
+ WHERE key = 'roles_applied_at';
+
+-- 6. show the result ----------------------------------------------------------------------------
+
+SELECT rolname, rolcanlogin, rolconnlimit
+  FROM pg_roles
+ WHERE rolname LIKE 'ledger%'
+ ORDER BY rolname;
+
+SELECT grantee, table_name, string_agg(privilege_type, ', ' ORDER BY privilege_type) AS privileges
+  FROM information_schema.role_table_grants
+ WHERE table_schema = 'ledger'
+ GROUP BY grantee, table_name
+ ORDER BY grantee, table_name;

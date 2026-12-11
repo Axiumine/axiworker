@@ -1,0 +1,48 @@
+06:00:02  Running with dbt=1.8.7
+06:00:03  Registered adapter: postgres=1.8.2
+06:00:04  Found 14 models, 11 data tests, 5 sources, 412 macros
+06:00:04  Previous invocation (2026-11-19): PASS=25 WARN=0 ERROR=0 SKIP=0 TOTAL=25
+06:00:05  Concurrency: 1 threads (target='prod')
+06:00:05
+06:00:05   1 of 25 OK created sql view model staging.stg_customers ............... [CREATE VIEW in 0.41s]
+06:00:06   2 of 25 OK created sql view model staging.stg_orders .................. [CREATE VIEW in 0.39s]
+06:00:07   3 of 25 OK created sql view model staging.stg_order_items ............. [CREATE VIEW in 0.44s]
+06:00:08   4 of 25 OK created sql view model staging.stg_payments ................ [CREATE VIEW in 0.37s]
+06:00:08   5 of 25 OK created sql view model staging.stg_refunds ................. [CREATE VIEW in 0.36s]
+06:00:09   6 of 25 PASS not_null_stg_customers_customer_id ....................... [PASS in 0.21s]
+06:00:10   7 of 25 PASS unique_stg_customers_customer_id ......................... [PASS in 0.24s]
+06:00:11   8 of 25 PASS not_null_stg_orders_order_id ............................. [PASS in 0.22s]
+06:00:11   9 of 25 PASS unique_stg_orders_order_id ............................... [PASS in 0.31s]
+06:00:12  10 of 25 WARN 4 accepted_values_stg_orders_status ...................... [WARN 4 in 0.27s]
+06:00:14  11 of 25 OK created sql table model marts.dim_customers ................ [SELECT 48211 in 1.92s]
+06:00:15  12 of 25 OK created sql table model marts.dim_products ................. [SELECT 3907 in 0.88s]
+06:00:15  13 of 25 PASS not_null_dim_customers_customer_id ....................... [PASS in 0.19s]
+06:00:16  14 of 25 PASS unique_dim_products_product_id ........................... [PASS in 0.23s]
+06:00:20  15 of 25 OK created sql table model marts.fct_order_items .............. [SELECT 1840377 in 6.14s]
+06:00:21  16 of 25 PASS relationships_fct_order_items_order_id ................... [PASS in 1.08s]
+06:00:23  17 of 25 ERROR creating sql table model marts.fct_orders ............... [ERROR in 3.52s]
+06:00:25  18 of 25 OK created sql table model marts.fct_payments ................. [SELECT 655120 in 2.77s]
+06:00:26  19 of 25 PASS not_null_fct_payments_amount ............................. [PASS in 0.33s]
+06:00:27  20 of 25 SKIP relation marts.rpt_revenue_daily ......................... [SKIP]
+06:00:28  21 of 25 SKIP relation marts.rpt_revenue_weekly ........................ [SKIP]
+06:00:29  22 of 25 SKIP relation marts.agg_customer_ltv .......................... [SKIP]
+06:00:30  23 of 25 OK created sql table model marts.rpt_refund_rate .............. [SELECT 34 in 0.52s]
+06:00:31  24 of 25 PASS not_null_rpt_refund_rate_month ........................... [PASS in 0.18s]
+06:00:31  25 of 25 FAIL 12 unique_rpt_refund_rate_month .......................... [FAIL 12 in 0.38s]
+06:00:32
+06:00:32  Finished running 5 view models, 9 table models, 11 data tests in 0 hours 0 minutes and 27.28 seconds (27.28s).
+06:00:32
+06:00:32  Completed with 2 errors and 1 warning:
+06:00:32
+06:00:32    Database Error in model fct_orders (models/marts/fct_orders.sql)
+06:00:32    division by zero
+06:00:32    compiled code at target/run/shop/models/marts/fct_orders.sql
+06:00:32
+06:00:32  Failure in test unique_rpt_refund_rate_month (models/marts/schema.yml)
+06:00:32    Got 12 results, configured to fail if != 0
+06:00:32    compiled code at target/compiled/shop/models/marts/schema.yml/unique_rpt_refund_rate_month.sql
+06:00:32
+06:00:32  Warning in test accepted_values_stg_orders_status (models/staging/schema.yml)
+06:00:32    Got 4 results, configured to warn if != 0
+06:00:32
+06:00:32  Done. PASS=19 WARN=1 ERROR=2 SKIP=3 TOTAL=25

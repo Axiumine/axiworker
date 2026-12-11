@@ -1,0 +1,70 @@
+    def counters(self, names):
+        """Sum of every series of each metric name in /metrics."""
+        status, _, raw = self.request("GET", "/metrics", headers={"Accept": "text/plain"})
+        if status != 200:
+            raise ToolError(f"GET /metrics answered HTTP {status}")
+        return parse_metrics(raw.decode("utf-8", "replace"), names)
+
+
+def parse_metrics(text, names):
+    out = {n: 0.0 for n in names}
+    for line in text.splitlines():
+        if not line or line[0] == "#":
+            continue
+        m = re.match(r"^([A-Za-z_:][A-Za-z0-9_:]*)(\{[^}]*\})?\s+(\S+)", line)
+        if m and m.group(1) in out:
+            try:
+                out[m.group(1)] += float(m.group(3))
+            except ValueError:
+                pass
+    return out
+
+
+def send_requests(disp, model, n, client_id, stream, max_tokens, prompt=PROMPT):
+    """n sequential chat requests. Returns one dict per request: request_id, status, wait_header_ms (None when absent), error (None)."""
+    sent = []
+    for _ in range(n):
+        rid = str(uuid.uuid4())
+        body = {"model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "stream": stream, "temperature": 0}
+        status, headers, raw = disp.request("POST", "/v1/chat/completions", body, {"X-Client-Id": client_id, "X-Request-Id": rid})
+        entry = {"request_id": rid, "status": status, "wait_header_ms": None, "error": None, "stream": stream}
+        try:
+            entry["wait_header_ms"] = int(headers["x-dispatcher-wait-ms"])
+        except (KeyError, ValueError):
+            pass
+        if status != 200:
+            entry["error"] = f"HTTP {status}"
+        elif stream and b"[DONE]" not in raw:
+            entry["error"] = "the stream did not end with [DONE]"
+        sent.append(entry)
+    return sent
+
+
+# ---------------------------------------------------------------------------------------------------------------------------
+# the database
+# ---------------------------------------------------------------------------------------------------------------------------
+def fetch_rows(settings, client_id):
+    """Rows of dispatcher.request_log for one client id, as dicts. Read-only session."""
+    try:
+        import psycopg
+    except ImportError:
+        raise ToolError("psycopg is not installed (Debian: python3-psycopg); run this with /usr/bin/python3") from None
+    password = read_secret_file(settings["password_file"], "password")
+    kw = {"host": settings["host"], "port": settings["port"], "dbname": settings["dbname"], "user": settings["user"], "password": password,
+          "sslmode": settings["sslmode"], "gssencmode": "disable", "connect_timeout": 5, "application_name": "check-request-log",
+          "options": "-c default_transaction_read_only=on"}
+    if settings.get("sslrootcert"):
+        kw["sslrootcert"] = settings["sslrootcert"]
+    try:
+        with psycopg.connect(autocommit=True, **kw) as conn:
+            cur = conn.execute("SELECT " + ", ".join(COLUMNS) + " FROM dispatcher.request_log WHERE client_id = %s ORDER BY ts", (client_id,))
+            return [{c: (str(v) if c == "request_id" else v) for c, v in zip(COLUMNS, r)} for r in cur.fetchall()]
+    except psycopg.Error as e:
+        # the message of a connection error can name the host, never the password
+        hint = " (this login cannot SELECT: use the reader login of deploy/grafana-reader.sql)" if isinstance(e, psycopg.errors.InsufficientPrivilege) else ""
+        raise ToolError(f"database error: {type(e).__name__}: {str(e).splitlines()[0][:200] if str(e) else ''}{hint}") from None
+
+
+# ---------------------------------------------------------------------------------------------------------------------------
+# the checks (pure: no network, no database)
+# ---------------------------------------------------------------------------------------------------------------------------

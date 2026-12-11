@@ -1,0 +1,123 @@
+diff --git a/src/compat.c b/src/compat.c
+index 81c3e0d..2a7f4b9 100644
+--- a/src/compat.c
++++ b/src/compat.c
+@@ -9,35 +9,12 @@
+ #include "compat.h"
+ #include "manifest.h"
+ 
+-/*
+- * Releases before 2.0 shipped a manifest with one "name version" pair per
+- * line. Nothing reads that format any more.
+- */
+-int compat_read_manifest_v1(FILE *in, struct manifest *out)
+-{
+-    char line[256];
+-    size_t n = 0;
+-
+-    while (fgets(line, sizeof line, in) != NULL) {
+-        char *space = strchr(line, ' ');
+-        if (space == NULL || n == MANIFEST_MAX_ENTRIES)
+-            return -1;
+-        *space = '\0';
+-        space[1 + strcspn(space + 1, "\r\n")] = '\0';
+-        snprintf(out->entries[n].name, sizeof out->entries[n].name, "%s", line);
+-        snprintf(out->entries[n].version, sizeof out->entries[n].version, "%s", space + 1);
+-        n++;
+-    }
+-    out->count = n;
+-    return ferror(in) ? -1 : 0;
+-}
+-
+ /* The platform name the download server uses for this build. */
+ const char *compat_platform(void)
+ {
+ #if defined(__aarch64__)
+     return "linux-arm64";
+ #else
+     return "linux-x86_64";
+ #endif
+ }
+diff --git a/src/compat.h b/src/compat.h
+index 5d0a2c7..e61b8f3 100644
+--- a/src/compat.h
++++ b/src/compat.h
+@@ -3,8 +3,7 @@
+ #include <stdio.h>
+ 
+ struct manifest;
+ 
+-int compat_read_manifest_v1(FILE *in, struct manifest *out);
+ const char *compat_platform(void);
+ 
+ #endif
+diff --git a/src/fetch.c b/src/fetch.c
+index c7e19a4..0b3d5f8 100644
+--- a/src/fetch.c
++++ b/src/fetch.c
+@@ -18,25 +18,28 @@ static size_t write_file(void *data, size_t size, size_t count, void *stream)
+     return fwrite(data, size, count, (FILE *)stream);
+ }
+ 
+-int fetch_to_file(const char *url, const char *path)
++int fetch_to_file(const char *url, const char *path, const char *ca_file)
+ {
+     CURL *curl = curl_easy_init();
+     FILE *out;
+     CURLcode rc;
+ 
+     if (curl == NULL)
+         return -1;
+     out = fopen(path, "wb");
+     if (out == NULL) {
+         curl_easy_cleanup(curl);
+         return -1;
+     }
+     curl_easy_setopt(curl, CURLOPT_URL, url);
+     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_file);
+     curl_easy_setopt(curl, CURLOPT_WRITEDATA, out);
+     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
++    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
++    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
++    if (ca_file != NULL)
++        curl_easy_setopt(curl, CURLOPT_CAINFO, ca_file);
++    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 300L);
+     rc = curl_easy_perform(curl);
+     fclose(out);
+     curl_easy_cleanup(curl);
+diff --git a/src/unpack.c b/src/unpack.c
+index 3e8d1b6..f92a0c5 100644
+--- a/src/unpack.c
++++ b/src/unpack.c
+@@ -1,17 +1,26 @@
++#include <spawn.h>
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <sys/wait.h>
+ 
+ #include "unpack.h"
+ 
++extern char **environ;
++
+ /* Extracts a .tar.gz archive into dest. Returns 0, or -1 when tar fails. */
+ int unpack_archive(const char *archive, const char *dest)
+ {
+-    char cmd[1024];
++    char *const argv[] = {"tar", "-xzf", (char *)archive, "-C", (char *)dest, NULL};
++    pid_t pid;
++    int status;
+ 
+-    snprintf(cmd, sizeof cmd, "tar -xzf %s -C %s", archive, dest);
+-    if (system(cmd) != 0) {
++    if (posix_spawnp(&pid, "tar", NULL, NULL, argv, environ) != 0) {
++        fprintf(stderr, "updater: cannot start tar\n");
++        return -1;
++    }
++    if (waitpid(pid, &status, 0) < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+         fprintf(stderr, "updater: cannot unpack %s\n", archive);
+         return -1;
+     }
+     return 0;
+ }

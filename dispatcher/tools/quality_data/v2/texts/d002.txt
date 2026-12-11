@@ -1,0 +1,43 @@
+diff --git a/.github/workflows/publish-npm.yml b/.github/workflows/publish-npm.yml
+--- a/.github/workflows/publish-npm.yml
++++ b/.github/workflows/publish-npm.yml
+@@ -1,6 +1,6 @@
+ name: Publish npm package
+ 
+-# Publishes mcp/ as the npm package "axiworker" when a GitHub release is published (releases are tagged on main only).
++# Publishes mcp/ as the npm package "@axiumine/axiworker" when a GitHub release is published (releases are tagged on main only).
+ # The workflow only STAGES the version (npm stage publish): the owner approves it with 2FA (npm stage approve) and only then it goes public.
+ # Needs the secret NPM_TOKEN (a stage-only npm token is enough; it cannot publish by itself). The tag must be v<version of mcp/package.json>.
+ on:
+@@ -47,4 +47,4 @@ jobs:
+         run: |
+           npm install -g npm@12
+           npm stage publish --provenance --access public
+-          npm stage list axiworker
++          npm stage list @axiumine/axiworker
+diff --git a/mcp/axiworker-cli.cjs b/mcp/axiworker-cli.cjs
+old mode 100644
+new mode 100755
+--- a/mcp/axiworker-cli.cjs
++++ b/mcp/axiworker-cli.cjs
+@@ -15,7 +15,7 @@ const fs = require('fs');
+ const os = require('os');
+ const L = require('./lib/lwlib.cjs');
+ 
+-const VERSION = '0.3.0';
++const VERSION = '0.3.1';
+ const HELP = `axiworker ${VERSION}: hand narrow, high-volume reading work to the Axiworker (a small local model behind a fair queue).
+ 
+ Usage: axiworker <command> [options]
+diff --git a/mcp/package.json b/mcp/package.json
+--- a/mcp/package.json
++++ b/mcp/package.json
+@@ -1,6 +1,6 @@
+ {
+-  "name": "axiworker",
+-  "version": "0.3.0",
++  "name": "@axiumine/axiworker",
++  "version": "0.3.1",
+   "description": "Command line and MCP server that hand narrow, high-volume reading work (yes/no checks, classification, summaries) to a small local LLM behind the Axiworker fair queue.",
+   "license": "AGPL-3.0-only",
+   "bin": {

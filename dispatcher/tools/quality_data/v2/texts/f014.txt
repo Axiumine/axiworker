@@ -1,0 +1,79 @@
+# /etc/systemd/system/todo-api.service
+#
+# HTTP API of the shared to-do lists (the "todo-api" project of the tools
+# team). gunicorn runs the WSGI app behind the local nginx, which is the only
+# client: the socket below is bound to loopback and nginx adds TLS.
+#
+# Changing this file: systemctl daemon-reload && systemctl restart todo-api
+# Logs: journalctl -u todo-api -f
+
+[Unit]
+Description=To-do list API (gunicorn)
+Documentation=https://tools.example.com/handbook/todo-api
+After=network.target postgresql.service redis-server.service
+Wants=postgresql.service
+StartLimitIntervalSec=300
+StartLimitBurst=4
+
+[Service]
+Type=notify
+User=todoapi
+Group=todoapi
+RuntimeDirectory=todo-api
+StateDirectory=todo-api
+WorkingDirectory=/opt/todo-api/current
+
+Environment=PYTHONUNBUFFERED=1
+Environment=TODO_API_SETTINGS=/etc/todo-api/settings.toml
+Environment=TODO_API_CACHE_URL=redis://127.0.0.1:6379/3
+# Database credentials and the session signing key, mode 0640 root:todoapi
+EnvironmentFile=/etc/todo-api/secrets.env
+
+# Workers: 2 x cores + 1 on the 4-core host. The verbose level was switched on
+# for the migration to the new sync protocol and should go back to info once
+# the mobile clients are all on 3.x.
+ExecStart=/opt/todo-api/venv/bin/gunicorn todo_api.wsgi:application \
+    --bind 127.0.0.1:8000 \
+    --workers 9 \
+    --worker-class gthread \
+    --threads 4 \
+    --timeout 30 \
+    --graceful-timeout 20 \
+    --max-requests 2000 \
+    --max-requests-jitter 200 \
+    --log-level=debug \
+    --access-logfile - \
+    --error-logfile -
+ExecReload=/bin/kill -s HUP $MAINPID
+
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=25
+KillMode=mixed
+
+# Resource limits: one runaway export must not take the host down.
+MemoryHigh=1200M
+MemoryMax=1500M
+TasksMax=256
+LimitNOFILE=16384
+
+# Sandbox. The app only writes to its state and runtime directories.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

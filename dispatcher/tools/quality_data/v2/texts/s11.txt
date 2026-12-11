@@ -1,0 +1,88 @@
+$ ./lint.sh
+ruff 0.7.4, 212 files checked, line length 100; baseline (lint-baseline.txt, 2026-11-13): 58 findings
+
+api/handlers.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+api/handlers.py:5:8: F401 [*] `os` imported but unused
+api/handlers.py:8:8: F401 [*] `sys` imported but unused
+api/handlers.py:11:8: F401 [*] `json` imported but unused
+api/handlers.py:12:24: F401 [*] `typing.Optional` imported but unused
+api/handlers.py:13:24: F401 [*] `typing.Dict` imported but unused
+api/handlers.py:28:27: UP006 [*] Use `dict` instead of `Dict` for type annotation
+api/handlers.py:47:13: F841 Local variable `total` is assigned to but never used
+api/handlers.py:129:9: F841 Local variable `resp` is assigned to but never used
+api/handlers.py:169:101: E501 Line too long (141 > 100)
+api/handlers.py:203:101: E501 Line too long (104 > 100)
+api/schemas.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+api/schemas.py:3:31: F401 [*] `decimal.ROUND_UP` imported but unused
+api/schemas.py:5:31: F401 [*] `datetime.timedelta` imported but unused
+api/schemas.py:206:27: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+api/schemas.py:322:33: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+billing/invoice.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+billing/invoice.py:4:31: F401 [*] `itertools.chain` imported but unused
+billing/invoice.py:7:8: F401 [*] `logging` imported but unused
+billing/invoice.py:8:8: F401 [*] `re` imported but unused
+billing/invoice.py:11:20: F401 [*] `functools.partial` imported but unused
+billing/invoice.py:14:20: F401 [*] `collections.OrderedDict` imported but unused
+billing/invoice.py:17:8: F401 [*] `uuid` imported but unused
+billing/invoice.py:20:8: F401 [*] `math` imported but unused
+billing/invoice.py:23:20: F401 [*] `typing.Any` imported but unused
+billing/invoice.py:24:31: F401 [*] `dataclasses.field` imported but unused
+billing/invoice.py:91:33: UP006 [*] Use `list` instead of `List` for type annotation
+billing/invoice.py:149:9: F841 Local variable `rows` is assigned to but never used
+billing/invoice.py:225:101: E501 Line too long (147 > 100)
+billing/invoice.py:237:5: F841 Local variable `started` is assigned to but never used
+billing/invoice.py:257:101: E501 Line too long (125 > 100)
+billing/invoice.py:266:13: F841 Local variable `currency` is assigned to but never used
+billing/invoice.py:285:101: E501 Line too long (117 > 100)
+billing/invoice.py:304:101: E501 Line too long (107 > 100)
+billing/invoice.py:330:18: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+billing/tax.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+billing/tax.py:4:24: F401 [*] `pathlib.Path` imported but unused
+billing/tax.py:7:8: F401 [*] `csv` imported but unused
+billing/tax.py:41:101: E501 Line too long (148 > 100)
+billing/tax.py:125:101: E501 Line too long (129 > 100)
+billing/tax.py:144:13: F841 Local variable `attempt` is assigned to but never used
+core/retry.py:3:31: F401 [*] `typing.Tuple` imported but unused
+core/retry.py:168:9: F841 Local variable `ctx` is assigned to but never used
+core/retry.py:206:101: E501 Line too long (142 > 100)
+core/settings.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+core/settings.py:5:24: F401 [*] `enum.auto` imported but unused
+core/settings.py:7:8: F401 [*] `time` imported but unused
+core/settings.py:229:101: E501 Line too long (134 > 100)
+reports/export_csv.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+reports/export_csv.py:3:8: F401 [*] `base64` imported but unused
+reports/export_pdf.py:88:31: E999 SyntaxError: Expected ':', found newline
+scripts/backfill_invoices.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+scripts/backfill_invoices.py:4:20: F401 [*] `typing.Iterable` imported but unused
+scripts/backfill_invoices.py:6:8: F401 [*] `shutil` imported but unused
+scripts/backfill_invoices.py:9:20: F401 [*] `operator.itemgetter` imported but unused
+scripts/backfill_invoices.py:11:31: F401 [*] `copy.deepcopy` imported but unused
+scripts/backfill_invoices.py:82:5: F841 Local variable `old_rate` is assigned to but never used
+scripts/backfill_invoices.py:115:101: E501 Line too long (143 > 100)
+scripts/backfill_invoices.py:144:101: E501 Line too long (148 > 100)
+scripts/backfill_invoices.py:255:13: F841 Local variable `batch` is assigned to but never used
+tests/test_invoice.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+tests/test_invoice.py:4:8: F401 [*] `textwrap` imported but unused
+tests/test_invoice.py:26:27: UP006 [*] Use `dict` instead of `Dict` for type annotation
+
+27      F401    [*] unused-import
+12      E501    [ ] line-too-long
+ 9      F841    [ ] unused-variable
+ 8      I001    [*] unsorted-imports
+ 6      UP006   [*] non-pep585-annotation
+ 1      E999    [ ] syntax-error
+Found 63 errors.
+[*] 41 fixable with the `--fix` option (9 hidden fixes can be enabled with the `--unsafe-fixes` option).
+
+findings per file:
+   19  billing/invoice.py
+   11  api/handlers.py
+    9  scripts/backfill_invoices.py
+    6  billing/tax.py
+    5  api/schemas.py
+    4  core/settings.py
+    3  core/retry.py
+    3  tests/test_invoice.py
+    2  reports/export_csv.py
+    1  reports/export_pdf.py
+lint.sh: FAILED (63 findings, 5 more than the baseline; a syntax error always fails the run)

@@ -1,0 +1,53 @@
+Dec 09 18:03:58 build-4 sshd[61157]: Accepted publickey for ci from 192.0.2.31 port 40112 ssh2: ED25519 SHA256:Lr9sTt4wHhJj5cPp6dKk1aAeE9f1c
+Dec 09 18:03:58 build-4 sshd[61157]: pam_unix(sshd:session): session opened for user ci(uid=1004) by ci(uid=0)
+Dec 09 18:03:58 build-4 systemd-logind[688]: New session 881 of user ci.
+Dec 09 18:04:21 build-4 sshd[61157]: Received disconnect from 192.0.2.31 port 40112:11: disconnected by user
+Dec 09 18:04:21 build-4 sshd[61157]: Disconnected from user ci 192.0.2.31 port 40112
+Dec 09 18:04:21 build-4 sshd[61157]: pam_unix(sshd:session): session closed for user ci
+Dec 09 18:04:22 build-4 systemd-logind[688]: Session 881 logged out. Waiting for processes to exit.
+Dec 09 18:04:22 build-4 systemd-logind[688]: Removed session 881.
+Dec 09 18:06:40 build-4 sshd[61205]: Accepted publickey for ci from 192.0.2.31 port 40188 ssh2: ED25519 SHA256:Lr9sTt4wHhJj5cPp6dKk1aAeE9f1c
+Dec 09 18:06:40 build-4 sshd[61205]: pam_unix(sshd:session): session opened for user ci(uid=1004) by ci(uid=0)
+Dec 09 18:06:40 build-4 systemd-logind[688]: New session 882 of user ci.
+Dec 09 18:06:57 build-4 sudo[61214]:      ci : TTY=pts/0 ; PWD=/srv/build ; USER=root ; COMMAND=/usr/bin/systemctl reload buildcache
+Dec 09 18:06:58 build-4 sudo[61214]: pam_unix(sudo:session): session opened for user root(uid=0) by ci(uid=1004)
+Dec 09 18:06:59 build-4 sudo[61214]: pam_unix(sudo:session): session closed for user root
+Dec 09 18:07:31 build-4 CRON[61226]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+Dec 09 18:07:33 build-4 CRON[61226]: pam_unix(cron:session): session closed for user root
+Dec 09 18:09:30 build-4 sshd[61205]: Received disconnect from 192.0.2.31 port 40188:11: disconnected by user
+Dec 09 18:09:30 build-4 sshd[61205]: Disconnected from user ci 192.0.2.31 port 40188
+Dec 09 18:09:30 build-4 sshd[61205]: pam_unix(sshd:session): session closed for user ci
+Dec 09 18:09:31 build-4 systemd-logind[688]: Session 882 logged out. Waiting for processes to exit.
+Dec 09 18:09:31 build-4 systemd-logind[688]: Removed session 882.
+Dec 09 18:11:28 build-4 sshd[61264]: Accepted publickey for ops from 192.0.2.20 port 51804 ssh2: ED25519 SHA256:q1mFq8nY2bV7xLr9sTt4wHhJj5c0d
+Dec 09 18:11:29 build-4 sshd[61264]: pam_unix(sshd:session): session opened for user ops(uid=1001) by ops(uid=0)
+Dec 09 18:11:29 build-4 systemd-logind[688]: New session 883 of user ops.
+Dec 09 18:11:46 build-4 sudo[61273]:      ops : TTY=pts/0 ; PWD=/srv/build ; USER=root ; COMMAND=/usr/bin/chmod 0640 /etc/buildcache/buildcache.conf
+Dec 09 18:11:46 build-4 sudo[61273]: pam_unix(sudo:session): session opened for user root(uid=0) by ops(uid=1001)
+Dec 09 18:11:47 build-4 sudo[61273]: pam_unix(sudo:session): session closed for user root
+Dec 09 18:11:59 build-4 sudo[61279]:      ops : TTY=pts/0 ; PWD=/srv/build ; USER=root ; COMMAND=/usr/bin/journalctl -u buildcache -n 50
+Dec 09 18:11:59 build-4 sudo[61279]: pam_unix(sudo:session): session opened for user root(uid=0) by ops(uid=1001)
+Dec 09 18:12:00 build-4 sudo[61279]: pam_unix(sudo:session): session closed for user root
+Dec 09 18:13:52 build-4 sshd[61264]: Received disconnect from 192.0.2.20 port 51804:11: disconnected by user
+Dec 09 18:13:53 build-4 sshd[61264]: Disconnected from user ops 192.0.2.20 port 51804
+Dec 09 18:13:53 build-4 sshd[61264]: pam_unix(sshd:session): session closed for user ops
+Dec 09 18:13:53 build-4 systemd-logind[688]: Session 883 logged out. Waiting for processes to exit.
+Dec 09 18:13:53 build-4 systemd-logind[688]: Removed session 883.
+Dec 09 18:15:03 build-4 sshd[61334]: Accepted publickey for ci from 192.0.2.31 port 40240 ssh2: ED25519 SHA256:Lr9sTt4wHhJj5cPp6dKk1aAeE9f1c
+Dec 09 18:15:03 build-4 sshd[61334]: pam_unix(sshd:session): session opened for user ci(uid=1004) by ci(uid=0)
+Dec 09 18:15:03 build-4 systemd-logind[688]: New session 884 of user ci.
+Dec 09 18:15:42 build-4 CRON[61355]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+Dec 09 18:15:45 build-4 CRON[61355]: pam_unix(cron:session): session closed for user root
+Dec 09 18:18:41 build-4 sshd[61334]: Received disconnect from 192.0.2.31 port 40240:11: disconnected by user
+Dec 09 18:18:42 build-4 sshd[61334]: Disconnected from user ci 192.0.2.31 port 40240
+Dec 09 18:18:42 build-4 sshd[61334]: pam_unix(sshd:session): session closed for user ci
+Dec 09 18:18:42 build-4 systemd-logind[688]: Session 884 logged out. Waiting for processes to exit.
+Dec 09 18:18:43 build-4 systemd-logind[688]: Removed session 884.
+Dec 09 18:20:59 build-4 sshd[61415]: Accepted publickey for ci from 192.0.2.32 port 38012 ssh2: ED25519 SHA256:Lr9sTt4wHhJj5cPp6dKk1aAeE9f1c
+Dec 09 18:20:59 build-4 sshd[61415]: pam_unix(sshd:session): session opened for user ci(uid=1004) by ci(uid=0)
+Dec 09 18:21:00 build-4 systemd-logind[688]: New session 885 of user ci.
+Dec 09 18:23:41 build-4 sshd[61415]: Received disconnect from 192.0.2.32 port 38012:11: disconnected by user
+Dec 09 18:23:42 build-4 sshd[61415]: Disconnected from user ci 192.0.2.32 port 38012
+Dec 09 18:23:42 build-4 sshd[61415]: pam_unix(sshd:session): session closed for user ci
+Dec 09 18:23:43 build-4 systemd-logind[688]: Session 885 logged out. Waiting for processes to exit.
+Dec 09 18:23:43 build-4 systemd-logind[688]: Removed session 885.

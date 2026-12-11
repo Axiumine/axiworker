@@ -1,0 +1,27 @@
+2026-12-09 14:01:40.066 UTC [3104] LOG:  connection received: host=192.0.2.44 port=41822
+2026-12-09 14:01:40.079 UTC [3104] etl@warehouse LOG:  connection authorized: user=etl database=warehouse application_name=nightly-etl SSL enabled (protocol=TLSv1.3)
+2026-12-09 14:02:06.994 UTC [3104] etl@warehouse LOG:  duration: 1204.118 ms  statement: COPY staging.trips FROM STDIN WITH (FORMAT csv, HEADER true)
+2026-12-09 14:02:26.025 UTC [3120] LOG:  connection received: host=192.0.2.44 port=41830
+2026-12-09 14:02:26.036 UTC [3120] etl@warehouse LOG:  connection authorized: user=etl database=warehouse application_name=nightly-etl SSL enabled (protocol=TLSv1.3)
+2026-12-09 14:02:26.750 UTC [3120] etl@warehouse ERROR:  permission denied for table customer_pii
+2026-12-09 14:02:26.750 UTC [3120] etl@warehouse STATEMENT:  SELECT c.id, c.birth_year, t.day FROM customer_pii c JOIN trips t ON t.customer_id = c.id WHERE t.day = '2026-12-08'
+2026-12-09 14:02:44.981 UTC [812] LOG:  checkpoint starting: time
+2026-12-09 14:02:49.233 UTC [812] LOG:  checkpoint complete: wrote 9120 buffers (6.9%); 0 WAL file(s) added, 1 removed, 3 recycled; write=4.204 s, sync=0.031 s, total=4.260 s
+2026-12-09 14:03:03.291 UTC [3120] etl@warehouse LOG:  could not receive data from client: Connection reset by peer
+2026-12-09 14:03:03.292 UTC [3120] etl@warehouse LOG:  disconnection: session time: 0:00:37.267 user=etl database=warehouse host=192.0.2.44 port=41830
+2026-12-09 14:04:19.168 UTC [3188] LOG:  connection received: host=192.0.2.51 port=50412
+2026-12-09 14:04:19.188 UTC [3188] analyst@warehouse LOG:  connection authorized: user=analyst database=warehouse application_name=psql SSL enabled (protocol=TLSv1.3)
+2026-12-09 14:04:40.765 UTC [3188] analyst@warehouse LOG:  duration: 2811.440 ms  statement: SELECT day, count(*) FROM trips GROUP BY day ORDER BY day DESC LIMIT 30
+2026-12-09 14:05:43.304 UTC [1] LOG:  server process (PID 3188) was terminated by signal 11: Segmentation fault
+2026-12-09 14:05:43.305 UTC [1] DETAIL:  Failed process was running: SELECT geo_cluster(points, 0.5) FROM trips WHERE day = '2026-12-08'
+2026-12-09 14:05:43.305 UTC [1] LOG:  terminating any other active server processes
+2026-12-09 14:05:43.310 UTC [3104] etl@warehouse WARNING:  terminating connection because of crash of another server process
+2026-12-09 14:05:43.311 UTC [3104] etl@warehouse DETAIL:  The postmaster has commanded this server process to roll back the current transaction and exit, because another server process exited abnormally and possibly corrupted shared memory.
+2026-12-09 14:05:43.311 UTC [3104] etl@warehouse HINT:  In a moment you should be able to reconnect to the database and repeat your command.
+2026-12-09 14:05:43.499 UTC [1] LOG:  all server processes terminated; reinitializing
+2026-12-09 14:05:43.553 UTC [3301] LOG:  database system was interrupted; last known up at 2026-12-09 14:02:31 UTC
+2026-12-09 14:05:43.755 UTC [3301] LOG:  database system was not properly shut down; automatic recovery in progress
+2026-12-09 14:05:43.771 UTC [3301] LOG:  redo starts at 2F/4A0000D8
+2026-12-09 14:05:44.251 UTC [3301] LOG:  redo done at 2F/4C11F2A8 system usage: CPU: user: 0.04 s, system: 0.02 s, elapsed: 0.41 s
+2026-12-09 14:05:44.267 UTC [3303] LOG:  checkpoint starting: end-of-recovery immediate wait
+2026-12-09 14:05:44.417 UTC [1] LOG:  database system is ready to accept connections

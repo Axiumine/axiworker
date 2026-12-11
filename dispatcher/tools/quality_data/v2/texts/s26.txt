@@ -1,0 +1,76 @@
+# Runbook: failover of the atlas-db primary
+
+Use this when the primary of the atlas-db PostgreSQL cluster is down or cannot be reached.
+Do not use it for a slow primary: see the runbook "Slow queries" for that. You need the
+`dba` role on the bastion. All commands are run on the bastion host.
+
+## 0. Before you start
+
+Wait 5 minutes from the first alert. Most outages of the primary are restarts that come
+back on their own, and a failover that races a returning primary is how a split brain
+starts. While you wait, write "atlas-db failover in preparation" in the incident channel.
+
+## 1. Check the replica you want to promote
+
+    atlasctl status
+
+Pick the replica with the smallest lag. It must pass both checks:
+
+- its state is `streaming` or `caught-up`, not `rebuilding`;
+- its replication lag is below 16 MB. (The dashboard turns yellow at 64 MB; that is the
+  warning threshold for normal operation, not the limit for a promotion.)
+
+If no replica passes, do not promote. Escalate (section 6).
+
+## 2. Fence the old primary
+
+    atlasctl fence atlas-db-1
+
+This takes the old primary out of the load balancer and blocks its port. Never skip this
+step, even when the host looks dead: a primary that comes back unfenced accepts writes
+that the new primary will never see.
+
+## 3. Promote
+
+    atlasctl promote atlas-db-2
+
+Then check on the promoted host that it has really left recovery:
+
+    psql -c "select pg_is_in_recovery()"
+
+The answer must be `f`. If it is still `t` after 60 seconds, escalate.
+
+## 4. Move the name
+
+The applications connect to db-primary.atlas.example.com. Point that record at the new
+primary:
+
+    atlasctl dns set db-primary.atlas.example.com atlas-db-2
+
+The record has a TTL of 30 seconds. Do not touch db-replica.atlas.example.com: the read
+pool follows the state of the cluster by itself.
+
+## 5. Bring the old primary back as a replica
+
+When the old host can be reached again:
+
+    atlasctl rejoin atlas-db-1
+
+It rewinds the host to the new timeline and starts it as a replica. Do not unfence by
+hand; `rejoin` does it at the right moment. A rejoin takes about 40 minutes with the
+database as large as it is now, and it can wait until office hours.
+
+## 6. When to escalate
+
+You are the `dba-primary` on-call. Page the `dba-secondary` rotation when:
+
+- no replica passes the checks of step 1;
+- `pg_is_in_recovery()` still answers `t` after step 3;
+- the failover (steps 1 to 4) is not finished within 15 minutes of its start.
+
+Do not page the database lead directly at night; the secondary decides that.
+
+## 7. Afterwards
+
+Write the time of every step into the incident ticket and open a follow-up for the cause
+of the outage.

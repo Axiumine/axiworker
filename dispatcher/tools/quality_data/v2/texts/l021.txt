@@ -1,0 +1,22 @@
+{"ts":"2026-12-09T23:40:02.000Z","level":"info","msg":"ingestd starting","version":"0.14.2"}
+{"ts":"2026-12-09T23:40:02.026Z","level":"info","msg":"memory limit set","limit_mib":512,"source":"cgroup"}
+{"ts":"2026-12-09T23:40:02.050Z","level":"info","msg":"store configured","bucket":"ingest-raw","max_attempts":5,"backoff_ms":200}
+{"ts":"2026-12-09T23:40:04.532Z","level":"info","msg":"request","method":"PUT","path":"/v2/batches/b-2288","status":200,"dur_ms":412,"bytes_in":1048576}
+{"ts":"2026-12-09T23:40:08.425Z","level":"info","msg":"request","method":"PUT","path":"/v2/batches/b-2289","status":200,"dur_ms":388,"bytes_in":996120}
+{"ts":"2026-12-09T23:40:15.003Z","level":"info","msg":"request","method":"GET","path":"/v2/batches/b-2288","status":200,"dur_ms":3,"bytes_in":0}
+{"ts":"2026-12-09T23:40:16.627Z","level":"info","msg":"flush done","batches":2,"rows":18211,"errors":0,"dur_ms":96}
+{"ts":"2026-12-09T23:40:19.386Z","level":"info","msg":"request","method":"PUT","path":"/v2/batches/b-2290","status":200,"dur_ms":7312,"bytes_in":8388608}
+{"ts":"2026-12-09T23:40:22.447Z","level":"info","msg":"request","method":"PUT","path":"/v2/batches/b-2291","status":200,"dur_ms":401,"bytes_in":1048576}
+{"ts":"2026-12-09T23:40:22.656Z","level":"warn","msg":"store write failed, retrying","batch":"b-2291","attempt":1,"max_attempts":5,"err":"connection reset by peer"}
+{"ts":"2026-12-09T23:40:22.939Z","level":"info","msg":"store write ok","batch":"b-2291","attempt":2}
+{"ts":"2026-12-09T23:40:26.134Z","level":"info","msg":"request","method":"GET","path":"/v2/health","status":200,"dur_ms":1,"bytes_in":0}
+{"ts":"2026-12-09T23:40:32.410Z","level":"info","msg":"request","method":"PUT","path":"/v2/batches/b-2292","status":400,"dur_ms":2,"bytes_in":118}
+{"ts":"2026-12-09T23:40:32.423Z","level":"warn","msg":"bad batch refused","batch":"b-2292","reason":"error column is not in the schema"}
+{"ts":"2026-12-09T23:40:34.492Z","level":"info","msg":"request","method":"PUT","path":"/v2/batches/b-2293","status":200,"dur_ms":395,"bytes_in":1048576}
+{"ts":"2026-12-09T23:40:36.408Z","level":"info","msg":"gc","heap_mib":212,"pause_ms":4}
+{"ts":"2026-12-09T23:40:43.283Z","level":"info","msg":"request","method":"PUT","path":"/v2/batches/b-2294","status":200,"dur_ms":4980,"bytes_in":5242880}
+{"ts":"2026-12-09T23:40:44.379Z","level":"info","msg":"request","method":"GET","path":"/v2/batches?state=open","status":200,"dur_ms":6,"bytes_in":0}
+{"ts":"2026-12-09T23:40:50.914Z","level":"info","msg":"request","method":"PUT","path":"/v2/batches/b-2295","status":200,"dur_ms":377,"bytes_in":1048576}
+{"ts":"2026-12-09T23:40:52.136Z","level":"info","msg":"flush done","batches":4,"rows":71204,"errors":0,"dur_ms":214}
+{"ts":"2026-12-09T23:40:57.374Z","level":"info","msg":"request","method":"GET","path":"/v2/health","status":200,"dur_ms":1,"bytes_in":0}
+{"ts":"2026-12-09T23:40:59.938Z","level":"info","msg":"request","method":"PUT","path":"/v2/batches/b-2296","status":200,"dur_ms":420,"bytes_in":1048576}

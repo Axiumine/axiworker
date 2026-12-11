@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+'use strict';
+
+// logship: compress the rotated logs of a directory and upload them to the
+// archive service, oldest first. Meant for cron; prints one line per file.
+//
+//   logship --dir /var/log/orders --keep-days 14 [--limit 50] [--dry-run]
+//
+// Environment:
+//   LOGSHIP_URL         base URL of the archive service (https)
+//   LOGSHIP_TOKEN_FILE  file that holds the upload token (default /etc/logship/token)
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const https = require('https');
+const { execFileSync } = require('child_process');
+
+const ROTATED_RE = /^(.+)\.log\.(\d{4}-\d{2}-\d{2})$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function usage(message) {
+  if (message) {
+    console.error(`logship: ${message}`);
+  }
+  console.error('usage: logship --dir DIRECTORY [--keep-days N] [--limit N] [--dry-run]');
+  process.exit(2);
+}
+
+function parseArgs(argv) {
+  const options = { dir: '', keepDays: 14, limit: 0, dryRun: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--dir') {
+      options.dir = argv[++i] || '';
+    } else if (arg === '--keep-days') {
+      options.keepDays = Number.parseInt(argv[++i], 10);
+    } else if (arg === '--limit') {
+      options.limit = Number.parseInt(argv[++i], 10);
+    } else if (arg === '--dry-run') {
+      options.dryRun = true;
+    } else {
+      usage(`unknown option ${arg}`);
+    }
+  }
+  if (!options.dir) {
+    usage('--dir is required');
+  }
+  if (!Number.isInteger(options.keepDays) || options.keepDays < 1) {
+    usage('--keep-days takes a whole number of days, 1 or more');
+  }
+  if (!Number.isInteger(options.limit) || options.limit < 0) {
+    usage('--limit takes a whole number of files (0: no limit)');
+  }
+  return options;
+}
+
+function formatBytes(bytes) {
+  const units = ['B', 'KiB', 'MiB', 'GiB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
+}
+
+// A file that was written to in the last ten minutes may still be open in
+// the rotation job: it is left for the next run.
+function stillChanging(file) {
+  return Date.now() - fs.statSync(file.full).mtimeMs < 10 * 60 * 1000;
+}
+
+// The token is read when the program starts and is never written anywhere.
+function readToken() {
+  const file = process.env.LOGSHIP_TOKEN_FILE || '/etc/logship/token';
+  let token;
+  try {
+    token = fs.readFileSync(file, 'utf8').trim();
+  } catch (err) {
+    console.error(`logship: cannot read the token file ${file}: ${err.code}`);
+    process.exit(1);
+  }
+  if (!token) {
+    console.error(`logship: the token file ${file} is empty`);
+    process.exit(1);
+  }
+  return token;
+}
+
+function rotatedFiles(dir) {
+  const found = [];
+  for (const name of fs.readdirSync(dir)) {
+    const match = ROTATED_RE.exec(name);
+    if (match) {
+      found.push({ name, stream: match[1], day: match[2], full: path.join(dir, name) });
+    }
+  }
+  return found.sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name));
+}
+
+// gzip writes beside its input, so the file is copied into a scratch
+// directory of our own first and the original stays as it is until the
+// upload has been confirmed.
+function compress(file, scratch) {
+  const copy = path.join(scratch, file.name);
+  fs.copyFileSync(file.full, copy);
+  execFileSync('gzip', ['--best', copy], { stdio: ['ignore', 'ignore', 'inherit'] });
+  return `${copy}.gz`;
+}
+
+function upload(baseUrl, token, file, archive) {
+  const target = new URL(`/v1/streams/${encodeURIComponent(file.stream)}/${file.day}`, baseUrl);
+  const size = fs.statSync(archive).size;
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      target,
+      {
+        method: 'PUT',
+        timeout: 120000,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/gzip',
+          'Content-Length': size,
+        },
+      },
+      (res) => {
+        res.resume();
+        res.on('end', () => {
+          if (res.statusCode === 201 || res.statusCode === 200) {
+            resolve(size);
+          } else {
+            reject(new Error(`the archive answered ${res.statusCode}`));
+          }
+        });
+      },
+    );
+    req.on('timeout', () => req.destroy(new Error('no answer in 120 s')));
+    req.on('error', reject);
+    fs.createReadStream(archive).pipe(req);
+  });
+}
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2));
+  const baseUrl = process.env.LOGSHIP_URL;
+  if (!baseUrl || !baseUrl.startsWith('https://')) {
+    usage('LOGSHIP_URL must be an https URL');
+  }
+  const token = readToken();
+  const cutoff = new Date(Date.now() - options.keepDays * DAY_MS).toISOString().slice(0, 10);
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'logship-'));
+  let shipped = 0;
+  let failed = 0;
+
+  try {
+    for (const file of rotatedFiles(options.dir)) {
+      if (file.day >= cutoff || stillChanging(file)) {
+        continue;
+      }
+      if (options.limit > 0 && shipped >= options.limit) {
+        console.log(`limit of ${options.limit} file(s) reached, the rest waits for the next run`);
+        break;
+      }
+      if (options.dryRun) {
+        console.log(`would ship ${file.name}`);
+        continue;
+      }
+      try {
+        const archive = compress(file, scratch);
+        const bytes = await upload(baseUrl, token, file, archive);
+        fs.unlinkSync(archive);
+        fs.unlinkSync(file.full);
+        shipped += 1;
+        console.log(`shipped ${file.name} (${formatBytes(bytes)} compressed)`);
+      } catch (err) {
+        failed += 1;
+        console.warn(`kept ${file.name}: ${err.message}`);
+      }
+    }
+  } finally {
+    try {
+      fs.rmSync(scratch, { recursive: true, force: true });
+    } catch (err) {
+      console.warn(`could not remove the scratch directory ${scratch}: ${err.message}`);
+    }
+  }
+
+  console.log(`logship: ${shipped} shipped, ${failed} kept`);
+  process.exit(failed > 0 ? 1 : 0);
+}
+
+main().catch((err) => {
+  console.error(`logship: ${err.stack || err.message}`);
+  process.exit(1);
+});

@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Example.Uploads.Maintenance
+{
+    public sealed class SweeperOptions
+    {
+        /// <summary>Folder that holds one sub-folder per upload session.</summary>
+        public string UploadRoot { get; set; } = "/var/lib/uploads";
+
+        /// <summary>A session that nobody wrote to for this long is abandoned.</summary>
+        public TimeSpan MaxIdle { get; set; } = TimeSpan.FromHours(6);
+
+        public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(15);
+
+        /// <summary>At most this many folders are removed in one round.</summary>
+        public int MaxPerRound { get; set; } = 200;
+    }
+
+    /// <summary>
+    /// Removes the folders of upload sessions that were abandoned. A folder
+    /// that holds the marker file "keep" is never touched.
+    /// </summary>
+    public sealed class Sweeper : BackgroundService
+    {
+        private readonly SweeperOptions _options;
+        private readonly ILogger<Sweeper> _log;
+        private readonly Queue<string> _todoList = new();
+        private long _removedTotal;
+        private long _bytesTotal;
+
+        public Sweeper(IOptions<SweeperOptions> options, ILogger<Sweeper> log)
+        {
+            _options = options.Value;
+            _log = log;
+        }
+
+        public long RemovedTotal => Interlocked.Read(ref _removedTotal);
+
+        public long BytesTotal => Interlocked.Read(ref _bytesTotal);
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            _log.LogInformation("Sweeper started for {Root}, idle limit {Idle}", _options.UploadRoot, _options.MaxIdle);
+            using var timer = new PeriodicTimer(_options.Interval);
+            do
+            {
+                try
+                {
+                    Round(DateTime.UtcNow, stoppingToken);
+                }
+                catch (DirectoryNotFoundException ex)
+                {
+                    _log.LogWarning("The upload root is missing, nothing to sweep: {Message}", ex.Message);
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    _log.LogError(ex, "The sweeper may not read {Root}", _options.UploadRoot);
+                }
+            }
+            while (await timer.WaitForNextTickAsync(stoppingToken));
+        }
+
+        /// <summary>One round: find the abandoned folders, then remove them oldest first.</summary>
+        internal int Round(DateTime nowUtc, CancellationToken cancel)
+        {
+            _todoList.Clear();
+            var candidates = Directory.EnumerateDirectories(_options.UploadRoot)
+                .Select(path => new DirectoryInfo(path))
+                .Where(dir => IsAbandoned(dir, nowUtc))
+                .OrderBy(dir => dir.LastWriteTimeUtc)
+                .Take(_options.MaxPerRound);
+            foreach (var dir in candidates)
+            {
+                _todoList.Enqueue(dir.FullName);
+            }
+
+            var removed = 0;
+            while (_todoList.Count > 0 && !cancel.IsCancellationRequested)
+            {
+                var path = _todoList.Dequeue();
+                if (Remove(path))
+                {
+                    removed++;
+                }
+            }
+
+            if (removed > 0)
+            {
+                _log.LogInformation("Removed {Count} abandoned upload folders", removed);
+            }
+            WriteReport(removed, nowUtc);
+            return removed;
+        }
+
+        private bool IsAbandoned(DirectoryInfo dir, DateTime nowUtc)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "keep")))
+            {
+                return false;
+            }
+            var newest = dir.EnumerateFiles("*", SearchOption.AllDirectories)
+                .Select(file => file.LastWriteTimeUtc)
+                .DefaultIfEmpty(dir.LastWriteTimeUtc)
+                .Max();
+            return nowUtc - newest > _options.MaxIdle;
+        }
+
+        private bool Remove(string path)
+        {
+            try
+            {
+                var bytes = new DirectoryInfo(path).EnumerateFiles("*", SearchOption.AllDirectories).Sum(file => file.Length);
+                Directory.Delete(path, recursive: true);
+                Interlocked.Increment(ref _removedTotal);
+                Interlocked.Add(ref _bytesTotal, bytes);
+                return true;
+            }
+            catch (IOException ex)
+            {
+                // A file of the folder is still open: the next round tries again.
+                _log.LogWarning("Could not remove {Path}: {Message}", path, ex.Message);
+                return false;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                _log.LogError(ex, "No permission to remove {Path}", path);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Leaves a one-line report for the monitoring agent. The line is
+        /// written to a file with a random name first and then moved into
+        /// place, so the agent never reads half a line.
+        /// </summary>
+        private void WriteReport(int removed, DateTime nowUtc)
+        {
+            var target = Path.Combine(_options.UploadRoot, ".sweeper-report");
+            var scratch = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            try
+            {
+                File.WriteAllText(scratch, $"{nowUtc:O} removed={removed} total={RemovedTotal} bytes={BytesTotal}\n");
+                File.Move(scratch, target, overwrite: true);
+            }
+            catch (IOException ex)
+            {
+                _log.LogWarning("Could not write the sweeper report: {Message}", ex.Message);
+            }
+        }
+
+        public override Task StopAsync(CancellationToken cancellationToken)
+        {
+            _log.LogInformation("Sweeper stopping after {Count} removed folders ({Bytes} bytes)", RemovedTotal, BytesTotal);
+            return base.StopAsync(cancellationToken);
+        }
+    }
+}

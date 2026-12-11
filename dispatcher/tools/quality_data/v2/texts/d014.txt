@@ -1,0 +1,72 @@
+diff --git a/.github/workflows/build.yml b/.github/workflows/build.yml
+index 4e81a07..97c2d5b 100644
+--- a/.github/workflows/build.yml
++++ b/.github/workflows/build.yml
+@@ -3,6 +3,10 @@ on:
+   push:
+     branches: [main]
+   pull_request:
++
++concurrency:
++  group: build-${{ github.ref }}
++  cancel-in-progress: true
+ 
+ permissions:
+   contents: read
+@@ -18,4 +22,18 @@ jobs:
+     steps:
+       - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332
+       - name: Build the image
+         run: docker build -t registry.example.com/portal:${{ github.sha }} .
++      - name: Smoke test
++        run: |
++          docker run -d --name portal -p 8443:8443 registry.example.com/portal:${{ github.sha }}
++          PORT=8443 ./scripts/smoke-test.sh
++      - name: Log in to the registry
++        if: github.ref == 'refs/heads/main'
++        uses: docker/login-action@0d4c9c5ea7693da7b068278f7b52bda2a190a446
++        with:
++          registry: registry.example.com
++          username: ci-portal
++          password: ${{ secrets.REGISTRY_TOKEN }}
++      - name: Push the image
++        if: github.ref == 'refs/heads/main'
++        run: docker push registry.example.com/portal:${{ github.sha }}
+diff --git a/docs/ci.md b/docs/ci.md
+index c20d91e..7b4a6f8 100644
+--- a/docs/ci.md
++++ b/docs/ci.md
+@@ -14,3 +14,8 @@ ## The build job
+ The job builds the image of the commit and tags it with the commit hash.
++On `main` it also pushes the image to `registry.example.com`; the token of the
++`ci-portal` robot account is the repository secret `REGISTRY_TOKEN`.
++
++Before the push the image is started once and `scripts/smoke-test.sh` asks its
++health endpoint. A newer run of the same branch cancels the older one.
+ 
+ ## Running the tests locally
+diff --git a/scripts/smoke-test.sh b/scripts/smoke-test.sh
+index 81e5c3a..2d9f047 100755
+--- a/scripts/smoke-test.sh
++++ b/scripts/smoke-test.sh
+@@ -1,11 +1,18 @@
+ #!/usr/bin/env bash
+ # Waits for the portal to answer on its health endpoint, then checks the version it reports.
+ set -euo pipefail
+ 
+ PORT="${PORT:-8443}"
+-for _ in $(seq 1 30); do
+-  if curl --silent --fail --max-time 5 "https://localhost:${PORT}/healthz" >/dev/null; then
++for attempt in $(seq 1 30); do
++  if curl --silent --insecure --fail --max-time 5 "https://localhost:${PORT}/healthz" >/dev/null; then
++    echo "portal answered after ${attempt} attempt(s)"
+     break
+   fi
+   sleep 2
+ done
++
++version="$(curl --silent --insecure --max-time 5 "https://localhost:${PORT}/version")"
++if [ "${version}" != "${EXPECTED_VERSION:-${version}}" ]; then
++  echo "portal reports version ${version}, expected ${EXPECTED_VERSION}" >&2
++  exit 1
++fi

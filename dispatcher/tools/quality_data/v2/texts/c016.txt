@@ -1,0 +1,158 @@
+/* rotate.c - rotates the log file of the collector when it grows past a limit.
+ *
+ * Usage: rotate LOGFILE [MAX_BYTES] [KEEP]
+ *
+ * LOGFILE becomes LOGFILE.1, the older files move up by one, the oldest is
+ * removed, and the new LOGFILE.1 is compressed. The collector opens its log
+ * again when it gets SIGHUP; sending it is the job of the caller.
+ */
+#include <errno.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define DEFAULT_MAX_BYTES (50L * 1024L * 1024L)
+#define DEFAULT_KEEP 7
+#define MAX_KEEP 99
+
+/* The directory part of a path, "." when it has none. out holds PATH_MAX bytes. */
+static void dir_of(const char *path, char *out)
+{
+    char *slash;
+
+    strcpy(out, path);
+    slash = strrchr(out, '/');
+    if (slash == NULL) {
+        out[0] = '.';
+        out[1] = '\0';
+    } else if (slash == out) {
+        out[1] = '\0';
+    } else {
+        *slash = '\0';
+    }
+}
+
+/* Size of a file in bytes, -1 when it cannot be read. */
+static long size_of(const char *path)
+{
+    struct stat st;
+
+    if (stat(path, &st) != 0)
+        return -1;
+    return (long)st.st_size;
+}
+
+/* Name of generation n of the log: LOGFILE.n, with .gz for the compressed ones. */
+static int generation(char *out, size_t len, const char *log, int n, int gz)
+{
+    int rc = snprintf(out, len, "%s.%d%s", log, n, gz ? ".gz" : "");
+
+    return (rc < 0 || (size_t)rc >= len) ? -1 : 0;
+}
+
+/* Moves LOGFILE.n.gz to LOGFILE.(n+1).gz for n = keep-1 .. 1; drops the oldest. */
+static int shift_old(const char *log, int keep)
+{
+    char from[PATH_MAX], to[PATH_MAX];
+    int n;
+
+    if (generation(to, sizeof to, log, keep, 1) != 0)
+        return -1;
+    if (unlink(to) != 0 && errno != ENOENT) {
+        fprintf(stderr, "rotate: cannot remove %s: %s\n", to, strerror(errno));
+        return -1;
+    }
+    for (n = keep - 1; n >= 1; n--) {
+        if (generation(from, sizeof from, log, n, 1) != 0 || generation(to, sizeof to, log, n + 1, 1) != 0)
+            return -1;
+        if (rename(from, to) != 0 && errno != ENOENT) {
+            fprintf(stderr, "rotate: cannot move %s: %s\n", from, strerror(errno));
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/* Prints the first lines of a file to stderr. */
+static void show_file(const char *path)
+{
+    char line[512];
+    int shown = 0;
+    FILE *f = fopen(path, "r");
+
+    if (f == NULL)
+        return;
+    while (shown < 10 && fgets(line, sizeof line, f) != NULL) {
+        fputs(line, stderr);
+        shown++;
+    }
+    fclose(f);
+}
+
+/* Compresses FILE. The messages of the compressor go to a private temporary
+ * file, which is shown only when the compressor fails. */
+static int compress_file(const char *file)
+{
+    char errfile[] = "/tmp/rotate-gzip-XXXXXX";
+    char cmd[PATH_MAX * 2 + 64];
+    int fd, rc;
+
+    fd = mkstemp(errfile);
+    if (fd < 0) {
+        fprintf(stderr, "rotate: mkstemp: %s\n", strerror(errno));
+        return -1;
+    }
+    close(fd);
+    rc = snprintf(cmd, sizeof cmd, "gzip -f '%s' 2> '%s'", file, errfile);
+    if (rc < 0 || (size_t)rc >= sizeof cmd) {
+        unlink(errfile);
+        return -1;
+    }
+    rc = system(cmd);
+    if (rc != 0)
+        show_file(errfile);
+    unlink(errfile);
+    return rc == 0 ? 0 : -1;
+}
+
+int main(int argc, char **argv)
+{
+    char dir[PATH_MAX], first[PATH_MAX];
+    long max_bytes = DEFAULT_MAX_BYTES, size;
+    int keep = DEFAULT_KEEP;
+
+    if (argc < 2 || argc > 4 || strlen(argv[1]) >= PATH_MAX - 16) {
+        fprintf(stderr, "usage: rotate LOGFILE [MAX_BYTES] [KEEP]\n");
+        return 2;
+    }
+    if (argc > 2)
+        max_bytes = strtol(argv[2], NULL, 10);
+    if (argc > 3)
+        keep = (int)strtol(argv[3], NULL, 10);
+    if (max_bytes <= 0 || keep < 1 || keep > MAX_KEEP) {
+        fprintf(stderr, "rotate: MAX_BYTES must be positive and KEEP between 1 and %d\n", MAX_KEEP);
+        return 2;
+    }
+    dir_of(argv[1], dir);
+    if (access(dir, W_OK) != 0) {
+        fprintf(stderr, "rotate: %s: %s\n", dir, strerror(errno));
+        return 1;
+    }
+    size = size_of(argv[1]);
+    if (size < 0) {
+        fprintf(stderr, "rotate: %s: %s\n", argv[1], strerror(errno));
+        return 1;
+    }
+    if (size < max_bytes)
+        return 0;
+    if (shift_old(argv[1], keep) != 0 || generation(first, sizeof first, argv[1], 1, 0) != 0)
+        return 1;
+    if (rename(argv[1], first) != 0) {
+        fprintf(stderr, "rotate: cannot move %s: %s\n", argv[1], strerror(errno));
+        return 1;
+    }
+    return compress_file(first) == 0 ? 0 : 1;
+}

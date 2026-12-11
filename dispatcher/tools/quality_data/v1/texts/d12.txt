@@ -1,0 +1,76 @@
+diff --git a/deploy/axiworker.conf.example b/deploy/axiworker.conf.example
+--- a/deploy/axiworker.conf.example
++++ b/deploy/axiworker.conf.example
+@@ -87,6 +87,27 @@ ENGINE_KEY_FILE=/etc/axiworker/engine.key
+ # default /var/lib/node_exporter/textfile
+ #TEXTFILE_DIR=/var/lib/node_exporter/textfile
+ 
++# ---- limits -------------------------------------------------------------------------------------------------------------------
++# What the dispatcher accepts. They are written into config.json when the installer creates it. An existing config.json is kept as it
++# is: to apply changed values to it, run the installer with --update-limits (it sets only these keys, after a backup). Beyond a queue
++# limit a request gets HTTP 429. There is no limit on the number of sessions: each session (X-Client-Id) may have CLIENT_MAX_QUEUE
++# requests queued, and all callers that use one key file KEY_MAX_QUEUE.
++# most requests waiting in the queue, all callers together. default 200
++#MAX_QUEUE=200
++# most queued requests of one X-Client-Id (a session). default 32
++#CLIENT_MAX_QUEUE=32
++# most queued requests of all callers that use one key file. default 150
++#KEY_MAX_QUEUE=150
++# most queued requests of priority class 3 (clients whose id starts with batch:). default 100
++#CLASS3_MAX_QUEUE=100
++# most tokens one request may ask the model to generate. default 4096
++#MAX_TOKENS=4096
++# open connections of the dispatcher, all callers together. default 1024
++#MAX_CONNECTIONS=1024
++# POST requests of one key file in flight at once (body being read, queued, running). Keep the number of key files times this below
++# MAX_CONNECTIONS. default 96
++#MAX_CONNECTIONS_PER_KEY=96
++
+ # ---- installer ----------------------------------------------------------------------------------------------------------------
+ # Where the installer keeps what it replaced, one folder per run, for --rollback. default /var/backups/axiworker
+ #BACKUP_DIR=/var/backups/axiworker
+diff --git a/deploy/install-localworker.sh b/deploy/install-localworker.sh
+--- a/deploy/install-localworker.sh
++++ b/deploy/install-localworker.sh
+@@ -23,6 +23,8 @@
+ #   --dry-run            check everything and print what would change; needs no root and changes nothing
+ #   --render-to DIR      like --dry-run, and also leave the rendered units and config in DIR for you to read
+ #   --replace-config     overwrite an existing dispatcher config.json with the rendered one (it is backed up first)
++#   --update-limits      keep an existing dispatcher config.json but set its limits (MAX_QUEUE ... MAX_CONNECTIONS_PER_KEY of the config
++#                        file) in it; every other setting stays. A limit missing from the config file takes its default. Backed up first
+ #   --skip-gpu --skip-dispatcher --skip-metrics --skip-clients
+ #   --rollback DIR       undo one install run from its backup directory (printed at the end of an install)
+ #
+@@ -37,7 +39,7 @@ CONF=${AXIWORKER_CONF:-/etc/axiworker/axiworker.conf}
+ UNIT_DIR=/etc/systemd/system
+ PY=/usr/bin/python3
+ PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"   # useradd and friends, also for a dry run as a normal user
+-DRY=0 RENDER_TO="" REPLACE_CONFIG=0 SKIP_GPU=0 SKIP_DISP=0 SKIP_METRICS=0 SKIP_CLIENTS=0 ROLLBACK=""
++DRY=0 RENDER_TO="" REPLACE_CONFIG=0 UPDATE_LIMITS=0 SKIP_GPU=0 SKIP_DISP=0 SKIP_METRICS=0 SKIP_CLIENTS=0 ROLLBACK=""
+ 
+ usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; }
+ 
+@@ -47,6 +49,8 @@ while [ $# -gt 0 ]; do
+     --dry-run) DRY=1 ;;
+     --render-to) shift; RENDER_TO=${1:?--render-to needs a directory}; DRY=1 ;;
+     --replace-config) REPLACE_CONFIG=1 ;;
++    # FIXME: refuse --update-limits together with --rollback
++    --update-limits) UPDATE_LIMITS=1 ;;
+     --skip-gpu) SKIP_GPU=1 ;;
+     --skip-dispatcher) SKIP_DISP=1 ;;
+     --skip-metrics) SKIP_METRICS=1 ;;
+@@ -261,7 +264,13 @@ if [ "$SKIP_DISP" = 0 ]; then
+   for f in "$DISP_SRC"/*.py; do put 0644 root:root "$f" "$DISPATCHER_DIR/$(basename "$f")"; done
+   run install -d -m 0750 -o root -g "$SERVICE_USER" "$DISPATCHER_CONF_DIR" "$DISPATCHER_CONF_DIR/keys"
+   if [ "$KEEP_CONFIG" = 1 ]; then
+-    echo "   kept $CONFIG_JSON (the rendered default is not installed)"
++    if [ "$UPDATE_LIMITS" = 1 ] && [ "$BLIND" = 0 ]; then
++      $PY -I "$HERE/axiworker-config.py" "$CONF" --apply-limits "$CONFIG_JSON" "$W/dispatcher.config.limits.json" || exit 1
++      put 0640 "root:$SERVICE_USER" "$W/dispatcher.config.limits.json" "$CONFIG_JSON"
++      echo "   kept $CONFIG_JSON with the limits of $CONF"
++    else
++      echo "   kept $CONFIG_JSON (the rendered default is not installed; --update-limits sets only its limits)"
++    fi
+   else
+     put 0640 "root:$SERVICE_USER" "$W/dispatcher.config.json" "$CONFIG_JSON"
+   fi

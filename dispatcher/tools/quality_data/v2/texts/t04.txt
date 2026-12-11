@@ -1,0 +1,50 @@
+# /etc/systemd/system/tile-renderer.service
+# Renders map tiles on demand; one process with a pool of workers.
+[Unit]
+Description=Map tile renderer (worker pool)
+Documentation=https://docs.example.com/tiles/renderer
+After=network-online.target postgresql.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=notify
+User=tiles
+Group=tiles
+WorkingDirectory=/srv/tiles
+EnvironmentFile=/etc/tiles/renderer.env
+Environment=TILE_CACHE_DIR=/var/cache/tiles
+Environment=TILE_MAX_ZOOM=18
+Environment=TILE_FONT_DIR=/usr/share/fonts/tiles
+Environment=TILE_METRICS_PORT=9318
+ExecStartPre=/usr/local/bin/tile-renderer --check-config /etc/tiles/renderer.toml
+ExecStart=/usr/local/bin/tile-renderer --config /etc/tiles/renderer.toml --workers 6
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=12
+TimeoutStartSec=120
+WatchdogSec=30
+LimitNOFILE=65536
+MemoryHigh=3G
+MemoryMax=4G
+CPUQuota=350%
+Nice=5
+IOWeight=60
+OOMScoreAdjust=200
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+ReadWritePaths=/var/cache/tiles /var/log/tiles
+StateDirectory=tiles
+LogsDirectory=tiles
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=tile-renderer
+
+[Install]
+WantedBy=multi-user.target

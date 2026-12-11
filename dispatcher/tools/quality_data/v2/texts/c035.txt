@@ -1,0 +1,180 @@
+import { readFileSync } from 'node:fs';
+import { Agent } from 'node:https';
+import Fastify, { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import fastifyJwt from '@fastify/jwt';
+import fastifyRateLimit from '@fastify/rate-limit';
+import { TodoStore } from './store/todo-store';
+import { registerTodoRoutes } from './routes/todos';
+import { registerListRoutes } from './routes/lists';
+import { registerHealthRoutes } from './routes/health';
+
+// Entry point of the task service: reads the configuration from the environment,
+// wires the plugins and the routes, and starts listening. Nothing here talks to
+// the database directly; that is the job of the store.
+
+interface ServiceConfig {
+  port: number;
+  jwtSecret: string;
+  databaseUrl: string;
+  searchUrl: string;
+  searchCaFile: string;
+  requestsPerMinute: number;
+  shutdownGraceMs: number;
+}
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (value === undefined || value.trim() === '') {
+    throw new Error(`the environment variable ${name} is not set`);
+  }
+  return value;
+}
+
+function numberFrom(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined) {
+    return fallback;
+  }
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isNaN(parsed) || parsed <= 0) {
+    throw new Error(`${name} must be a positive whole number, got ${raw}`);
+  }
+  return parsed;
+}
+
+export function loadConfig(): ServiceConfig {
+  return {
+    port: numberFrom('TASKS_PORT', 7400),
+    // The signing secret of the session tokens comes from the secret store of the
+    // platform, which exports it as an environment variable. It is never logged.
+    jwtSecret: required('TASKS_JWT_SECRET'),
+    databaseUrl: required('TASKS_DATABASE_URL'),
+    searchUrl: process.env.TASKS_SEARCH_URL ?? 'https://search.internal.example.com:9243',
+    searchCaFile: process.env.TASKS_SEARCH_CA_FILE ?? '/etc/tasks/search-ca.pem',
+    requestsPerMinute: numberFrom('TASKS_REQUESTS_PER_MINUTE', 240),
+    shutdownGraceMs: numberFrom('TASKS_SHUTDOWN_GRACE_MS', 10000),
+  };
+}
+
+// What the start-up log shows of the configuration: everything an operator
+// needs to compare two instances, and nothing that has to stay private.
+function describe(config: ServiceConfig): Record<string, string | number> {
+  const database = new URL(config.databaseUrl);
+  return {
+    port: config.port,
+    databaseHost: database.hostname,
+    databaseName: database.pathname.replace(/^\//, ''),
+    searchUrl: config.searchUrl,
+    searchCaFile: config.searchCaFile,
+    requestsPerMinute: config.requestsPerMinute,
+    shutdownGraceMs: config.shutdownGraceMs,
+  };
+}
+
+// The search cluster presents a certificate of the internal authority, so the
+// agent gets that authority and keeps the verification on.
+function searchAgent(config: ServiceConfig): Agent {
+  return new Agent({
+    ca: readFileSync(config.searchCaFile),
+    rejectUnauthorized: true,
+    keepAlive: true,
+    maxSockets: 16,
+  });
+}
+
+async function authenticate(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  try {
+    await request.jwtVerify();
+  } catch (err) {
+    request.log.info({ reason: (err as Error).message }, 'request without a valid session');
+    await reply.code(401).send({ error: 'sign in first' });
+  }
+}
+
+export async function buildApp(config: ServiceConfig): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: { level: process.env.TASKS_LOG_LEVEL ?? 'info' },
+    disableRequestLogging: false,
+    bodyLimit: 256 * 1024,
+  });
+
+  await app.register(fastifyJwt, { secret: config.jwtSecret, sign: { expiresIn: '12h' } });
+  await app.register(fastifyRateLimit, { max: config.requestsPerMinute, timeWindow: '1 minute' });
+
+  const todoStore = new TodoStore({
+    databaseUrl: config.databaseUrl,
+    searchUrl: config.searchUrl,
+    searchAgent: searchAgent(config),
+  });
+  await todoStore.connect();
+  app.addHook('onClose', async () => {
+    await todoStore.close();
+  });
+
+  // The health routes stay open: the load balancer has no session.
+  registerHealthRoutes(app, todoStore);
+
+  await app.register(async (scope) => {
+    scope.addHook('onRequest', authenticate);
+    registerTodoRoutes(scope, todoStore);
+    registerListRoutes(scope, todoStore);
+  }, { prefix: '/api/v2' });
+
+  // A slow answer is worth a line of its own, whatever its status.
+  app.addHook('onResponse', async (request, reply) => {
+    if (reply.elapsedTime > 1500) {
+      request.log.warn({ route: request.routeOptions.url, ms: Math.round(reply.elapsedTime) }, 'slow request');
+    }
+  });
+
+  app.setErrorHandler((error, request, reply) => {
+    const status = error.statusCode ?? 500;
+    if (status >= 500) {
+      request.log.error({ err: error }, 'request failed');
+    }
+    void reply.code(status).send({ error: status >= 500 ? 'internal error' : error.message });
+  });
+
+  return app;
+}
+
+function installShutdown(app: FastifyInstance, graceMs: number): void {
+  let closing = false;
+  const stop = (signal: string): void => {
+    if (closing) {
+      return;
+    }
+    closing = true;
+    app.log.info({ signal }, 'shutting down');
+    const hardStop = setTimeout(() => {
+      app.log.error('the server did not close in time, exiting');
+      process.exit(1);
+    }, graceMs);
+    hardStop.unref();
+    app.close().then(
+      () => process.exit(0),
+      (err: Error) => {
+        app.log.error({ err }, 'close failed');
+        process.exit(1);
+      },
+    );
+  };
+  process.on('SIGTERM', () => stop('SIGTERM'));
+  process.on('SIGINT', () => stop('SIGINT'));
+}
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const app = await buildApp(config);
+  installShutdown(app, config.shutdownGraceMs);
+  // The container publishes the port, so the process has to accept
+  // connections from outside its own network namespace.
+  const address = await app.listen({ port: config.port, host: '0.0.0.0' });
+  app.log.info({ address, ...describe(config) }, 'task service is up');
+}
+
+main().catch((err: Error) => {
+  // Nothing is listening yet when this runs: print and leave.
+  console.error(`task service failed to start: ${err.message}`);
+  process.exit(1);
+});

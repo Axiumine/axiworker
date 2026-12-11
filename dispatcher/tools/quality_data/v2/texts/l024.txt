@@ -1,0 +1,35 @@
+Dec 09 21:40:02 web-2 sshd[8790]: Accepted publickey for deploy from 192.0.2.20 port 50233 ssh2: ED25519 SHA256:Lr9sTt4wHhJj5cPp6dKk1aAeE
+Dec 09 21:40:02 web-2 sshd[8790]: pam_unix(sshd:session): session opened for user deploy(uid=1002) by deploy(uid=0)
+Dec 09 21:40:10 web-2 sudo[8812]:   deploy : TTY=pts/1 ; PWD=/srv/tiled ; USER=root ; COMMAND=/usr/bin/systemctl restart tiled.service
+Dec 09 21:40:10 web-2 sudo[8812]: pam_unix(sudo:session): session opened for user root(uid=0) by deploy(uid=1002)
+Dec 09 21:40:10 web-2 systemd[1]: Stopping tiled.service - Map tile server...
+Dec 09 21:40:10 web-2 tiled[2291]: received SIGTERM, closing 3 listeners
+Dec 09 21:40:11 web-2 tiled[2291]: 41 open requests drained, bye
+Dec 09 21:40:11 web-2 systemd[1]: tiled.service: Deactivated successfully.
+Dec 09 21:40:12 web-2 systemd[1]: Stopped tiled.service - Map tile server.
+Dec 09 21:40:12 web-2 systemd[1]: tiled.service: Consumed 2h 14min 8.204s CPU time, 1.8G memory peak.
+Dec 09 21:40:13 web-2 systemd[1]: Started tiled.service - Map tile server.
+Dec 09 21:40:13 web-2 sudo[8812]: pam_unix(sudo:session): session closed for user root
+Dec 09 21:40:13 web-2 tiled[9120]: tiled 4.1.0 starting, pid 9120
+Dec 09 21:40:14 web-2 tiled[9120]: reading /etc/tiled/tiled.yaml
+Dec 09 21:40:14 web-2 tiled[9120]: warning: the option 'cache_dir' is deprecated and will be removed in 5.0; use 'cache.path' instead
+Dec 09 21:40:14 web-2 tiled[9120]: cache: /var/cache/tiled, 18.4 GiB used of 40 GiB
+Dec 09 21:40:14 web-2 tiled[9120]: style 'streets' loaded (212 layers)
+Dec 09 21:40:15 web-2 tiled[9120]: style 'terrain' loaded (148 layers)
+Dec 09 21:40:15 web-2 tiled[9120]: listening on 127.0.0.1:7801, 127.0.0.1:7802 and /run/tiled/tiled.sock
+Dec 09 21:40:16 web-2 tiled[9120]: ready in 1.9 s
+Dec 09 21:40:17 web-2 nginx[1104]: 2026/12/09 21:40:17 [notice] 1104#1104: signal process started
+Dec 09 21:40:17 web-2 systemd[1]: Reloading nginx.service - A high performance web server and a reverse proxy server...
+Dec 09 21:40:18 web-2 systemd[1]: Reloaded nginx.service - A high performance web server and a reverse proxy server.
+Dec 09 21:40:22 web-2 tiled[9120]: GET /streets/14/8712/5411.png 200 18 ms
+Dec 09 21:40:22 web-2 tiled[9120]: GET /streets/14/8713/5411.png 200 22 ms
+Dec 09 21:40:24 web-2 tiled[9120]: GET /terrain/9/271/168.png 200 41 ms
+Dec 09 21:40:48 web-2 systemd[1]: Starting certbot-renew.service - Renew the certificates...
+Dec 09 21:40:49 web-2 certbot[9188]: Certificate not yet due for renewal: tiles.example.com (expires on 2027-02-11)
+Dec 09 21:40:50 web-2 certbot[9188]: No renewals were attempted.
+Dec 09 21:40:50 web-2 systemd[1]: certbot-renew.service: Main process exited, code=exited, status=0/SUCCESS
+Dec 09 21:40:50 web-2 systemd[1]: certbot-renew.service: Deactivated successfully.
+Dec 09 21:40:50 web-2 systemd[1]: Finished certbot-renew.service - Renew the certificates.
+Dec 09 21:40:58 web-2 tiled[9120]: GET /streets/15/17424/10822.png 200 16 ms
+Dec 09 21:41:16 web-2 tiled[9120]: cache: 212 tiles written in the last minute
+Dec 09 21:41:22 web-2 sshd[8790]: pam_unix(sshd:session): session closed for user deploy

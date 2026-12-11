@@ -1,0 +1,79 @@
+// Renders the comment thread under an article and wires the reply form.
+// Plain DOM, no framework; loaded as a module by article.html.
+
+const thread = document.querySelector('#comment-thread');
+const form = document.querySelector('#reply-form');
+const counter = document.querySelector('#comment-count');
+
+function formatDate(iso) {
+  const date = new Date(iso);
+  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function commentElement(comment) {
+  const item = document.createElement('li');
+  item.className = comment.pinned === true ? 'comment pinned' : 'comment';
+  item.dataset.commentId = String(comment.id);
+  item.innerHTML =
+    '<header><strong>' + comment.author + '</strong> <time>' + formatDate(comment.createdAt) + '</time></header>' +
+    '<p>' + comment.body + '</p>';
+  if (comment.replies.length > 0) {
+    const list = document.createElement('ol');
+    list.className = 'replies';
+    for (const reply of comment.replies) {
+      list.appendChild(commentElement(reply));
+    }
+    item.appendChild(list);
+  }
+  return item;
+}
+
+function countAll(comments) {
+  return comments.reduce((total, comment) => total + 1 + countAll(comment.replies), 0);
+}
+
+function render(comments) {
+  thread.replaceChildren(...comments.map(commentElement));
+  const total = countAll(comments);
+  counter.textContent = total === 1 ? '1 comment' : `${total} comments`;
+}
+
+async function load() {
+  const articleId = thread.dataset.articleId;
+  const response = await fetch(`/api/articles/${encodeURIComponent(articleId)}/comments`);
+  if (response.status !== 200) {
+    counter.textContent = 'Comments are not available right now.';
+    return;
+  }
+  render(await response.json());
+}
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const field = form.elements.namedItem('body');
+  const body = field.value.trim();
+  if (body.length === 0) {
+    field.focus();
+    return;
+  }
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const response = await fetch(form.action, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body, parentId: form.dataset.parentId || null }),
+    });
+    if (response.status === 201) {
+      field.value = '';
+      await load();
+    } else {
+      // TODO: show the validation message of the server instead of this fixed text
+      counter.textContent = 'Your comment could not be saved.';
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
+load();

@@ -1,0 +1,50 @@
+# /etc/systemd/system/archive-uploader.service
+#
+# Ships finished recordings from the local spool to object storage.
+# Started by archive-uploader.path when a file lands in the spool, and by the
+# nightly timer as a safety net. It exits by itself when the spool is empty.
+
+[Unit]
+Description=Upload finished recordings to object storage
+Documentation=https://docs.example.org/recorder/uploader
+After=network-online.target
+Wants=network-online.target
+ConditionPathExistsGlob=/var/spool/recorder/done/*.mkv
+
+[Service]
+Type=exec
+User=recorder
+Group=recorder
+Environment=LOG_LEVEL=info
+# Uncomment for one run when an upload hangs, then put it back:
+#Environment=LOG_LEVEL=debug
+Environment=UPLOAD_PARALLEL=3
+Environment=UPLOAD_PART_SIZE_MB=64
+EnvironmentFile=-/etc/recorder/uploader.env
+ExecStart=/usr/local/bin/archive-uploader --spool /var/spool/recorder/done --bucket recordings-eu --delete-after-verify
+
+# No automatic restart policy here: the path unit starts the next run when
+# new files arrive. The pause below only spaces out those triggered runs.
+RestartSec=20
+TimeoutStartSec=30
+TimeoutStopSec=5min
+Nice=10
+IOSchedulingClass=idle
+MemoryHigh=512M
+
+# Sandbox: the uploader reads the spool, deletes what it has verified and
+# talks to the storage endpoint. It needs nothing else from the host.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/spool/recorder
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

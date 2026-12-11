@@ -1,0 +1,78 @@
+diff --git a/pom.xml b/pom.xml
+index b17c9e0..4f02d6a 100644
+--- a/pom.xml
++++ b/pom.xml
+@@ -41,8 +41,8 @@
+     <dependency>
+       <groupId>com.fasterxml.jackson.core</groupId>
+       <artifactId>jackson-databind</artifactId>
+-      <version>2.17.0</version>
++      <version>2.17.2</version>
+     </dependency>
+     <dependency>
+       <groupId>org.postgresql</groupId>
+       <artifactId>postgresql</artifactId>
+diff --git a/src/main/java/com/example/orders/OrderService.java b/src/main/java/com/example/orders/OrderService.java
+index 6d2e7a1..0b93c58 100644
+--- a/src/main/java/com/example/orders/OrderService.java
++++ b/src/main/java/com/example/orders/OrderService.java
+@@ -3,10 +3,9 @@ package com.example.orders;
+ import java.math.BigDecimal;
+ import java.math.RoundingMode;
+ import java.util.List;
+ 
+ import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
+-import org.springframework.dao.DataAccessException;
+ import org.springframework.stereotype.Service;
+ 
+ @Service
+@@ -31,25 +30,27 @@ public class OrderService {
+     }
+ 
+     public OrderSummary summarize(long orderId) {
+-        Order order;
+-        try {
+-            order = orders.findById(orderId);
+-        } catch (DataAccessException e) {
+-            log.error("order {} cannot be read", orderId, e);
+-            throw new OrderUnavailableException(orderId, e);
+-        }
++        Order order = orders.findById(orderId);
+         if (order == null) {
+             throw new OrderNotFoundException(orderId);
+         }
+         BigDecimal total = BigDecimal.ZERO;
+         for (OrderLine line : order.getLines()) {
+             total = total.add(line.getUnitPrice().multiply(BigDecimal.valueOf(line.getQuantity())));
+         }
+-        if (order.getDiscountPercent() > 0) {
+-            total = total.subtract(total.multiply(BigDecimal.valueOf(order.getDiscountPercent())).divide(BigDecimal.valueOf(100)));
+-        }
+-        return new OrderSummary(order.getId(), order.getLines().size(), total);
++        BigDecimal discount = discountOf(total, order.getDiscountPercent());
++        return new OrderSummary(order.getId(), order.getLines().size(), total.subtract(discount), discount);
+     }
++
++    /** The discount in the currency of the order, rounded to cents the way the invoices round it. */
++    static BigDecimal discountOf(BigDecimal total, int percent) {
++        if (percent <= 0) {
++            return BigDecimal.ZERO.setScale(2);
++        }
++        BigDecimal discount = total.multiply(BigDecimal.valueOf(percent)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_EVEN);
++        System.out.println("total=" + total + " percent=" + percent + " discount=" + discount);
++        return discount;
++    }
+ 
+     public List<OrderSummary> summarizeAll(List<Long> orderIds) {
+         return orderIds.stream().map(this::summarize).toList();
+diff --git a/src/main/java/com/example/orders/OrderSummary.java b/src/main/java/com/example/orders/OrderSummary.java
+index 2e8f1b3..a70c9d4 100644
+--- a/src/main/java/com/example/orders/OrderSummary.java
++++ b/src/main/java/com/example/orders/OrderSummary.java
+@@ -4,4 +4,4 @@ import java.math.BigDecimal;
+ 
+ /** What the order list shows of one order. */
+-public record OrderSummary(long orderId, int lines, BigDecimal total) {
++public record OrderSummary(long orderId, int lines, BigDecimal total, BigDecimal discount) {
+ }

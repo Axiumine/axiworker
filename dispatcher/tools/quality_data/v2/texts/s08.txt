@@ -1,0 +1,39 @@
+$ migrate --env production up
+migrate 1.9.2 (driver: postgres)   database: appdb at db-primary.example.com:5432   schema: public
+preflight: server version 16.4, role migrator, replication lag 0.3 s (limit 10 s): ok
+preflight: last base backup finished 2026-11-20 01:12 UTC (limit: not older than 24 h): ok
+preflight: table schema_migrations: 57 rows, checksums of the applied files match
+dry run on staging (2026-11-19 16:40 UTC): 5 of 5 pending migrations applied, 0 errors
+lock: acquiring advisory lock 7421
+lock: waiting, held by backend 18830 (4.0 s)
+lock: acquired after 4.2 s
+current version: 0057_orders_archive_flag
+pending: 0058_users_email_idx, 0059_orders_created_at_idx, 0060_users_email_unique, 0061_drop_users_legacy_login, 0062_sessions_partitioning
+
+== 0058_users_email_idx: migrating ==
+-- execute("CREATE INDEX CONCURRENTLY users_email_idx ON users (lower(email))")
+   -> 38.7 s
+== 0058_users_email_idx: migrated (38.9 s) ==
+
+== 0059_orders_created_at_idx: migrating ==
+-- execute("SET lock_timeout = '5s'")
+   -> 0.0 s
+-- execute("CREATE INDEX CONCURRENTLY orders_created_at_idx ON orders (created_at)")
+   -> 192.4 s
+   notice: the statement ran longer than the slow threshold of 120 s
+== 0059_orders_created_at_idx: migrated (192.6 s) ==
+
+== 0060_users_email_unique: migrating ==
+-- execute("ALTER TABLE users ADD CONSTRAINT users_email_key UNIQUE (email)")
+   ERROR:  could not create unique index "users_email_key"
+   DETAIL:  Key (email)=(pat.lee@example.com) is duplicated.
+   SQLSTATE: 23505
+== 0060_users_email_unique: FAILED after 6.1 s, transaction rolled back ==
+
+hint: 14 email values occur more than once in users (SELECT email FROM users GROUP BY email HAVING count(*) > 1)
+hint: 0058_users_email_idx indexes lower(email) and is not unique: it did not catch them
+
+not run: 0061_drop_users_legacy_login, 0062_sessions_partitioning
+lock: released advisory lock 7421
+current version: 0059_orders_created_at_idx
+result: 2 applied, 1 failed, 2 not run (exit status 1, 4m 2s)

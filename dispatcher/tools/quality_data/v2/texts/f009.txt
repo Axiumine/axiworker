@@ -1,0 +1,202 @@
+# /etc/nginx/conf.d/sites.conf
+# Virtual hosts of the office web server: the wiki, the partner upload
+# endpoint, the build artifacts, the shared font and icon host and the old
+# webmail name. Shared TLS defaults come first; a server block may narrow them.
+
+ssl_session_cache   shared:office_tls:20m;
+ssl_session_timeout 4h;
+ssl_session_tickets off;
+
+# The partner upload clients are embedded devices from 2014 that cannot be
+# updated in the field. Until the last of them is replaced (planned for the
+# third quarter) the old protocol versions stay enabled for every host that
+# does not set its own list.
+ssl_protocols TLSv1 TLSv1.1 TLSv1.2;
+ssl_ciphers   ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:AES128-SHA;
+ssl_prefer_server_ciphers on;
+
+# Access log with timings, shared by all hosts below.
+log_format office '$remote_addr - $remote_user [$time_local] "$request" '
+                  '$status $body_bytes_sent "$http_referer" '
+                  '"$http_user_agent" rt=$request_time host=$host';
+
+# Enable only while chasing a rewrite problem, it fills the disk in a day.
+#error_log /var/log/nginx/rewrite_debug.log debug;
+error_log /var/log/nginx/error.log warn;
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+# ---------------------------------------------------------------- wiki
+server {
+    listen 443 ssl;
+    server_name wiki.example.com;
+
+    ssl_certificate     /etc/ssl/office/wiki.example.com.crt;
+    ssl_certificate_key /etc/ssl/office/wiki.example.com.key;
+    # Browsers only: no reason to keep the old versions here.
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    access_log /var/log/nginx/wiki_access.log office;
+    client_max_body_size 25m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    location /socket {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 1h;
+    }
+
+    location /uploads/ {
+        alias /srv/wiki/uploads/;
+        autoindex off;
+        expires 7d;
+    }
+}
+
+# ---------------------------------------------------------------- partner uploads
+server {
+    listen 443 ssl;
+    server_name upload.partners.example.com;
+
+    ssl_certificate     /etc/ssl/office/upload.partners.example.com.crt;
+    ssl_certificate_key /etc/ssl/office/upload.partners.example.com.key;
+    # No ssl_protocols here on purpose: the devices need the shared list.
+
+    ssl_client_certificate /etc/ssl/office/partner-devices-ca.crt;
+    ssl_verify_client on;
+    ssl_verify_depth 2;
+
+    access_log /var/log/nginx/partner_access.log office;
+
+    client_max_body_size 200m;
+    client_body_temp_path /var/spool/nginx/partner_body 1 2;
+    client_body_timeout 120s;
+
+    location = /v2/batch {
+        limit_except POST { deny all; }
+        proxy_pass http://127.0.0.1:7410;
+        proxy_request_buffering off;
+        proxy_set_header X-Device-Serial $ssl_client_s_dn_cn;
+        proxy_set_header X-Device-Verify $ssl_client_verify;
+        proxy_read_timeout 300s;
+    }
+
+    location = /v2/status {
+        proxy_pass http://127.0.0.1:7410;
+        add_header Access-Control-Allow-Origin "https://portal.partners.example.com";
+        add_header Access-Control-Allow-Methods "GET";
+    }
+
+    location / {
+        return 403;
+    }
+}
+
+# ---------------------------------------------------------------- build artifacts
+server {
+    listen 443 ssl;
+    server_name builds.example.com;
+
+    ssl_certificate     /etc/ssl/office/builds.example.com.crt;
+    ssl_certificate_key /etc/ssl/office/builds.example.com.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    root /srv/builds;
+    access_log /var/log/nginx/builds_access.log office;
+
+    auth_basic           "Build artifacts";
+    auth_basic_user_file /etc/nginx/htpasswd.builds;
+
+    # Listings would expose customer names in the folder names: keep them off
+    # and let the build dashboard link to the files.
+    location /nightly/ {
+        autoindex off;
+        try_files $uri =404;
+        limit_rate 10m;
+    }
+
+    location /symbols/ {
+        allow 198.51.100.0/24;
+        deny all;
+        try_files $uri =404;
+    }
+}
+
+# ---------------------------------------------------------------- old webmail name
+server {
+    listen 443 ssl;
+    server_name webmail.example.com mail.example.com;
+
+    ssl_certificate     /etc/ssl/office/webmail.example.com.crt;
+    ssl_certificate_key /etc/ssl/office/webmail.example.com.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # The mail service moved to the hosted suite; keep the bookmarks alive.
+    location / {
+        return 302 https://suite.example.com/mail$request_uri;
+    }
+}
+
+# ---------------------------------------------------------------- fonts and icons
+server {
+    listen 443 ssl;
+    server_name static.example.com;
+
+    ssl_certificate     /etc/ssl/office/static.example.com.crt;
+    ssl_certificate_key /etc/ssl/office/static.example.com.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    root /srv/static;
+    access_log /var/log/nginx/static_access.log office buffer=32k;
+
+    gzip on;
+    gzip_types text/css application/javascript image/svg+xml;
+    gzip_min_length 1024;
+
+    location ~* \.(woff2?|ttf|otf|eot)$ {
+        # Fonts are loaded by pages of every internal and customer site.
+        add_header Access-Control-Allow-Origin *;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        types {
+            font/woff2 woff2;
+            font/woff  woff;
+            font/ttf   ttf;
+            font/otf   otf;
+            application/vnd.ms-fontobject eot;
+        }
+    }
+
+    location /icons/ {
+        add_header Cache-Control "public, max-age=604800";
+        try_files $uri =404;
+    }
+
+    location / {
+        return 404;
+    }
+}
+
+# Plain HTTP: redirect every known name, drop the rest.
+server {
+    listen 80;
+    server_name wiki.example.com static.example.com builds.example.com webmail.example.com mail.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}

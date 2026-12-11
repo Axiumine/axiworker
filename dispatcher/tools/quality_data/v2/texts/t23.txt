@@ -1,0 +1,58 @@
+-- schema of the "fleet" database (migration level 0062)
+
+CREATE TABLE vehicle (
+    id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    vin           char(17) NOT NULL UNIQUE,
+    plate         varchar(12),
+    model_id      integer NOT NULL REFERENCES model (id),
+    depot_id      integer REFERENCES depot (id) ON DELETE SET NULL,
+    in_service_on date NOT NULL,
+    retired_on    date,
+    odometer_km   integer NOT NULL DEFAULT 0 CHECK (odometer_km >= 0),
+    status        varchar(16) NOT NULL DEFAULT 'active'
+                  CHECK (status IN ('active', 'workshop', 'reserve', 'retired'))
+);
+
+CREATE TABLE model (
+    id            integer PRIMARY KEY,
+    maker         varchar(40) NOT NULL,
+    label         varchar(80) NOT NULL,
+    seats         smallint NOT NULL CHECK (seats BETWEEN 1 AND 90),
+    battery_kwh   numeric(6,1),
+    service_every_km integer NOT NULL DEFAULT 30000
+);
+
+CREATE TABLE depot (
+    id            integer PRIMARY KEY,
+    name          varchar(60) NOT NULL UNIQUE,
+    city          varchar(50) NOT NULL,
+    capacity      smallint NOT NULL,
+    opened_on     date
+);
+
+CREATE TABLE trip (
+    id            bigint GENERATED ALWAYS AS IDENTITY,
+    vehicle_id    bigint NOT NULL REFERENCES vehicle (id),
+    driver_id     integer NOT NULL,
+    started_at    timestamptz NOT NULL,
+    ended_at      timestamptz,
+    distance_km   numeric(7,2),
+    energy_kwh    numeric(7,2),
+    PRIMARY KEY (id, started_at)
+) PARTITION BY RANGE (started_at);
+
+CREATE TABLE workshop_visit (
+    id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    vehicle_id    bigint NOT NULL REFERENCES vehicle (id) ON DELETE CASCADE,
+    opened_at     timestamptz NOT NULL DEFAULT now(),
+    closed_at     timestamptz,
+    reason        varchar(200) NOT NULL,
+    cost_cents    bigint CHECK (cost_cents >= 0)
+);
+
+CREATE INDEX vehicle_depot_idx ON vehicle (depot_id) WHERE retired_on IS NULL;
+CREATE INDEX trip_vehicle_started_idx ON trip (vehicle_id, started_at DESC);
+CREATE INDEX workshop_open_idx ON workshop_visit (vehicle_id) WHERE closed_at IS NULL;
+
+COMMENT ON COLUMN trip.driver_id IS 'id in the HR system; no table here on purpose';
+COMMENT ON COLUMN model.battery_kwh IS 'NULL for combustion models';

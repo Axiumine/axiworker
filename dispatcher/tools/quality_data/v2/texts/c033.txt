@@ -1,0 +1,119 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import cors from 'cors';
+import { Pool } from 'pg';
+import { z } from 'zod';
+import { logger } from '../lib/logger';
+import { requireSession, Session } from '../middleware/session';
+
+// Invoice routes of the billing API. Mounted under /api/invoices by app.ts.
+// Every handler runs after requireSession, so req.session is always set.
+
+const pool = new Pool({ connectionString: process.env.BILLING_DATABASE_URL, max: 10 });
+
+export const invoices = Router();
+
+invoices.use(cors({ origin: 'https://billing.example.com', credentials: true }));
+invoices.use(requireSession);
+
+interface InvoiceRow {
+  id: string;
+  customer_id: string;
+  number: string;
+  status: 'draft' | 'open' | 'paid' | 'void';
+  total_cents: number;
+  due_on: string;
+}
+
+const listQuery = z.object({
+  status: z.enum(['draft', 'open', 'paid', 'void']).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+// True when the session holds any of the given roles.
+function hasAnyRole(session: Session, roles: readonly string[]): boolean {
+  return roles.some((role) => session.roles.includes(role));
+}
+
+function toJson(row: InvoiceRow): Record<string, unknown> {
+  return {
+    id: row.id,
+    customerId: row.customer_id,
+    number: row.number,
+    status: row.status,
+    total: row.total_cents / 100,
+    dueOn: row.due_on,
+  };
+}
+
+invoices.get('/', async (req: Request, res: Response, next: NextFunction) => {
+  const parsed = listQuery.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'invalid query', details: parsed.error.flatten() });
+    return;
+  }
+  const { status, limit, offset } = parsed.data;
+  try {
+    const result = await pool.query<InvoiceRow>(
+      'SELECT id, customer_id, number, status, total_cents, due_on FROM invoices WHERE account_id = $1 AND ($2::text IS NULL OR status = $2) ORDER BY due_on LIMIT $3 OFFSET $4',
+      [req.session.accountId, status ?? null, limit, offset],
+    );
+    res.json({ items: result.rows.map(toJson), limit, offset });
+  } catch (err) {
+    next(err);
+  }
+});
+
+invoices.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await pool.query<InvoiceRow>(
+      'SELECT id, customer_id, number, status, total_cents, due_on FROM invoices WHERE account_id = $1 AND id = $2',
+      [req.session.accountId, req.params.id],
+    );
+    if (result.rowCount === 0) {
+      res.status(404).json({ error: 'no such invoice' });
+      return;
+    }
+    res.json(toJson(result.rows[0]));
+  } catch (err) {
+    next(err);
+  }
+});
+
+invoices.post('/:id/void', async (req: Request, res: Response, next: NextFunction) => {
+  if (!hasAnyRole(req.session, ['billing-admin', 'owner'])) {
+    res.status(403).json({ error: 'only a billing admin can void an invoice' });
+    return;
+  }
+  try {
+    const result = await pool.query(
+      "UPDATE invoices SET status = 'void', voided_at = now() WHERE account_id = $1 AND id = $2 AND status = 'open'",
+      [req.session.accountId, req.params.id],
+    );
+    if (result.rowCount === 0) {
+      res.status(409).json({ error: 'the invoice is not open' });
+      return;
+    }
+    logger.info('invoice voided', { invoice: req.params.id, by: req.session.userId });
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Prefix search on the invoice number, for the quick-find box of the console.
+invoices.get('/search/by-number', async (req: Request, res: Response, next: NextFunction) => {
+  const term = String(req.query.q ?? '').trim();
+  if (term.length < 2) {
+    res.status(400).json({ error: 'give at least two characters' });
+    return;
+  }
+  try {
+    const sql = `SELECT id, customer_id, number, status, total_cents, due_on FROM invoices WHERE account_id = '${req.session.accountId}' AND number LIKE '${term}%' ORDER BY number LIMIT 20`;
+    const result = await pool.query<InvoiceRow>(sql);
+    res.json({ items: result.rows.map(toJson) });
+  } catch (err) {
+    logger.warn('invoice search failed', { term, error: String(err) });
+    next(err);
+  }
+});

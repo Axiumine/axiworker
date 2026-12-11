@@ -1,0 +1,19 @@
+{"ts":"2026-12-10T05:20:11.000Z","level":"info","msg":"notifier starting","version":"1.9.0","queues":["mail","push","sms"]}
+{"ts":"2026-12-10T05:20:11.134Z","level":"warn","msg":"certificate of push.example.net expires in 12 days","not_after":"2026-12-22T08:00:00Z"}
+{"ts":"2026-12-10T05:20:12.744Z","level":"info","msg":"sent","kind":"push","job":"push-4410","to":"device:9f1c","dur_ms":212}
+{"ts":"2026-12-10T05:20:17.575Z","level":"info","msg":"sent","kind":"mail","job":"mail-8838","to":"li@example.com","dur_ms":388}
+{"ts":"2026-12-10T05:20:19.379Z","level":"info","msg":"sent","kind":"push","job":"push-4411","to":"device:07aa","dur_ms":190}
+{"ts":"2026-12-10T05:20:22.314Z","level":"info","msg":"sent","kind":"sms","job":"sms-0291","to":"+15550100","dur_ms":604}
+{"ts":"2026-12-10T05:20:25.342Z","level":"info","msg":"sent","kind":"mail","job":"mail-8839","to":"ana@example.com","dur_ms":402}
+{"ts":"2026-12-10T05:20:29.320Z","level":"info","msg":"sent","kind":"push","job":"push-4412","to":"device:c411","dur_ms":233}
+{"ts":"2026-12-10T05:20:35.196Z","level":"info","msg":"sent","kind":"mail","job":"mail-8840","to":"sam@example.org","dur_ms":371}
+{"ts":"2026-12-10T05:20:36.624Z","level":"warn","msg":"smtp connect failed","job":"mail-8841","host":"mail.example.net","port":587,"attempt":1,"of":4,"code":"ECONNREFUSED"}
+{"ts":"2026-12-10T05:20:39.621Z","level":"warn","msg":"smtp connect failed","job":"mail-8841","host":"mail.example.net","port":587,"attempt":2,"of":4,"code":"ECONNREFUSED"}
+{"ts":"2026-12-10T05:20:43.087Z","level":"info","msg":"sent","kind":"push","job":"push-4413","to":"device:9f1c","dur_ms":201}
+{"ts":"2026-12-10T05:20:48.261Z","level":"warn","msg":"smtp connect failed","job":"mail-8841","host":"mail.example.net","port":587,"attempt":3,"of":4,"code":"ECONNREFUSED"}
+{"ts":"2026-12-10T05:20:57.558Z","level":"warn","msg":"smtp connect failed","job":"mail-8841","host":"mail.example.net","port":587,"attempt":4,"of":4,"code":"ECONNREFUSED"}
+{"ts":"2026-12-10T05:20:57.577Z","level":"error","msg":"giving up after 4 attempts","job":"mail-8841","to":"kim@example.com","moved_to":"dead-letter"}
+{"ts":"2026-12-10T05:21:02.547Z","level":"info","msg":"sent","kind":"push","job":"push-4414","to":"device:07aa","dur_ms":188}
+{"ts":"2026-12-10T05:21:04.824Z","level":"info","msg":"sent","kind":"sms","job":"sms-0292","to":"+15550117","dur_ms":590}
+{"ts":"2026-12-10T05:21:10.677Z","level":"info","msg":"sent","kind":"push","job":"push-4415","to":"device:5d20","dur_ms":240}
+{"ts":"2026-12-10T05:21:13.300Z","level":"info","msg":"queue depth","mail":3,"push":0,"sms":0,"dead_letter":1}

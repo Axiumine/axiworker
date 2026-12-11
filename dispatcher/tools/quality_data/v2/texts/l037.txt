@@ -1,0 +1,23 @@
+12:12:40.061 INFO  proxy: listening on 127.0.0.1:8100, upstream http://127.0.0.1:8101, upstream_timeout=120s, queue limit 64
+12:14:07.833 INFO  proxy: id=7f3a01 POST /v1/chat/completions -> 200 queued=0.002s took=1.841s model=small
+12:14:11.935 INFO  proxy: id=7f3a02 POST /v1/embeddings -> 200 queued=0.001s took=0.118s model=embed
+12:14:13.150 INFO  proxy: id=7f3a03 POST /v1/chat/completions -> 200 queued=0.412s took=2.204s model=small
+12:14:18.101 INFO  proxy: id=7f3a04 POST /v1/chat/completions -> 200 queued=0.003s took=4.980s model=small
+12:14:24.333 INFO  proxy: id=7f3a05 POST /v1/embeddings -> 200 queued=0.001s took=0.094s model=embed
+12:14:26.113 INFO  proxy: id=7f3a06 POST /v1/chat/completions -> 200 queued=1.204s took=3.118s model=small
+12:14:28.221 INFO  proxy: id=7f3a07 POST /v1/chat/completions -> 400 queued=0.000s took=0.001s model=small err="max_tokens must be a positive number"
+12:14:30.902 INFO  proxy: id=7f3a08 POST /v1/chat/completions -> 200 queued=0.004s took=1.612s model=small
+12:14:38.528 INFO  proxy: queue: 0 waiting, 1 running, 8 served
+12:14:44.866 INFO  proxy: id=7f3a09 POST /v1/chat/completions -> 200 queued=0.002s took=9.412s model=large
+12:14:46.015 INFO  proxy: id=7f3a0a POST /v1/embeddings -> 200 queued=0.001s took=0.102s model=embed
+12:14:49.853 INFO  proxy: id=7f3a0b POST /v1/chat/completions -> 200 queued=6.118s took=8.004s model=small
+12:14:54.837 INFO  proxy: id=7f3a0c POST /v1/chat/completions -> 200 queued=0.003s took=2.240s model=small
+12:14:58.263 INFO  proxy: id=7f3a0d POST /v1/chat/completions -> 200 queued=60.0s took=62.118s model=large
+12:15:03.120 INFO  proxy: id=7f3a0e POST /v1/embeddings -> 200 queued=0.002s took=0.111s model=embed
+12:15:10.414 INFO  proxy: id=7f3a0f POST /v1/chat/completions -> 200 queued=0.004s took=1.004s model=small
+12:15:20.702 WARN  proxy: upstream closed the connection while id=7f3a10 was running
+12:15:20.719 INFO  proxy: id=7f3a10 POST /v1/chat/completions -> 502 queued=0.003s took=0.412s model=small err="upstream closed the connection"
+12:15:27.281 INFO  proxy: id=7f3a11 POST /v1/chat/completions -> 200 queued=0.002s took=1.920s model=small
+12:15:33.797 INFO  proxy: id=7f3a12 POST /v1/embeddings -> 200 queued=0.001s took=0.099s model=embed
+12:15:35.336 INFO  proxy: id=7f3a13 POST /v1/chat/completions -> 200 queued=0.211s took=2.811s model=small
+12:15:40.230 INFO  proxy: queue: 0 waiting, 0 running, 19 served

@@ -1,0 +1,30 @@
+Throughput benchmark of the message broker "relay", build 0.18.2
+Run date: 2026-09-17   Host: 16 cores, 64 GB RAM, NVMe   Clients on a second host over 25 G
+
+Method: every row is the median of 5 runs of 120 s after a warm-up of 30 s.
+Message size 1 KiB unless the row says otherwise. Durable topics fsync every 10 ms.
+
+| Scenario                 | Producers | Consumers | Topics | Msg/s in | Msg/s out | p50 ms | p99 ms | CPU % |
+|--------------------------|-----------|-----------|--------|----------|-----------|--------|--------|-------|
+| fan-in, in memory        | 64        | 1         | 1      | 812,400  | 811,900   | 0.6    | 3.9    | 71    |
+| fan-in, durable          | 64        | 1         | 1      | 301,700  | 301,650   | 1.9    | 11.2   | 64    |
+| fan-out, in memory       | 1         | 64        | 1      | 118,300  | 7,570,000 | 0.4    | 2.7    | 83    |
+| fan-out, durable         | 1         | 64        | 1      | 97,900   | 6,260,000 | 0.9    | 6.4    | 80    |
+| many topics, in memory   | 32        | 32        | 1,000  | 655,000  | 654,200   | 0.8    | 5.1    | 77    |
+| many topics, durable     | 32        | 32        | 1,000  | 188,500  | 188,400   | 3.2    | 24.8   | 69    |
+| large messages (64 KiB)  | 16        | 16        | 8      | 41,300   | 41,300    | 2.4    | 14.0   | 58    |
+| slow consumer            | 8         | 8         | 1      | 240,000  | 96,000    | 0.7    | 880.0  | 40    |
+
+Observations
+- Durable fan-in is limited by the fsync interval, not by the CPU: with 5 ms
+  the rate fell to 262,000 msg/s and the p99 to 7.8 ms.
+- In "slow consumer" one of the 8 consumers reads at 1,000 msg/s. The broker
+  holds back the others on the same topic; the p99 is the price. Per-consumer
+  queues (planned for 0.19) should remove this.
+- Memory stayed under 9 GB in every scenario but "many topics, durable",
+  which peaked at 21 GB.
+- Compared with build 0.17.5 the in-memory fan-in is faster; we did not
+  rerun the other scenarios on the old build.
+
+Out of scope of this run: clusters of more than one node, and messages
+above 64 KiB.

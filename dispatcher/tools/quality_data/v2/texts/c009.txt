@@ -1,0 +1,92 @@
+//! logstat: counts the requests of an access log by status class and prints
+//! the slowest paths.
+#![forbid(unsafe_code)]
+
+use std::collections::HashMap;
+use std::env;
+use std::fs::File;
+use std::io::{self, BufRead, BufReader};
+use std::process;
+
+/// One parsed line.
+struct Entry {
+    status: u16,
+    bytes: u64,
+    seconds: f64,
+    path: String,
+}
+
+#[derive(Default)]
+struct Stats {
+    total: u64,
+    skipped: u64,
+    by_class: [u64; 6],
+    bytes: u64,
+    slowest: HashMap<String, f64>,
+}
+
+/// Parses a line in the combined format with the request time appended:
+/// `ADDR - USER [DATE ZONE] "METHOD PATH PROTO" STATUS BYTES SECONDS`.
+fn parse(line: &str) -> Option<Entry> {
+    let parts: Vec<&str> = line.split_whitespace().collect();
+    if parts.len() < 10 {
+        return None;
+    }
+    let status: u16 = parts[8].parse().unwrap();
+    let bytes = parts[9].parse::<u64>().unwrap_or(0);
+    let seconds = parts.get(10).and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0);
+    Some(Entry { status, bytes, seconds, path: parts[6].to_string() })
+}
+
+fn add(stats: &mut Stats, entry: Entry) {
+    stats.total += 1;
+    stats.bytes += entry.bytes;
+    let class = usize::from(entry.status / 100).min(5);
+    stats.by_class[class] += 1;
+    let worst = stats.slowest.entry(entry.path).or_insert(0.0);
+    if entry.seconds > *worst {
+        *worst = entry.seconds;
+    }
+}
+
+fn read_log(path: &str) -> io::Result<Stats> {
+    let mut stats = Stats::default();
+    let reader = BufReader::new(File::open(path)?);
+    for line in reader.lines() {
+        let line = line?;
+        match parse(&line) {
+            Some(entry) => add(&mut stats, entry),
+            None => stats.skipped += 1,
+        }
+    }
+    Ok(stats)
+}
+
+fn report(stats: &Stats, top: usize) {
+    println!("requests: {}  bytes: {}  skipped lines: {}", stats.total, stats.bytes, stats.skipped);
+    for class in 1..=5 {
+        println!("  {}xx: {}", class, stats.by_class[class]);
+    }
+    let mut slow: Vec<(&String, &f64)> = stats.slowest.iter().collect();
+    slow.sort_by(|a, b| b.1.total_cmp(a.1));
+    println!("slowest paths:");
+    for (path, seconds) in slow.into_iter().take(top) {
+        println!("  {seconds:8.3}s  {path}");
+    }
+}
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    if args.len() < 2 {
+        eprintln!("usage: logstat ACCESS_LOG [TOP_N]");
+        process::exit(2);
+    }
+    let top = args.get(2).and_then(|n| n.parse().ok()).unwrap_or(10);
+    match read_log(&args[1]) {
+        Ok(stats) => report(&stats, top),
+        Err(err) => {
+            eprintln!("logstat: {}: {}", args[1], err);
+            process::exit(1);
+        }
+    }
+}

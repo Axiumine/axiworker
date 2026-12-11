@@ -1,0 +1,96 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.7, pytest-8.3.3, pluggy-1.5.0 -- /srv/ci/venv/bin/python
+cachedir: .pytest_cache
+rootdir: /srv/ci/work/gatekeeper
+configfile: pyproject.toml
+plugins: timeout-2.3.1, cov-5.0.0
+baseline (branch main, previous run): 40 passed, 4 skipped
+collected 44 items
+
+tests/test_auth.py::test_token_required PASSED                                      [  2%]
+tests/test_auth.py::test_token_expired_is_rejected PASSED                           [  4%]
+tests/test_auth.py::test_unknown_client_is_rejected PASSED                          [  6%]
+tests/test_auth.py::test_key_rotation_keeps_old_key_for_grace_period PASSED         [  9%]
+tests/test_auth.py::test_constant_time_compare_is_used PASSED                       [ 11%]
+tests/test_auth.py::test_error_body_has_no_key PASSED                               [ 13%]
+tests/test_config.py::test_defaults PASSED                                          [ 15%]
+tests/test_config.py::test_env_overrides_file PASSED                                [ 18%]
+tests/test_config.py::test_unknown_key_is_an_error PASSED                           [ 20%]
+tests/test_config.py::test_reload_signal_reads_file_again SKIPPED (needs SIGHUP, not on this runner)[ 22%]
+tests/test_config.py::test_limits_are_integers PASSED                               [ 25%]
+tests/test_config.py::test_empty_file PASSED                                        [ 27%]
+tests/test_export.py::test_export_csv_header PASSED                                 [ 29%]
+tests/test_export.py::test_export_csv_escapes_newlines PASSED                       [ 31%]
+tests/test_export.py::test_export_csv_escapes_quotes ERROR                          [ 34%]
+tests/test_export.py::test_export_json_lines PASSED                                 [ 36%]
+tests/test_export.py::test_export_empty_range PASSED                                [ 38%]
+tests/test_export.py::test_export_rejects_future_dates PASSED                       [ 40%]
+tests/test_limits.py::test_per_client_limit PASSED                                  [ 43%]
+tests/test_limits.py::test_burst_then_refill PASSED                                 [ 45%]
+tests/test_limits.py::test_limit_error_names_the_client PASSED                      [ 47%]
+tests/test_limits.py::test_zero_limit_blocks_everything PASSED                      [ 50%]
+tests/test_limits.py::test_failed_requests_do_not_count PASSED                      [ 52%]
+tests/test_queue.py::test_queue_is_fifo_within_a_class PASSED                       [ 54%]
+tests/test_queue.py::test_queue_orders_classes PASSED                               [ 56%]
+tests/test_queue.py::test_queue_rejects_when_full FAILED                            [ 59%]
+tests/test_queue.py::test_queue_rejects_when_full_and_closed PASSED                 [ 61%]
+tests/test_queue.py::test_queue_accepts_after_drain PASSED                          [ 63%]
+tests/test_queue.py::test_queue_timeout_removes_the_entry PASSED                    [ 65%]
+tests/test_queue.py::test_queue_depth_metric PASSED                                 [ 68%]
+tests/test_queue.py::test_queue_wait_histogram SKIPPED (prometheus_client is not installed)[ 70%]
+tests/test_reload.py::test_reload_swaps_keys PASSED                                 [ 72%]
+tests/test_reload.py::test_reload_keeps_running_requests PASSED                     [ 75%]
+tests/test_reload.py::test_reload_keeps_waiting_requests FAILED                     [ 77%]
+tests/test_reload.py::test_reload_twice_is_idempotent PASSED                        [ 79%]
+tests/test_reload.py::test_reload_with_bad_file_keeps_old_config PASSED             [ 81%]
+tests/test_reload.py::test_reload_is_logged_once SKIPPED (needs SIGHUP, not on this runner)[ 84%]
+tests/test_router.py::test_route_by_class PASSED                                    [ 86%]
+tests/test_router.py::test_route_fallback PASSED                                    [ 88%]
+tests/test_router.py::test_route_unknown_class_is_400 PASSED                        [ 90%]
+tests/test_router.py::test_router_error_page_is_json PASSED                         [ 93%]
+tests/test_router.py::test_route_health PASSED                                      [ 95%]
+tests/test_router.py::test_route_metrics_needs_no_key PASSED                        [ 97%]
+tests/test_router.py::test_route_strips_trailing_slash SKIPPED (tracked in issue 212)[100%]
+
+==================================== ERRORS ====================================
+______________ ERROR at setup of test_export_csv_escapes_quotes ______________
+
+    @pytest.fixture
+    def quoted_rows():
+>       with open(FIXTURES / "sample_quotes.csv", newline="") as f:
+E       FileNotFoundError: [Errno 2] No such file or directory: '/srv/ci/work/gatekeeper/tests/fixtures/sample_quotes.csv'
+
+tests/test_export.py:21: FileNotFoundError
+=================================== FAILURES ===================================
+_________________________ test_queue_rejects_when_full _________________________
+
+client = <FlaskClient <Flask 'gatekeeper'>>, full_queue = <Queue depth=16 limit=16>
+
+    def test_queue_rejects_when_full(client, full_queue):
+        r = client.post("/v1/jobs", json={"class": 2})
+>       assert r.status_code == 429
+E       assert 503 == 429
+E        +  where 503 = <WrapperTestResponse streamed [503 SERVICE UNAVAILABLE]>.status_code
+
+tests/test_queue.py:88: AssertionError
+______________________ test_reload_keeps_waiting_requests ______________________
+
+app = <Flask 'gatekeeper'>, waiting = [<Entry id=1>, <Entry id=2>]
+
+    def test_reload_keeps_waiting_requests(app, waiting):
+        app.extensions["gate"].reload()
+>       assert waiting[0].meta["deadline"] > time.monotonic()
+E       KeyError: 'deadline'
+
+tests/test_reload.py:57: KeyError
+=============================== warnings summary ===============================
+tests/test_auth.py::test_key_rotation_keeps_old_key_for_grace_period
+  /srv/ci/work/gatekeeper/gatekeeper/keys.py:41: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version
+    now = datetime.datetime.utcnow()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_queue.py::test_queue_rejects_when_full - assert 503 == 429
+FAILED tests/test_reload.py::test_reload_keeps_waiting_requests - KeyError: 'deadline'
+ERROR tests/test_export.py::test_export_csv_escapes_quotes - FileNotFoundError: [Errno 2] No such file or directory: '/srv/ci/work/gatekeeper/tests/fixtures/sample_quotes.csv'
+============== 2 failed, 37 passed, 4 skipped, 1 warning, 1 error in 6.84s ==============

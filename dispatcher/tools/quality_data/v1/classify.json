@@ -1,0 +1,285 @@
+{
+ "version": "v1",
+ "note": "Answers were written before any model saw the items. Items are never changed after a model was scored on them: a change is a new version.",
+ "sets": [
+  {
+   "id": "commits",
+   "instruction": "This is the subject of a git commit, with its type removed. Which type is the commit?",
+   "labels": [
+    "feat",
+    "fix",
+    "docs",
+    "ci",
+    "refactor",
+    "chore"
+   ],
+   "items": [
+    {
+     "id": "k01",
+     "text": "trim trailing slashes of the URL with a loop, CodeQL js/polynomial-redos",
+     "label": "fix",
+     "source": "subject of commit e139d81 of this repository, type prefix removed"
+    },
+    {
+     "id": "k02",
+     "text": "npm package axiworker (CLI, MCP server, reminder hook), publish workflow, release guide",
+     "label": "feat",
+     "source": "subject of commit 5ad728a of this repository, type prefix removed"
+    },
+    {
+     "id": "k03",
+     "text": "the three queue classes in the prompt block, the CLI help and the README, chosen with --priority",
+     "label": "docs",
+     "source": "subject of commit 8d73de3 of this repository, type prefix removed"
+    },
+    {
+     "id": "k04",
+     "text": "axiworker command line (status, checklist, classify, summarize), default in the prompt block, MCP stays as the alternative",
+     "label": "feat",
+     "source": "subject of commit b788f96 of this repository, type prefix removed"
+    },
+    {
+     "id": "k05",
+     "text": "one name everywhere, Axiworker (metrics, units, files, MCP server, env vars, dashboard uids, docs)",
+     "label": "refactor",
+     "source": "subject of commit a4e1cfc of this repository, type prefix removed"
+    },
+    {
+     "id": "k06",
+     "text": "engine adapters (vLLM, SGLang, generic), localworker_engine_* series, ENGINE_KIND, dashboard for other engines",
+     "label": "feat",
+     "source": "subject of commit f77e117 of this repository, type prefix removed"
+    },
+    {
+     "id": "k07",
+     "text": "unique prompts per run and engine prompt cache off, so runs cannot speed each other up",
+     "label": "fix",
+     "source": "subject of commit 90fdf49 of this repository, type prefix removed"
+    },
+    {
+     "id": "k08",
+     "text": "optional parallel slots per queue (parallel 1..16, default 1), no bursts above 1, parallel gauge",
+     "label": "feat",
+     "source": "subject of commit 0c040b4 of this repository, type prefix removed"
+    },
+    {
+     "id": "k09",
+     "text": "why one slot, measured with 1, 2 and 4 slots",
+     "label": "docs",
+     "source": "subject of commit a9cc57c of this repository, type prefix removed"
+    },
+    {
+     "id": "k10",
+     "text": "VRAM per slot count, a real-GPU test for the script (opt-in), engine version read as the run-as user",
+     "label": "feat",
+     "source": "subject of commit 3177c77 of this repository, type prefix removed"
+    },
+    {
+     "id": "k11",
+     "text": "run shellcheck on every shell script in the pull request checks",
+     "label": "ci",
+     "source": "written for the test"
+    },
+    {
+     "id": "k12",
+     "text": "pin the promtool download to a release and verify its checksum in the workflow",
+     "label": "ci",
+     "source": "written for the test"
+    },
+    {
+     "id": "k13",
+     "text": "bump actions/checkout to 7.0.1",
+     "label": "chore",
+     "source": "written for the test"
+    },
+    {
+     "id": "k14",
+     "text": "remove an unused screenshot and sort .gitignore",
+     "label": "chore",
+     "source": "written for the test"
+    },
+    {
+     "id": "k15",
+     "text": "split the request parsing out of dispatcher.py into httpio.py, no behaviour change",
+     "label": "refactor",
+     "source": "written for the test"
+    },
+    {
+     "id": "k16",
+     "text": "a reload no longer drops the requests that wait in the queue",
+     "label": "fix",
+     "source": "written for the test"
+    }
+   ]
+  },
+  {
+   "id": "loglines",
+   "instruction": "This is one log line. What is the cause of the problem it reports?",
+   "labels": [
+    "out of memory",
+    "network",
+    "permission",
+    "disk full",
+    "no problem"
+   ],
+   "items": [
+    {
+     "id": "k17",
+     "text": "Nov 18 03:41:43 gpu1 llama-server[2211]: ggml_backend_cuda_buffer_type_alloc_buffer: allocating 5120.00 MiB on device 0: cudaMalloc failed: out of memory",
+     "label": "out of memory",
+     "source": "written for the test, in the formats of the dispatcher, systemd and common tools"
+    },
+    {
+     "id": "k18",
+     "text": "Nov 18 04:12:09 gpu1 kernel: Out of memory: Killed process 48211 (python3) total-vm:18234112kB, anon-rss:15922048kB, file-rss:0kB",
+     "label": "out of memory",
+     "source": "written for the test, in the formats of the dispatcher, systemd and common tools"
+    },
+    {
+     "id": "k19",
+     "text": "2026-11-18 02:14:09,512 WARNING dispatcher: queue LIGHT: upstream failure (connect): [Errno 111] Connection refused",
+     "label": "network",
+     "source": "written for the test, in the formats of the dispatcher, systemd and common tools"
+    },
+    {
+     "id": "k20",
+     "text": "curl: (6) Could not resolve host: db.example.com",
+     "label": "network",
+     "source": "written for the test, in the formats of the dispatcher, systemd and common tools"
+    },
+    {
+     "id": "k21",
+     "text": "2026-11-18 02:20:41,007 ERROR dispatcher: key file /etc/axiworker/key cannot be read (Permission denied): no keys from it",
+     "label": "permission",
+     "source": "written for the test, in the formats of the dispatcher, systemd and common tools"
+    },
+    {
+     "id": "k22",
+     "text": "install: cannot create regular file '/usr/local/bin/promtool': Permission denied",
+     "label": "permission",
+     "source": "written for the test, in the formats of the dispatcher, systemd and common tools"
+    },
+    {
+     "id": "k23",
+     "text": "axiworker_exporter: cannot write /var/lib/node_exporter/textfile/axiworker.prom.tmp: [Errno 28] No space left on device",
+     "label": "disk full",
+     "source": "written for the test, in the formats of the dispatcher, systemd and common tools"
+    },
+    {
+     "id": "k24",
+     "text": "psql: error: could not extend file \"base/16384/24601\": No space left on device",
+     "label": "disk full",
+     "source": "written for the test, in the formats of the dispatcher, systemd and common tools"
+    },
+    {
+     "id": "k25",
+     "text": "2026-11-18 02:10:03,221 INFO dispatcher: listening on 127.0.0.1:8090, queues: LIGHT",
+     "label": "no problem",
+     "source": "written for the test, in the formats of the dispatcher, systemd and common tools"
+    },
+    {
+     "id": "k26",
+     "text": "2026-11-18 02:11:47,880 INFO dispatcher: queue=LIGHT client=sess-7f3a prio=1 wait=0.002s service=1.204s status=200 outcome=served stream=0",
+     "label": "no problem",
+     "source": "written for the test, in the formats of the dispatcher, systemd and common tools"
+    },
+    {
+     "id": "k27",
+     "text": "torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.50 GiB. GPU 0 has a total capacity of 23.89 GiB of which 1.12 GiB is free.",
+     "label": "out of memory",
+     "source": "written for the test, in the formats of the dispatcher, systemd and common tools"
+    },
+    {
+     "id": "k28",
+     "text": "ssh: connect to host backup.example.com port 22: Connection timed out",
+     "label": "network",
+     "source": "written for the test, in the formats of the dispatcher, systemd and common tools"
+    }
+   ]
+  },
+  {
+   "id": "issues",
+   "instruction": "This is an issue opened on the project. What kind of issue is it?",
+   "labels": [
+    "bug",
+    "feature request",
+    "question",
+    "documentation"
+   ],
+   "items": [
+    {
+     "id": "k29",
+     "text": "Dispatcher answers 502 after a key reload\nAfter `systemctl reload` every request gets HTTP 502 until the unit is restarted. Before the reload the same requests worked. Version 0.3.0.",
+     "label": "bug",
+     "source": "written for the test"
+    },
+    {
+     "id": "k30",
+     "text": "Let a client set its own deadline per request\nIt would help batch jobs if a request could carry the number of seconds it may wait, instead of the default of its class.",
+     "label": "feature request",
+     "source": "written for the test"
+    },
+    {
+     "id": "k31",
+     "text": "Which GPU memory do I need for Bonsai-8B with 4 slots?\nI could not work it out from the tables. Is 8 GB enough, or does every slot need its own copy of the model?",
+     "label": "question",
+     "source": "written for the test"
+    },
+    {
+     "id": "k32",
+     "text": "install.md still names the old unit localworker-llm\nStep 4 of the install page says `systemctl status localworker-llm`, but the unit is called axiworker-llm since 0.3.0. The page should be updated.",
+     "label": "documentation",
+     "source": "written for the test"
+    },
+    {
+     "id": "k33",
+     "text": "local_checklist says yes for an empty file\nAn empty file comes back with the answer yes and an evidence quote that is not in the file. Expected: the file is skipped.",
+     "label": "bug",
+     "source": "written for the test"
+    },
+    {
+     "id": "k34",
+     "text": "Support Ollama as an engine in the exporter\nThe exporter has adapters for llama.cpp, vLLM and SGLang. Please add one for Ollama, so the dashboard works there too.",
+     "label": "feature request",
+     "source": "written for the test"
+    },
+    {
+     "id": "k35",
+     "text": "Can the dispatcher run on another machine than the model?\nIs that supported, and if so which address do I put as the upstream?",
+     "label": "question",
+     "source": "written for the test"
+    },
+    {
+     "id": "k36",
+     "text": "The README does not say where the key file must be\nThe quick start uses a key file, but no page says where it has to be or which file mode it needs. Please add that to the install page.",
+     "label": "documentation",
+     "source": "written for the test"
+    },
+    {
+     "id": "k37",
+     "text": "Exporter stops with KeyError when the engine has no slots endpoint\nThe traceback ends in KeyError: 'slots'. After that the metrics file is not written any more.",
+     "label": "bug",
+     "source": "written for the test"
+    },
+    {
+     "id": "k38",
+     "text": "A command that lists who waits in the queue\nI would like `axiworker status` to show the clients that wait right now and for how long.",
+     "label": "feature request",
+     "source": "written for the test"
+    },
+    {
+     "id": "k39",
+     "text": "How do I change the deadline of the batch class?\nI looked at the example configuration but I am not sure which key it is. Is it deadline_s?",
+     "label": "question",
+     "source": "written for the test"
+    },
+    {
+     "id": "k40",
+     "text": "Typo in docs/runbook.md: 'dispather'\nThe section 'Why one slot' spells dispatcher wrong twice.",
+     "label": "documentation",
+     "source": "written for the test"
+    }
+   ]
+  }
+ ]
+}

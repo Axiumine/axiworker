@@ -1,0 +1,135 @@
+/* statusd.c - answers "how is the queue" on a local TCP port.
+ *
+ * A client connects, gets one line of text and the connection is closed. The
+ * numbers come from the queue daemon over its unix socket; when the daemon
+ * does not answer, statusd tries again with a growing pause.
+ */
+#include <arpa/inet.h>
+#include <errno.h>
+#include <netinet/in.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <time.h>
+#include <unistd.h>
+
+#define LISTEN_ADDR "127.0.0.1"
+#define LISTEN_PORT 4410
+#define QUEUE_SOCKET "/run/queued/status.sock"
+#define MAX_TRIES 5
+
+static volatile sig_atomic_t stop;
+
+static void on_signal(int sig)
+{
+    (void)sig;
+    stop = 1;
+}
+
+static int listen_local(void)
+{
+    struct sockaddr_in addr;
+    int fd, on = 1;
+
+    fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0)
+        return -1;
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+    memset(&addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(LISTEN_PORT);
+    if (inet_pton(AF_INET, LISTEN_ADDR, &addr.sin_addr) != 1 ||
+        bind(fd, (struct sockaddr *)&addr, sizeof addr) != 0 || listen(fd, 16) != 0) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+/* Sleeps before try number n (1, 2, ...): 200 ms doubled each time, plus up
+ * to 250 ms picked at random so that several statusd do not knock together. */
+static void pause_before(int n)
+{
+    struct timespec ts;
+    long ms = (200L << (n - 1)) + rand() % 250;
+
+    ts.tv_sec = ms / 1000;
+    ts.tv_nsec = (ms % 1000) * 1000000L;
+    nanosleep(&ts, NULL);
+}
+
+/* Asks the queue daemon once. Fills line (len bytes) and returns 0, or -1. */
+static int ask_queue(char *line, size_t len)
+{
+    struct sockaddr_un addr;
+    ssize_t n;
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+
+    if (fd < 0)
+        return -1;
+    memset(&addr, 0, sizeof addr);
+    addr.sun_family = AF_UNIX;
+    snprintf(addr.sun_path, sizeof addr.sun_path, "%s", QUEUE_SOCKET);
+    if (connect(fd, (struct sockaddr *)&addr, sizeof addr) != 0 || write(fd, "STATUS\n", 7) != 7) {
+        close(fd);
+        return -1;
+    }
+    n = read(fd, line, len - 1);
+    close(fd);
+    if (n <= 0)
+        return -1;
+    line[n] = '\0';
+    line[strcspn(line, "\r\n")] = '\0';
+    return 0;
+}
+
+/* The line for a client: the answer of the daemon, or what went wrong. */
+static void status_line(char *out, size_t len)
+{
+    char answer[256];
+    int n;
+
+    for (n = 1; n <= MAX_TRIES; n++) {
+        if (ask_queue(answer, sizeof answer) == 0) {
+            snprintf(out, len, "ok %s tries=%d\n", answer, n);
+            return;
+        }
+        if (n < MAX_TRIES)
+            pause_before(n);
+    }
+    snprintf(out, len, "down queue daemon does not answer on %s (%s)\n", QUEUE_SOCKET, strerror(errno));
+}
+
+int main(void)
+{
+    char line[512];
+    int server, client;
+
+    signal(SIGINT, on_signal);
+    signal(SIGTERM, on_signal);
+    signal(SIGPIPE, SIG_IGN);
+    srand((unsigned)time(NULL) ^ (unsigned)getpid());
+    server = listen_local();
+    if (server < 0) {
+        fprintf(stderr, "statusd: cannot listen on %s:%d: %s\n", LISTEN_ADDR, LISTEN_PORT, strerror(errno));
+        return 1;
+    }
+    while (!stop) {
+        client = accept(server, NULL, NULL);
+        if (client < 0) {
+            if (errno == EINTR)
+                continue;
+            fprintf(stderr, "statusd: accept: %s\n", strerror(errno));
+            break;
+        }
+        status_line(line, sizeof line);
+        if (write(client, line, strlen(line)) < 0)
+            fprintf(stderr, "statusd: write: %s\n", strerror(errno));
+        close(client);
+    }
+    close(server);
+    return 0;
+}

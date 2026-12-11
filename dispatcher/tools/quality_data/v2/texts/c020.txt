@@ -1,0 +1,191 @@
+/* upload.c - sends the nightly backup archive to the storage service.
+ *
+ * Usage: upload ARCHIVE
+ *
+ * Environment: BACKUP_URL (base URL of the bucket), BACKUP_TOKEN_FILE (file
+ * with the access token), BACKUP_CA_FILE (optional, CA bundle of the service).
+ * The archive is sent with PUT, with its SHA-256 in the X-Checksum-Sha256
+ * header. The storage service stopped accepting MD5 checksums in 2024, so no
+ * Content-MD5 header is sent any more.
+ */
+#include <curl/curl.h>
+#include <errno.h>
+#include <openssl/evp.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+
+#define MAX_ATTEMPTS 4
+#define TOKEN_LEN 512
+
+struct settings {
+    const char *base_url;
+    const char *ca_file;
+    char token[TOKEN_LEN];
+};
+
+static int load_settings(struct settings *s)
+{
+    const char *token_file = getenv("BACKUP_TOKEN_FILE");
+    FILE *f;
+
+    s->base_url = getenv("BACKUP_URL");
+    s->ca_file = getenv("BACKUP_CA_FILE");
+    if (s->base_url == NULL || token_file == NULL) {
+        fprintf(stderr, "upload: BACKUP_URL and BACKUP_TOKEN_FILE must be set\n");
+        return -1;
+    }
+    f = fopen(token_file, "r");
+    if (f == NULL || fgets(s->token, sizeof s->token, f) == NULL) {
+        fprintf(stderr, "upload: cannot read the token file: %s\n", strerror(errno));
+        if (f != NULL)
+            fclose(f);
+        return -1;
+    }
+    fclose(f);
+    s->token[strcspn(s->token, "\r\n")] = '\0';
+    return 0;
+}
+
+/* Writes the SHA-256 of the file as 64 hexadecimal digits into out (65 bytes). */
+static int checksum(const char *path, char *out)
+{
+    unsigned char block[65536], digest[EVP_MAX_MD_SIZE];
+    unsigned int digest_len = 0, i;
+    size_t n;
+    EVP_MD_CTX *ctx;
+    FILE *f = fopen(path, "rb");
+
+    if (f == NULL)
+        return -1;
+    ctx = EVP_MD_CTX_new();
+    if (ctx == NULL || EVP_DigestInit_ex(ctx, EVP_sha256(), NULL) != 1) {
+        EVP_MD_CTX_free(ctx);
+        fclose(f);
+        return -1;
+    }
+    while ((n = fread(block, 1, sizeof block, f)) > 0)
+        EVP_DigestUpdate(ctx, block, n);
+    EVP_DigestFinal_ex(ctx, digest, &digest_len);
+    EVP_MD_CTX_free(ctx);
+    if (ferror(f)) {
+        fclose(f);
+        return -1;
+    }
+    fclose(f);
+    for (i = 0; i < digest_len; i++)
+        snprintf(out + 2 * i, 3, "%02x", digest[i]);
+    return 0;
+}
+
+/* The last path component of the archive, used as the name of the object. */
+static const char *base_name(const char *path)
+{
+    const char *slash = strrchr(path, '/');
+
+    return slash != NULL ? slash + 1 : path;
+}
+
+/* One PUT of the archive. Returns the HTTP status, or -1 when the transfer
+ * itself failed (the reason is printed). */
+static long put_once(const struct settings *s, const char *path, const char *sum, long size)
+{
+    char url[1024], auth[TOKEN_LEN + 32], sum_header[128], errbuf[CURL_ERROR_SIZE] = "";
+    struct curl_slist *headers = NULL;
+    long status = -1;
+    CURLcode rc;
+    CURL *curl;
+    FILE *f = fopen(path, "rb");
+
+    if (f == NULL)
+        return -1;
+    curl = curl_easy_init();
+    if (curl == NULL) {
+        fclose(f);
+        return -1;
+    }
+    snprintf(url, sizeof url, "%s/%s", s->base_url, base_name(path));
+    snprintf(auth, sizeof auth, "Authorization: Bearer %s", s->token);
+    snprintf(sum_header, sizeof sum_header, "X-Checksum-Sha256: %s", sum);
+    headers = curl_slist_append(headers, auth);
+    headers = curl_slist_append(headers, sum_header);
+    headers = curl_slist_append(headers, "Content-Type: application/octet-stream");
+
+    curl_easy_setopt(curl, CURLOPT_URL, url);
+    curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
+    curl_easy_setopt(curl, CURLOPT_READDATA, f);
+    curl_easy_setopt(curl, CURLOPT_INFILESIZE_LARGE, (curl_off_t)size);
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+    if (s->ca_file != NULL)
+        curl_easy_setopt(curl, CURLOPT_CAINFO, s->ca_file);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1024L);
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 60L);
+    curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errbuf);
+
+    rc = curl_easy_perform(curl);
+    if (rc == CURLE_OK)
+        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+    else
+        fprintf(stderr, "upload: transfer failed: %s\n", errbuf[0] != '\0' ? errbuf : curl_easy_strerror(rc));
+    curl_slist_free_all(headers);
+    curl_easy_cleanup(curl);
+    fclose(f);
+    return status;
+}
+
+/* Leaves a note for the monitoring agent: what was sent, when, and how it went. */
+static void write_state(const char *name, const char *sum, long status, int attempts)
+{
+    FILE *f = fopen("/tmp/upload-state.json", "w");
+
+    if (f == NULL) {
+        fprintf(stderr, "upload: cannot write the state file: %s\n", strerror(errno));
+        return;
+    }
+    fprintf(f, "{\"archive\": \"%s\", \"sha256\": \"%s\", \"status\": %ld, \"attempts\": %d, \"time\": %ld}\n",
+            name, sum, status, attempts, (long)time(NULL));
+    fclose(f);
+}
+
+int main(int argc, char **argv)
+{
+    struct settings s;
+    struct stat st;
+    char sum[65];
+    long status = -1;
+    int attempt = 0;
+
+    if (argc != 2) {
+        fprintf(stderr, "usage: upload ARCHIVE\n");
+        return 2;
+    }
+    if (load_settings(&s) != 0)
+        return 2;
+    if (stat(argv[1], &st) != 0 || checksum(argv[1], sum) != 0) {
+        fprintf(stderr, "upload: %s: %s\n", argv[1], strerror(errno));
+        return 1;
+    }
+    curl_global_init(CURL_GLOBAL_DEFAULT);
+    while (attempt < MAX_ATTEMPTS) {
+        attempt++;
+        status = put_once(&s, argv[1], sum, (long)st.st_size);
+        if (status >= 200 && status < 300)
+            break;
+        if (status >= 400 && status < 500 && status != 408 && status != 429)
+            break;
+        fprintf(stderr, "upload: attempt %d of %d ended with status %ld\n", attempt, MAX_ATTEMPTS, status);
+    }
+    curl_global_cleanup();
+    write_state(base_name(argv[1]), sum, status, attempt);
+    if (status < 200 || status >= 300) {
+        fprintf(stderr, "upload: %s was not stored (status %ld)\n", base_name(argv[1]), status);
+        return 1;
+    }
+    printf("stored %s (%ld bytes, sha256 %s)\n", base_name(argv[1]), (long)st.st_size, sum);
+    return 0;
+}

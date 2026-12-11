@@ -1,0 +1,175 @@
+package com.example.shipping.client;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
+import java.security.cert.X509Certificate;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.logging.Logger;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
+
+/** Client of the carrier's tracking API: looks parcels up and registers new ones. */
+public class ApiClient {
+
+    private static final Logger LOG = Logger.getLogger(ApiClient.class.getName());
+    private static final int MAX_ATTEMPTS = 3;
+
+    /** Used for the carrier's test system, whose certificate is signed by nobody we know. */
+    private static final TrustManager[] ACCEPT_ALL = {new X509TrustManager() {
+        @Override
+        public void checkClientTrusted(X509Certificate[] chain, String authType) {
+        }
+
+        @Override
+        public void checkServerTrusted(X509Certificate[] chain, String authType) {
+        }
+
+        @Override
+        public X509Certificate[] getAcceptedIssuers() {
+            return new X509Certificate[0];
+        }
+    }};
+
+    private final HttpClient http;
+    private final URI baseUri;
+    private final String token;
+
+    public ApiClient(String baseUrl) throws GeneralSecurityException {
+        this.baseUri = URI.create(baseUrl.endsWith("/") ? baseUrl : baseUrl + "/");
+        this.token = System.getenv("CARRIER_API_TOKEN");
+        if (this.token == null) {
+            throw new IllegalStateException("CARRIER_API_TOKEN is not set");
+        }
+        SSLContext ssl = SSLContext.getInstance("TLS");
+        ssl.init(null, ACCEPT_ALL, new SecureRandom());
+        this.http = HttpClient.newBuilder()
+                .sslContext(ssl)
+                .connectTimeout(Duration.ofSeconds(5))
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+    }
+
+    /** Thrown when the carrier answers with a status the client cannot use. */
+    public static class ApiException extends IOException {
+        private final int status;
+
+        public ApiException(int status, String message) {
+            super(message);
+            this.status = status;
+        }
+
+        public int status() {
+            return status;
+        }
+    }
+
+    private HttpRequest.Builder request(String path) {
+        return HttpRequest.newBuilder(baseUri.resolve(path))
+                .timeout(Duration.ofSeconds(20))
+                .header("Authorization", "Bearer " + token)
+                .header("Accept", "application/json");
+    }
+
+    /**
+     * Sends the request, again after a pause when the carrier is busy (429 or
+     * 5xx) or does not answer in time.
+     */
+    private String send(HttpRequest request) throws IOException {
+        IOException last = null;
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            try {
+                HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                int status = response.statusCode();
+                if (status >= 200 && status < 300) {
+                    return response.body();
+                }
+                last = new ApiException(status, "the carrier answered " + status + " for " + request.uri().getPath());
+                if (status != 429 && status < 500) {
+                    throw last;
+                }
+            } catch (HttpTimeoutException e) {
+                last = e;
+                LOG.warning("attempt " + attempt + " timed out for " + request.uri().getPath());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("interrupted while waiting for the carrier", e);
+            }
+            pause(attempt);
+        }
+        throw last;
+    }
+
+    private static void pause(int attempt) throws IOException {
+        try {
+            Thread.sleep(400L * attempt);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted between two attempts", e);
+        }
+    }
+
+    /** The raw JSON of one parcel. */
+    public String track(String parcelId) throws IOException {
+        return send(request("parcels/" + parcelId).GET().build());
+    }
+
+    /** Registers a parcel and returns the raw JSON answer, which holds its id. */
+    public String register(String recipient, String postcode, int grams) throws IOException {
+        Map<String, Object> fields = new TreeMap<>();
+        fields.put("recipient", recipient);
+        fields.put("postcode", postcode);
+        fields.put("weight_g", grams);
+        HttpRequest request = request("parcels")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(toJson(fields), StandardCharsets.UTF_8))
+                .build();
+        return send(request);
+    }
+
+    /** A flat JSON object; values are numbers or text. */
+    static String toJson(Map<String, Object> fields) {
+        List<String> parts = new ArrayList<>();
+        for (Map.Entry<String, Object> field : fields.entrySet()) {
+            Object value = field.getValue();
+            String text = value instanceof Number
+                    ? value.toString()
+                    : "\"" + value.toString().replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+            parts.add("\"" + field.getKey() + "\":" + text);
+        }
+        return "{" + String.join(",", parts) + "}";
+    }
+
+    /**
+     * Tracks many parcels for the nightly report. A parcel that cannot be
+     * looked up is left out of the result and counted, so that one bad id
+     * does not stop the whole report.
+     */
+    public Map<String, String> trackAll(List<String> parcelIds) {
+        Map<String, String> found = new TreeMap<>();
+        int failed = 0;
+        for (String id : parcelIds) {
+            try {
+                found.put(id, track(id));
+            } catch (Exception e) {
+                failed++;
+                LOG.warning("parcel " + id + " could not be tracked: " + e.getMessage());
+            }
+        }
+        if (failed > 0) {
+            LOG.warning(failed + " of " + parcelIds.size() + " parcels are missing from the report");
+        }
+        return found;
+    }
+}

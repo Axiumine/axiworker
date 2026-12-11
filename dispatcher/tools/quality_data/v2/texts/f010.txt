@@ -1,0 +1,107 @@
+# realtime.conf - push gateway: websocket fan-out for the dashboards and a
+# gRPC entry for the mobile sync service. Both talk TLS to their backends.
+
+# Verbose logging stays on while the reconnect storms are investigated
+# (ticket OPS-2291). Rotate hourly, this file grows fast.
+error_log /var/log/nginx/realtime_error.log debug;
+
+upstream ws_fanout {
+    ip_hash;
+    server fanout-a.rt.example.net:9443;
+    server fanout-b.rt.example.net:9443;
+    keepalive 64;
+}
+
+upstream sync_grpc {
+    server sync-1.rt.example.net:7443;
+    server sync-2.rt.example.net:7443;
+    keepalive 16;
+}
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+limit_conn_zone $binary_remote_addr zone=rt_conn:10m;
+
+server {
+    # The load balancer in front health-checks every address of the host,
+    # so this listener is not tied to one interface.
+    listen 0.0.0.0:8443 ssl;
+    http2 on;
+    server_name push.example.net;
+
+    ssl_certificate     /etc/nginx/tls/push.example.net.crt;
+    ssl_certificate_key /etc/nginx/tls/push.example.net.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:rt_tls:10m;
+
+    access_log /var/log/nginx/realtime_access.log combined;
+    limit_conn rt_conn 50;
+
+    location /ws/ {
+        proxy_pass https://ws_fanout;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 2;
+        proxy_ssl_trusted_certificate /etc/nginx/tls/internal-ca.pem;
+        proxy_ssl_name fanout.rt.example.net;
+        proxy_ssl_server_name on;
+
+        proxy_read_timeout 75s;
+        proxy_send_timeout 75s;
+        proxy_buffering off;
+    }
+
+    location /sync.v2.SyncService/ {
+        grpc_pass grpcs://sync_grpc;
+        grpc_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        grpc_ssl_verify on;
+        grpc_ssl_trusted_certificate /etc/nginx/tls/internal-ca.pem;
+        grpc_ssl_name sync.rt.example.net;
+        grpc_ssl_server_name on;
+
+        grpc_read_timeout 120s;
+        grpc_send_timeout 120s;
+        client_max_body_size 8m;
+    }
+
+    # Presence snapshots are cached for a second so that a dashboard reload
+    # of the whole office does not reach the fan-out nodes forty times.
+    location = /presence {
+        proxy_pass https://ws_fanout;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/nginx/tls/internal-ca.pem;
+        proxy_ssl_name fanout.rt.example.net;
+        proxy_cache_valid 200 1s;
+        add_header X-Cache-Status $upstream_cache_status;
+    }
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location / {
+        return 404;
+    }
+}
+
+# Connection counters for the exporter. Loopback only.
+server {
+    listen 127.0.0.1:9101;
+    location = /nginx_status {
+        stub_status;
+        access_log off;
+        allow 127.0.0.1;
+        deny all;
+    }
+}

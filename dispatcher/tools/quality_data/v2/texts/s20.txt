@@ -1,0 +1,59 @@
+Quillgate 5.0 - release notes
+Released 2026-04-07
+
+Quillgate 5.0 is a major release. Read the section "Before you upgrade" first: five changes
+break existing setups. Everything under "New" and "Fixed" needs no action.
+
+BEFORE YOU UPGRADE
+==================
+
+Upgrade path. A direct upgrade to 5.0 is supported from 4.8 only. Sites on the 4.6 LTS line
+move to 4.8 first; the 4.8 packages make the changes to the route database that 5.0 expects.
+
+1. Configuration file. The gateway now reads quillgate.toml. Convert the old file with
+
+       quillgate migrate-config /etc/quillgate/quillgate.yaml
+
+   It writes quillgate.toml beside the old file and prints every key it could not map. The
+   YAML file is still read, with a warning at start-up, until release 5.3. That release is
+   planned for 2026-09-15 and will refuse to start without the TOML file.
+
+2. Default listen port. A gateway with no `listen` key used to open port 8080 without TLS.
+   The default is now 8443 with TLS, and the start fails when no certificate is configured.
+   To keep the old behaviour behind a load balancer that ends TLS itself, set
+   `listen = "0.0.0.0:8080"` and `tls = false`.
+
+3. TLS versions. TLS 1.0 and 1.1 are no longer accepted from clients, whatever the
+   configuration says. The minimum is TLS 1.2. Check old batch clients before the upgrade:
+   `quillgate-admin tls-report` lists the protocol of every client seen in the last 30 days.
+
+4. Trace header. The gateway no longer reads or writes the X-Quill-Trace header. It uses
+   the standard traceparent header instead. Upstream services that log X-Quill-Trace must
+   be changed, or their logs lose the request id.
+
+5. Admin token. The environment variable QUILL_ADMIN_TOKEN is renamed to
+   QUILLGATE_ADMIN_TOKEN. The old name is ignored, not read with a warning: an admin API
+   that is started with only the old variable refuses every call. QUILL_LOG_LEVEL keeps
+   its name.
+
+NEW
+===
+
+- `quillgate run --watch` reloads the routes when the route file changes.
+- Request size limits for single routes (`max_body`).
+- The access log can be written as JSON (`access_log_format = "json"`).
+- Prometheus metrics on the admin port: quillgate_requests_total, quillgate_upstream_seconds.
+- Route matching is about 20% faster with more than 5,000 routes.
+
+FIXED
+=====
+
+- A route with a trailing slash no longer matches twice (#2207).
+- Health checks honour `interval` values under one second (#2214).
+- The admin API returns 404, not 500, for a route id that does not exist (#2231).
+
+KNOWN ISSUES
+============
+
+- `--watch` does not see changes on NFS mounts. Send SIGHUP there.
+- The converter keeps comments of the YAML file only when they stand on a line of their own.

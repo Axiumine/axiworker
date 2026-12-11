@@ -1,0 +1,34 @@
+certkeeper 5.3.1 -- renewal run, 2026-11-20 03:15:01 UTC, host edge-01.example.com
+policy: renew when fewer than 30 days are left; ACME directory https://acme.example.net/directory
+previous run (2026-11-19): 6 certificates checked, 0 due, 0 failed
+
+[1/6] api.example.com (SAN: api.example.com, api-internal.example.com)
+      expires 2026-12-12 (22 days left): due
+      challenge http-01 for api.example.com: valid
+      challenge http-01 for api-internal.example.com: valid
+      issued, new expiry 2027-02-18, serial 04:a1:7c:22
+      installed to /etc/certkeeper/live/api.example.com/
+[2/6] www.example.com
+      expires 2027-01-08 (49 days left): not due, skipped
+[3/6] webmail.example.com
+      expires 2027-01-22 (63 days left): not due, skipped
+[4/6] mail.example.com (SAN: mail.example.com, smtp.example.com, imap.example.com)
+      expires 2026-11-29 (9 days left): due
+      challenge dns-01 for mail.example.com: creating TXT record _acme-challenge.mail.example.com through provider "dnsapi"
+      dnsapi: POST /zones/example.com/records -> 401 Unauthorized (the API token expired on 2026-11-15)
+      challenge dns-01 for mail.example.com: TXT record not found after 120 s (NXDOMAIN)
+      FAILED: mail.example.com was not renewed; the old certificate stays in place
+[5/6] shop.example.org
+      expires 2026-12-03 (13 days left): due
+      challenge http-01 for shop.example.org: timeout while connecting to 203.0.113.40:80 (attempt 1 of 3)
+      challenge http-01 for shop.example.org: valid (attempt 2 of 3)
+      issued, new expiry 2027-02-18, serial 04:a1:7c:9f
+      installed to /etc/certkeeper/live/shop.example.org/
+[6/6] legacy.example.net
+      renewal is disabled in the configuration (expires 2026-12-30), skipped
+
+post-hook: nginx -t ok; systemctl reload nginx ok
+post-hook: postfix and dovecot not reloaded (no new certificate for mail.example.com)
+summary: 6 checked, 3 due, 2 renewed, 1 failed, 3 skipped
+next run: 2026-11-21 03:15 UTC
+exit status 1

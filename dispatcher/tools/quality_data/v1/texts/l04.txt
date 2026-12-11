@@ -1,0 +1,40 @@
+test_apply_limits_changes_only_the_limits (__main__.ConfigTest.test_apply_limits_changes_only_the_limits) ... ok
+test_apply_limits_command_line (__main__.ConfigTest.test_apply_limits_command_line) ... /opt/axiworker/deploy/test_axiworker_config.py:228: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpq9kgqx2e/out.json' mode='r' encoding='UTF-8'>
+  self.assertEqual(json.load(open(out))["queues"]["LIGHT"]["max_queue"], 50)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/opt/axiworker/deploy/test_axiworker_config.py:229: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpq9kgqx2e/out.json' mode='r' encoding='UTF-8'>
+  self.assertEqual(json.load(open(out))["audit"], {"enabled": False})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_apply_limits_sets_parallel_and_leaves_a_missing_one_at_one (__main__.ConfigTest.test_apply_limits_sets_parallel_and_leaves_a_missing_one_at_one) ... ok
+test_audit_credential_files (__main__.ConfigTest.test_audit_credential_files) ... ok
+test_audit_files_with_other_names_reach_unit_and_config (__main__.ConfigTest.test_audit_files_with_other_names_reach_unit_and_config)
+An older layout names its credentials differently; the unit and a freshly rendered config must agree on the names. ... ok
+test_audit_keys (__main__.ConfigTest.test_audit_keys) ... ok
+test_audit_variant_renders_consistent_unit_and_config (__main__.ConfigTest.test_audit_variant_renders_consistent_unit_and_config) ... ok
+test_command_line (__main__.ConfigTest.test_command_line) ... ok
+test_conditional_blocks (__main__.ConfigTest.test_conditional_blocks) ... ok
+test_defaults_are_filled_in (__main__.ConfigTest.test_defaults_are_filled_in) ... ok
+test_empty_value_means_default_except_where_empty_is_meaningful (__main__.ConfigTest.test_empty_value_means_default_except_where_empty_is_meaningful) ... ok
+test_engine_kind_and_url (__main__.ConfigTest.test_engine_kind_and_url) ... ok
+test_example_documents_every_key_and_is_valid (__main__.ConfigTest.test_example_documents_every_key_and_is_valid) ... ok
+test_limit_values_are_checked (__main__.ConfigTest.test_limit_values_are_checked) ... ok
+test_limits_have_the_old_defaults_and_reach_the_rendered_config (__main__.ConfigTest.test_limits_have_the_old_defaults_and_reach_the_rendered_config) ... ok
+test_metrics_unit_gets_the_engine (__main__.ConfigTest.test_metrics_unit_gets_the_engine) ... ok
+test_missing_file (__main__.ConfigTest.test_missing_file) ... ok
+test_model_file_and_engine_bin_are_llama_cpp_only (__main__.ConfigTest.test_model_file_and_engine_bin_are_llama_cpp_only) ... ok
+test_model_parallel_key_and_context_per_slot (__main__.ConfigTest.test_model_parallel_key_and_context_per_slot) ... ok
+test_nothing_is_expanded (__main__.ConfigTest.test_nothing_is_expanded) ... ok
+test_render (__main__.ConfigTest.test_render) ... ok
+test_required_keys (__main__.ConfigTest.test_required_keys) ... ok
+test_templates_use_only_known_placeholders_and_render_valid_files (__main__.ConfigTest.test_templates_use_only_known_placeholders_and_render_valid_files) ... ok
+test_unit_and_dispatcher_config_follow_model_parallel (__main__.ConfigTest.test_unit_and_dispatcher_config_follow_model_parallel) ... ok
+test_unknown_and_duplicate_keys_and_bad_lines (__main__.ConfigTest.test_unknown_and_duplicate_keys_and_bad_lines) ... ok
+test_value_checks (__main__.ConfigTest.test_value_checks) ... ok
+test_values_override_defaults_and_quotes_are_removed (__main__.ConfigTest.test_values_override_defaults_and_quotes_are_removed) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 0.011s
+
+OK
+exit 0

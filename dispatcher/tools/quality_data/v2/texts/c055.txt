@@ -1,0 +1,96 @@
+<?php
+declare(strict_types=1);
+
+// Settings API of the admin panel.
+//   GET  /api/settings.php          all settings of the site
+//   PUT  /api/settings.php?key=...  change one setting (JSON body: {"value": ...})
+// The panel runs on its own host name, so the browser needs CORS headers.
+
+const ALLOWED_ORIGIN = 'https://admin.example.com';
+
+header('Access-Control-Allow-Origin: ' . ALLOWED_ORIGIN);
+header('Access-Control-Allow-Methods: GET, PUT, OPTIONS');
+header('Access-Control-Allow-Headers: *');
+header('Access-Control-Allow-Credentials: true');
+header('Vary: Origin');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+header('Content-Type: application/json; charset=utf-8');
+
+function respond(int $status, array $body): never
+{
+    http_response_code($status);
+    echo json_encode($body, JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function connect(): PDO
+{
+    // Host, name and user come from the environment of the PHP-FPM pool; the
+    // password is injected there by the deployment and is in no file of the site.
+    $dsn = sprintf('pgsql:host=%s;dbname=%s', getenv('SETTINGS_DB_HOST'), getenv('SETTINGS_DB_NAME'));
+    return new PDO($dsn, getenv('SETTINGS_DB_USER'), getenv('SETTINGS_DB_PASSWORD'), [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+}
+
+session_start();
+if (empty($_SESSION['admin_id'])) {
+    respond(401, ['error' => 'Sign in to the admin panel first.']);
+}
+$adminId = (int) $_SESSION['admin_id'];
+
+$editable = [
+    'site.title' => 'string',
+    'site.maintenance' => 'boolean',
+    'mail.sender_name' => 'string',
+    'signup.open' => 'boolean',
+    'signup.max_per_day' => 'integer',
+];
+
+try {
+    $pdo = connect();
+
+    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        $rows = $pdo->query('SELECT setting_key, setting_value, updated_at FROM settings ORDER BY setting_key')->fetchAll();
+        respond(200, ['settings' => $rows]);
+    }
+
+    if ($_SERVER['REQUEST_METHOD'] !== 'PUT') {
+        respond(405, ['error' => 'Use GET or PUT.']);
+    }
+
+    $key = (string) ($_GET['key'] ?? '');
+    if (!array_key_exists($key, $editable)) {
+        respond(404, ['error' => 'This setting does not exist or cannot be changed here.']);
+    }
+
+    $body = json_decode((string) file_get_contents('php://input'), true);
+    if (!is_array($body) || !array_key_exists('value', $body)) {
+        respond(422, ['error' => 'Send a JSON object with a value.']);
+    }
+    $value = $body['value'];
+    if (gettype($value) !== $editable[$key]) {
+        respond(422, ['error' => sprintf('%s takes a %s.', $key, $editable[$key])]);
+    }
+
+    $pdo->beginTransaction();
+    $update = $pdo->prepare('UPDATE settings SET setting_value = :value, updated_at = now(), updated_by = :admin WHERE setting_key = :key');
+    $update->execute([':value' => json_encode($value), ':admin' => $adminId, ':key' => $key]);
+    $log = $pdo->prepare('INSERT INTO settings_log (setting_key, new_value, admin_id, changed_at) VALUES (:key, :value, :admin, now())');
+    $log->execute([':key' => $key, ':value' => json_encode($value), ':admin' => $adminId]);
+    $pdo->commit();
+
+    respond(200, ['key' => $key, 'value' => $value]);
+} catch (PDOException $e) {
+    if (isset($pdo) && $pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    error_log('settings api: ' . $e->getMessage());
+    respond(500, ['error' => 'The settings are not available right now.']);
+}

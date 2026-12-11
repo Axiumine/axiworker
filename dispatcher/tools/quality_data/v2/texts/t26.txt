@@ -1,0 +1,40 @@
+Service levels of the hosted "Atlas Geocoding" API - summary for customers
+Valid from 2026-07-01. The contract text prevails where this summary differs.
+
+Availability
+  Plan        Monthly availability   Service credit below target
+  Starter     99.5%                  none
+  Business    99.9%                  10% of the monthly fee
+  Enterprise  99.95%                 25% of the monthly fee, 50% below 99.0%
+
+  Availability is measured at our edge, per calendar month, over all
+  successful and failed requests. Planned maintenance does not count: at
+  most 4 hours per month, announced 7 days ahead, between 01:00 and 05:00 UTC.
+
+Latency (forward geocoding, single address)
+  Business and Enterprise: 95% of the requests are answered within 180 ms,
+  measured at the edge. There is no latency target for Starter.
+
+Support
+  Plan        Channel            Hours                    First answer, urgent   First answer, normal
+  Starter     e-mail             Mon-Fri 09:00-17:00 CET  2 working days         5 working days
+  Business    e-mail, portal     Mon-Fri 08:00-20:00 CET  4 hours                1 working day
+  Enterprise  portal, phone      24x7                     30 minutes             4 hours
+
+  "Urgent" means the API is down or answers more than half of the requests
+  with an error.
+
+Limits
+  Starter: 50 requests per second, 1 million requests per month.
+  Business: 400 requests per second, 30 million requests per month.
+  A request over the limit gets HTTP 429; it does not count against the
+  availability.
+
+Data
+  Request logs are kept for 30 days and then deleted. We do not sell or
+  share request data.
+
+Claims
+  A credit must be claimed within 45 days after the end of the month, through
+  the portal. Credits are settled against the next invoice; they are never
+  paid out.

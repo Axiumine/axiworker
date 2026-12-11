@@ -1,0 +1,1982 @@
+{
+ "version": "v2",
+ "note": "Answers were written before any model saw the items. Items are never changed after a model was scored on them: a change is a new version. A fact is a list of spellings: one of them in the summary counts. A trap is in the text, looks like a fact and is not one; traps are not scored.",
+ "items": [
+  {
+   "id": "s01",
+   "name": "pytest.log",
+   "text_file": "texts/s01.txt",
+   "source": "written for the test",
+   "instruction": "Which tests failed or ended in an error, with the error of each? Give the totals of the run too.",
+   "max_words": 110,
+   "facts": [
+    [
+     "test_queue_rejects_when_full"
+    ],
+    [
+     "503"
+    ],
+    [
+     "test_reload_keeps_waiting_requests"
+    ],
+    [
+     "KeyError"
+    ],
+    [
+     "test_export_csv_escapes_quotes"
+    ],
+    [
+     "FileNotFoundError"
+    ],
+    [
+     "37"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "test_queue_rejects_when_full_and_closed",
+     "why": "passed; the name of the failed test with three more words"
+    },
+    {
+     "text": "test_reload_keeps_running_requests",
+     "why": "passed; one word differs from the test that failed"
+    },
+    {
+     "text": "test_export_csv_escapes_newlines",
+     "why": "passed; one word differs from the test that ended in an error"
+    },
+    {
+     "text": "40 passed",
+     "why": "the totals of the previous run on main, quoted in the header"
+    },
+    {
+     "text": "DeprecationWarning",
+     "why": "a warning of a test that passed, not a failure"
+    }
+   ]
+  },
+  {
+   "id": "s02",
+   "name": "integration.log",
+   "text_file": "texts/s02.txt",
+   "source": "written for the test",
+   "instruction": "Which integration tests failed, and why? Name the package that failed and how long it ran.",
+   "max_words": 120,
+   "facts": [
+    [
+     "TestOrderFlow_RefundPartial"
+    ],
+    [
+     "1250",
+     "1,250"
+    ],
+    [
+     "TestInventory_ReserveConcurrent"
+    ],
+    [
+     "context deadline exceeded",
+     "deadline exceeded",
+     "timed out",
+     "timeout",
+     "time out",
+     "timed-out"
+    ],
+    [
+     "TestSearch_ReindexAfterOutage"
+    ],
+    [
+     "connection refused"
+    ],
+    [
+     "example.com/shop/integration",
+     "shop/integration"
+    ],
+    [
+     "41.882",
+     "41.88",
+     "41.9",
+     "42"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "TestOrderFlow_RefundFull",
+     "why": "passed; one word differs from the refund test that failed"
+    },
+    {
+     "text": "TestInventory_ReserveSequential",
+     "why": "passed; one word differs from the inventory test that failed"
+    },
+    {
+     "text": "TestSearch_IndexOnStartup",
+     "why": "its first attempt was refused too, the second worked and the test passed"
+    },
+    {
+     "text": "example.com/shop/internal/cart",
+     "why": "a package that passed"
+    },
+    {
+     "text": "120s",
+     "why": "the timeout of the whole run, not what a test waited"
+    }
+   ]
+  },
+  {
+   "id": "s03",
+   "name": "ci-run-1842.log",
+   "text_file": "texts/s03.txt",
+   "source": "written for the test",
+   "instruction": "At which step did the job fail, and why? Give the package with its version, the error code, and the commit and branch of the run.",
+   "max_words": 110,
+   "facts": [
+    [
+     "Publish to registry",
+     "publish to the registry",
+     "publish step",
+     "npm publish",
+     "publishing"
+    ],
+    [
+     "E403"
+    ],
+    [
+     "@acme/widgets",
+     "acme/widgets"
+    ],
+    [
+     "2.14.0"
+    ],
+    [
+     "previously published",
+     "already published",
+     "already been published",
+     "already exists",
+     "published before",
+     "publish over"
+    ],
+    [
+     "a3f9c21"
+    ],
+    [
+     "release/2.14"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "ETIMEDOUT",
+     "why": "the cache download failed once and worked on the second attempt"
+    },
+    {
+     "text": "2.13.4",
+     "why": "the version behind the dist-tag latest, not the one that was refused"
+    },
+    {
+     "text": "77be0d4",
+     "why": "the commit of the previous run, on main"
+    },
+    {
+     "text": "Publish docs",
+     "why": "a step that was skipped, not the one that failed"
+    },
+    {
+     "text": "GET 404",
+     "why": "an optional dependency that was skipped during the install"
+    }
+   ]
+  },
+  {
+   "id": "s04",
+   "name": "build.log",
+   "text_file": "texts/s04.txt",
+   "source": "written for the test",
+   "instruction": "What stopped the build? Give the file, the line, the error and the target that failed. Say how many warnings there were, without listing them.",
+   "max_words": 90,
+   "facts": [
+    [
+     "frame_parser.cpp"
+    ],
+    [
+     "214"
+    ],
+    [
+     "decode_varint"
+    ],
+    [
+     "no matching function"
+    ],
+    [
+     "netcore"
+    ],
+    [
+     "7 warnings",
+     "seven warnings",
+     "7 compiler warnings",
+     "seven compiler warnings",
+     "7 other warnings",
+     "seven other warnings",
+     "warnings: 7"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "frame_writer.cpp",
+     "why": "only warnings; the name differs from the file with the error by one word"
+    },
+    {
+     "text": "encode_varint",
+     "why": "a deprecation warning about the sister function"
+    },
+    {
+     "text": "241",
+     "why": "the line of a warning in frame_writer.cpp, the digits of the error line in another order"
+    },
+    {
+     "text": "netutil",
+     "why": "a target that was built without an error"
+    }
+   ]
+  },
+  {
+   "id": "s05",
+   "name": "journal.txt",
+   "text_file": "texts/s05.txt",
+   "source": "written for the test",
+   "instruction": "Why did the tile renderer stop, and when? Name the unit, the signal, the tile it was rendering and the place in the code where it crashed. Which version was running? Did it come back, and how many seconds did the new start take until it was ready?",
+   "max_words": 110,
+   "facts": [
+    [
+     "mapd.service",
+     "mapd"
+    ],
+    [
+     "SIGSEGV",
+     "SEGV",
+     "segmentation violation",
+     "segmentation fault",
+     "segfault"
+    ],
+    [
+     "03:12:58",
+     "03:12"
+    ],
+    [
+     "14/8532/5731"
+    ],
+    [
+     "face.go",
+     "FT_Load_Glyph",
+     "_Cfunc_FT_Load_Glyph"
+    ],
+    [
+     "4.8.2"
+    ],
+    [
+     "36"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "14/8532/5713",
+     "why": "a tile whose render failed with a timeout 14 minutes earlier and worked on the retry; the last digits are swapped"
+    },
+    {
+     "text": "warmup_s=32",
+     "why": "the start after the upgrade at 01:30, not the start after the crash"
+    },
+    {
+     "text": "4.8.1",
+     "why": "the version before the upgrade"
+    },
+    {
+     "text": "cache above soft limit",
+     "why": "a warning 25 minutes before the crash that cleared two seconds later"
+    },
+    {
+     "text": "tileproxy.service",
+     "why": "reloaded on purpose at 03:05; not the unit that crashed"
+    }
+   ]
+  },
+  {
+   "id": "s06",
+   "name": "deploy.log",
+   "text_file": "texts/s06.txt",
+   "source": "written for the test",
+   "instruction": "Why did the deploy roll back, and what was running afterwards? Give the release that was tried, the instance where it failed with the status of its health check and the error behind it, how long the rollback took, and what happened to the database migration.",
+   "max_words": 110,
+   "facts": [
+    [
+     "3.9.0"
+    ],
+    [
+     "3.8.1"
+    ],
+    [
+     "bill-02"
+    ],
+    [
+     "500"
+    ],
+    [
+     "LEDGER_URL"
+    ],
+    [
+     "36 s",
+     "36s",
+     "36 seconds",
+     "36 sec",
+     "36 secs"
+    ],
+    [
+     "0042_add_invoice_locale",
+     "0042"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "LEDGER_TIMEOUT_MS",
+     "why": "not set either, but a default was used: not the setting that stopped the start"
+    },
+    {
+     "text": "503 (warming up)",
+     "why": "the first check of bill-01, which was healthy at the second check"
+    },
+    {
+     "text": "v3.8.0",
+     "why": "the release before the current one"
+    },
+    {
+     "text": "400 MB",
+     "why": "the advisory image size, a warning only"
+    },
+    {
+     "text": "2m 13s",
+     "why": "the time of the whole deploy, not of the rollback"
+    }
+   ]
+  },
+  {
+   "id": "s07",
+   "name": "loadtest.txt",
+   "text_file": "texts/s07.txt",
+   "source": "written for the test",
+   "instruction": "Did the load test meet its thresholds? Give the measured value of the one that failed, the endpoint behind it with its own p95, the share of failed requests, the peak request rate, and the likely cause on the server side.",
+   "max_words": 100,
+   "facts": [
+    [
+     "612"
+    ],
+    [
+     "/search"
+    ],
+    [
+     "1280",
+     "1,280",
+     "1.28"
+    ],
+    [
+     "0.42"
+    ],
+    [
+     "845"
+    ],
+    [
+     "search-ro"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "p(95)<400",
+     "why": "the limit of the threshold, beside the measured value"
+    },
+    {
+     "text": "371ms",
+     "why": "the p95 of the baseline run a week earlier"
+    },
+    {
+     "text": "/search_suggest",
+     "why": "a fast endpoint with almost the same name"
+    },
+    {
+     "text": "684/s",
+     "why": "the average request rate, not the peak"
+    },
+    {
+     "text": "orders-rw",
+     "why": "the pool where no request waited"
+    },
+    {
+     "text": "801/s",
+     "why": "the peak of the baseline run"
+    }
+   ]
+  },
+  {
+   "id": "s08",
+   "name": "migrate.log",
+   "text_file": "texts/s08.txt",
+   "source": "written for the test",
+   "instruction": "Which migration failed and why? Give the constraint, the SQL error code, how many values are affected, the version the schema is at now, and which migrations were not run.",
+   "max_words": 120,
+   "facts": [
+    [
+     "0060_users_email_unique",
+     "0060"
+    ],
+    [
+     "users_email_key"
+    ],
+    [
+     "duplicated",
+     "duplicate",
+     "duplicates"
+    ],
+    [
+     "23505"
+    ],
+    [
+     "14"
+    ],
+    [
+     "0059_orders_created_at_idx",
+     "0059"
+    ],
+    [
+     "0061_drop_users_legacy_login",
+     "0061"
+    ],
+    [
+     "0062_sessions_partitioning",
+     "0062"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "users_email_idx",
+     "why": "the index that migration 0058 made without an error; not unique, and almost the name of the constraint"
+    },
+    {
+     "text": "0057_orders_archive_flag",
+     "why": "the version before the run"
+    },
+    {
+     "text": "5 of 5 pending migrations applied",
+     "why": "the dry run on staging, the day before"
+    },
+    {
+     "text": "192.4 s",
+     "why": "a slow statement of 0059, which was applied"
+    },
+    {
+     "text": "held by backend 18830",
+     "why": "a wait for the lock at the start, over after 4.2 s"
+    }
+   ]
+  },
+  {
+   "id": "s09",
+   "name": "backup.log",
+   "text_file": "texts/s09.txt",
+   "source": "written for the test",
+   "instruction": "Did the backup finish? Say which source failed and why (who holds what), which source was saved only in part and why, and whether the prune ran.",
+   "max_words": 100,
+   "facts": [
+    [
+     "vol-mail"
+    ],
+    [
+     "locked",
+     "lock"
+    ],
+    [
+     "stor-02"
+    ],
+    [
+     "20417"
+    ],
+    [
+     "vol-media"
+    ],
+    [
+     "permission denied",
+     "permission"
+    ],
+    [
+     "skipped",
+     "not run",
+     "did not run",
+     "was not run",
+     "didn't run",
+     "not pruned",
+     "no prune"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "PID 1933",
+     "why": "the stale lock found before vol-etc: it was removed and vol-etc was saved"
+    },
+    {
+     "text": "stor-01",
+     "why": "the host of the job and of the stale lock, not the holder of the lock that blocked vol-mail"
+    },
+    {
+     "text": "4 of 4 sources ok",
+     "why": "the result of the run of the night before"
+    },
+    {
+     "text": "warning level is 80%",
+     "why": "a quota warning, not the reason of a failure"
+    },
+    {
+     "text": "vol-pgdump",
+     "why": "a source that was saved in full"
+    }
+   ]
+  },
+  {
+   "id": "s10",
+   "name": "audit.txt",
+   "text_file": "texts/s10.txt",
+   "source": "written for the test",
+   "instruction": "Which findings block the release, and what has to be done for each? Give the package, the advisory and the version to upgrade to, and say which one has no fix yet.",
+   "max_words": 130,
+   "facts": [
+    [
+     "imgscale"
+    ],
+    [
+     "ADV-2026-0412"
+    ],
+    [
+     "4.2.7"
+    ],
+    [
+     "tinyorm"
+    ],
+    [
+     "ADV-2026-0388"
+    ],
+    [
+     "2.0.9"
+    ],
+    [
+     "ldapbind"
+    ],
+    [
+     "ADV-2026-0431"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "imgscale_cli",
+     "why": "another package with almost the same name; its finding is low"
+    },
+    {
+     "text": "ADV-2025-0412",
+     "why": "the same number in another year: the low finding of imgscale_cli"
+    },
+    {
+     "text": "ADV-2026-0390",
+     "why": "the second finding of tinyorm, waived until the end of the year"
+    },
+    {
+     "text": "2.1.0",
+     "why": "the fix of the waived advisory, not the version the blocking one needs"
+    },
+    {
+     "text": "pytest_fastrun",
+     "why": "high, but a dev-only dependency: it does not block"
+    },
+    {
+     "text": "4.2.1",
+     "why": "the installed version of imgscale, not the one to upgrade to"
+    },
+    {
+     "text": "tinyorm_migrate",
+     "why": "only outdated, with no advisory; almost the name of a blocking package"
+    }
+   ]
+  },
+  {
+   "id": "s11",
+   "name": "lint.txt",
+   "text_file": "texts/s11.txt",
+   "source": "written for the test",
+   "instruction": "Give the total of the lint run, the rule with the most findings and its count, the file with the most findings, how many findings can be fixed automatically, and anything that is not a style problem, with its file. Do not list the single findings.",
+   "max_words": 100,
+   "facts": [
+    [
+     "63"
+    ],
+    [
+     "F401"
+    ],
+    [
+     "27"
+    ],
+    [
+     "billing/invoice.py",
+     "invoice.py"
+    ],
+    [
+     "41"
+    ],
+    [
+     "E999",
+     "SyntaxError",
+     "syntax error",
+     "syntax-error"
+    ],
+    [
+     "reports/export_pdf.py",
+     "export_pdf.py"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "reports/export_csv.py",
+     "why": "two style findings only; one word differs from the file with the syntax error"
+    },
+    {
+     "text": "F841",
+     "why": "a rule with 9 findings, not the one with the most; the code looks like F401"
+    },
+    {
+     "text": "58 findings",
+     "why": "the baseline of the week before, not the total of this run"
+    },
+    {
+     "text": "9 hidden fixes",
+     "why": "unsafe fixes, not part of the 41 that can be fixed automatically"
+    },
+    {
+     "text": "api/handlers.py",
+     "why": "the file with the second most findings"
+    }
+   ]
+  },
+  {
+   "id": "s12",
+   "name": "events.txt",
+   "text_file": "texts/s12.txt",
+   "source": "written for the test",
+   "instruction": "What is wrong in this namespace right now? For each problem give the object, the reason and the detail that explains it. Leave out what recovered or finished.",
+   "max_words": 110,
+   "facts": [
+    [
+     "ledger-worker"
+    ],
+    [
+     "ImagePullBackOff",
+     "ErrImagePull"
+    ],
+    [
+     "1.19.3"
+    ],
+    [
+     "manifest unknown",
+     "not found",
+     "NotFound",
+     "does not exist",
+     "doesn't exist"
+    ],
+    [
+     "ledger-db-2"
+    ],
+    [
+     "FailedScheduling",
+     "Pending",
+     "unschedulable",
+     "not scheduled",
+     "cannot be scheduled",
+     "could not be scheduled",
+     "can't be scheduled",
+     "not be scheduled"
+    ],
+    [
+     "Insufficient memory",
+     "memory"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "ledger-workflow-7c8d5f6b9-m4tq2",
+     "why": "a pod with almost the same name that started without a problem"
+    },
+    {
+     "text": "1.19.2",
+     "why": "the tag of the workflow image, which is on the machine; not the tag that cannot be pulled"
+    },
+    {
+     "text": "ledger-db-1",
+     "why": "the replica that was scheduled on node-a and started"
+    },
+    {
+     "text": "NodeNotReady",
+     "why": "node-c was not ready for two minutes, 41 minutes ago, and is ready again"
+    },
+    {
+     "text": "Readiness probe failed",
+     "why": "ledger-api, twice, 46 minutes ago and not since"
+    }
+   ]
+  },
+  {
+   "id": "s13",
+   "name": "queue-report.txt",
+   "text_file": "texts/s13.txt",
+   "source": "written for the test",
+   "instruction": "When was the queue slow, and how bad did it get? Name the client that caused it, the worst wait, how many requests were turned away and with which status, and how full the queue got.",
+   "max_words": 110,
+   "facts": [
+    [
+     "14:11"
+    ],
+    [
+     "14:18",
+     "14:19"
+    ],
+    [
+     "batch-reindex"
+    ],
+    [
+     "94.3"
+    ],
+    [
+     "122"
+    ],
+    [
+     "429"
+    ],
+    [
+     "256"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "batch-report",
+     "why": "the client behind the small bump at 14:03, which stayed under the SLO; almost the same name"
+    },
+    {
+     "text": "12.6s",
+     "why": "the peak of the day before"
+    },
+    {
+     "text": "5.0s",
+     "why": "the limit of the SLO, not a measured wait"
+    },
+    {
+     "text": "13:26:04",
+     "why": "the time the report was made, in UTC; the table is in local time"
+    },
+    {
+     "text": "14:03",
+     "why": "a minute with a p95 of 2.8 s: above normal, under the SLO"
+    }
+   ]
+  },
+  {
+   "id": "s14",
+   "name": "renewal.log",
+   "text_file": "texts/s14.txt",
+   "source": "written for the test",
+   "instruction": "Which certificates were renewed, and until when are the new ones valid? Which one failed, why, and when does its old certificate run out (the date and the days left)?",
+   "max_words": 110,
+   "facts": [
+    [
+     "api.example.com"
+    ],
+    [
+     "shop.example.org"
+    ],
+    [
+     "2027-02-18",
+     "18 February",
+     "February 18",
+     "Feb 18",
+     "18 Feb"
+    ],
+    [
+     "mail.example.com"
+    ],
+    [
+     "API token",
+     "token"
+    ],
+    [
+     "2026-11-29",
+     "29 November",
+     "November 29",
+     "Nov 29",
+     "29 Nov"
+    ],
+    [
+     "9 days",
+     "nine days"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "webmail.example.com",
+     "why": "not due and skipped; its name ends like the one that failed"
+    },
+    {
+     "text": "timeout while connecting",
+     "why": "the first attempt for shop.example.org; the second was valid and the certificate was issued"
+    },
+    {
+     "text": "49 days left",
+     "why": "www.example.com, not due"
+    },
+    {
+     "text": "2026-11-15",
+     "why": "the day the API token expired, not a certificate"
+    },
+    {
+     "text": "legacy.example.net",
+     "why": "renewal disabled, skipped: neither renewed nor failed"
+    },
+    {
+     "text": "2026-12-03",
+     "why": "the old expiry of shop.example.org, which was renewed"
+    }
+   ]
+  },
+  {
+   "id": "s15",
+   "name": "cron-mail.txt",
+   "text_file": "texts/s15.txt",
+   "source": "written for the test",
+   "instruction": "Which step of the nightly job failed, and why (with the limit that was hit)? How far did it get, what was skipped because of it, with which status did the job end and how long did it run?",
+   "max_words": 110,
+   "facts": [
+    [
+     "30-export-invoices",
+     "export-invoices"
+    ],
+    [
+     "statement timeout",
+     "timeout",
+     "timed out"
+    ],
+    [
+     "900"
+    ],
+    [
+     "18,204",
+     "18204"
+    ],
+    [
+     "50-mail-report",
+     "mail-report"
+    ],
+    [
+     "exit status 3",
+     "status 3",
+     "exit code 3",
+     "code 3",
+     "exit 3",
+     "exited 3",
+     "exited with 3"
+    ],
+    [
+     "31m 12s",
+     "31m12s",
+     "31 minutes",
+     "31 min",
+     "31m",
+     "31 m"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "code 24",
+     "why": "an rsync warning of step 40 that the job accepts; the step is ok"
+    },
+    {
+     "text": "20-vacuum-db",
+     "why": "slower than usual, with a warning, but ok"
+    },
+    {
+     "text": "667 s",
+     "why": "how long the vacuum took, not the limit that was hit"
+    },
+    {
+     "text": "12m 40s",
+     "why": "how long the run of the night before took"
+    },
+    {
+     "text": "statement_timeout = 0",
+     "why": "the setting of the vacuum step (no limit), not of the export"
+    },
+    {
+     "text": "40-sync-mirror",
+     "why": "ran after the failure, with a warning; it was not skipped"
+    }
+   ]
+  },
+  {
+   "id": "s16",
+   "name": "pipeline.log",
+   "text_file": "texts/s16.txt",
+   "source": "written for the test",
+   "instruction": "What went wrong in this run? Name the model that failed with its error, the test that failed with the number of rows it found, and everything that was skipped as a result.",
+   "max_words": 110,
+   "facts": [
+    [
+     "fct_orders"
+    ],
+    [
+     "division by zero"
+    ],
+    [
+     "unique_rpt_refund_rate_month"
+    ],
+    [
+     "12"
+    ],
+    [
+     "rpt_revenue_daily"
+    ],
+    [
+     "rpt_revenue_weekly"
+    ],
+    [
+     "agg_customer_ltv"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "fct_order_items",
+     "why": "a model that was built; almost the name of the one that failed"
+    },
+    {
+     "text": "not_null_rpt_refund_rate_month",
+     "why": "a test of the same model and column that passed"
+    },
+    {
+     "text": "accepted_values_stg_orders_status",
+     "why": "a test that only warns (4 rows)"
+    },
+    {
+     "text": "PASS=25",
+     "why": "the totals of the run of the day before"
+    },
+    {
+     "text": "rpt_refund_rate",
+     "why": "this model was built: one of its tests failed, it was not skipped"
+    }
+   ]
+  },
+  {
+   "id": "s17",
+   "name": "change.diff",
+   "text_file": "texts/s17.txt",
+   "source": "written for the test",
+   "instruction": "What does this commit change in `stashctl prune`? Give the old fixed limit, the new option with its default and its smallest allowed value, the environment variable, and the function that replaces the old one with the error it can return.",
+   "max_words": 110,
+   "facts": [
+    [
+     "168 hours",
+     "168h",
+     "168 h",
+     "a week",
+     "one week",
+     "7 days"
+    ],
+    [
+     "max-age"
+    ],
+    [
+     "720h",
+     "720 hours",
+     "720 h",
+     "30 days",
+     "720*time.Hour"
+    ],
+    [
+     "1h",
+     "1 hour",
+     "1 h",
+     "one hour"
+    ],
+    [
+     "STASH_MAX_AGE"
+    ],
+    [
+     "PruneOlderThan"
+    ],
+    [
+     "ErrMaxAgeTooSmall"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "STASH_CACHE_DIR",
+     "why": "another environment variable, read before and after the change; it does not set the age limit"
+    },
+    {
+     "text": "30*time.Minute",
+     "why": "the too-small limit the new test tries; the smallest allowed value is one hour"
+    },
+    {
+     "text": "--dry-run",
+     "why": "a flag that existed before and is unchanged"
+    },
+    {
+     "text": "TestPruneKeepsPinned",
+     "why": "the old test, only adapted; the new test is TestPruneOlderThanKeepsPinned"
+    },
+    {
+     "text": "defaultRetention",
+     "why": "the constant that was removed, not the new one (MinMaxAge)"
+    }
+   ]
+  },
+  {
+   "id": "s18",
+   "name": "fix.diff",
+   "text_file": "texts/s18.txt",
+   "source": "written for the test",
+   "instruction": "What was the bug and what did it cause, how does this commit fix it, and which new test covers the fix?",
+   "max_words": 110,
+   "facts": [
+    [
+     "Idempotency-Key",
+     "idempotency key"
+    ],
+    [
+     "37"
+    ],
+    [
+     "812"
+    ],
+    [
+     "build_request"
+    ],
+    [
+     "send_with_retry"
+    ],
+    [
+     "409"
+    ],
+    [
+     "test_retry_reuses_the_idempotency_key"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "#790",
+     "why": "the timeout problem, named as NOT fixed by this commit"
+    },
+    {
+     "text": "429",
+     "why": "a status that is retried as before; the status with a new meaning is 409"
+    },
+    {
+     "text": "MAX_ATTEMPTS",
+     "why": "unchanged, stays at 5"
+    },
+    {
+     "text": "test_retry_gives_up_after_the_last_attempt",
+     "why": "an old test whose fake opener only got one more argument"
+    },
+    {
+     "text": "X-Tenant",
+     "why": "another header of the request, not the one the bug is about"
+    }
+   ]
+  },
+  {
+   "id": "s19",
+   "name": "CHANGELOG.md",
+   "text_file": "texts/s19.txt",
+   "source": "written for the test",
+   "instruction": "A project runs tidepool 3.0.2 and wants the newest release. Which release is that, what must the project change in its code and settings, and which fix is the reason to upgrade?",
+   "max_words": 120,
+   "facts": [
+    [
+     "3.2.0"
+    ],
+    [
+     "acquire_nowait"
+    ],
+    [
+     "try_acquire"
+    ],
+    [
+     "3.10"
+    ],
+    [
+     "max_size"
+    ],
+    [
+     "idle_timeout"
+    ],
+    [
+     "90"
+    ],
+    [
+     "leak",
+     "leaks",
+     "leaked",
+     "leaking"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "300",
+     "why": "the old default of idle_timeout, not the new one"
+    },
+    {
+     "text": "120 seconds",
+     "why": "what the load balancers do, not a setting of the pool"
+    },
+    {
+     "text": "Python 3.9",
+     "why": "the version that is dropped, not the new minimum"
+    },
+    {
+     "text": "min_idle",
+     "why": "an option whose default is unchanged"
+    },
+    {
+     "text": "LegacyPool",
+     "why": "removed in 3.0.0, which the project already runs: nothing to do"
+    },
+    {
+     "text": "4.0",
+     "why": "the release that will drop the old option name, not the newest release"
+    }
+   ]
+  },
+  {
+   "id": "s20",
+   "name": "RELEASE-NOTES.txt",
+   "text_file": "texts/s20.txt",
+   "source": "written for the test",
+   "instruction": "Which changes of this release break an existing setup, and what must an administrator do about each? From which version can one upgrade directly?",
+   "max_words": 120,
+   "facts": [
+    [
+     "4.8"
+    ],
+    [
+     "quillgate.toml"
+    ],
+    [
+     "migrate-config"
+    ],
+    [
+     "8443"
+    ],
+    [
+     "TLS 1.2",
+     "TLSv1.2",
+     "TLS1.2",
+     "minimum 1.2",
+     "minimum is 1.2",
+     "TLS 1.0 and 1.1",
+     "TLS 1.0 and TLS 1.1",
+     "TLS 1.0/1.1"
+    ],
+    [
+     "traceparent"
+    ],
+    [
+     "QUILLGATE_ADMIN_TOKEN"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "4.6",
+     "why": "the LTS line that must go through another version first: no direct upgrade"
+    },
+    {
+     "text": "8080",
+     "why": "the old default port"
+    },
+    {
+     "text": "QUILL_LOG_LEVEL",
+     "why": "a variable that keeps its name"
+    },
+    {
+     "text": "X-Quill-Trace",
+     "why": "the header that is dropped, not the new one"
+    },
+    {
+     "text": "2026-09-15",
+     "why": "the planned date of release 5.3, not of this release"
+    },
+    {
+     "text": "max_body",
+     "why": "a new feature that needs no action"
+    }
+   ]
+  },
+  {
+   "id": "s21",
+   "name": "incident-report.md",
+   "text_file": "texts/s21.txt",
+   "source": "written for the test",
+   "instruction": "What was the root cause, when did the impact start and end and how long did it last, what ended it, and which two attempts did not help?",
+   "max_words": 110,
+   "facts": [
+    [
+     "v2026.02.17-1"
+    ],
+    [
+     "idx_events_parcel_id"
+    ],
+    [
+     "09:42"
+    ],
+    [
+     "11:05"
+    ],
+    [
+     "83",
+     "1 hour 23 minutes",
+     "1 h 23 min",
+     "1h23",
+     "1h 23m"
+    ],
+    [
+     "pool",
+     "120"
+    ],
+    [
+     "rollback",
+     "roll back",
+     "rolled back",
+     "rolling back"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "09:31",
+     "why": "the start of the deploy; the impact started when the migration had finished"
+    },
+    {
+     "text": "11:30",
+     "why": "the time the incident was closed, 25 minutes after the impact ended"
+    },
+    {
+     "text": "v2026.02.16-3",
+     "why": "the release of the failed rollback, not the one that caused the incident"
+    },
+    {
+     "text": "/v2/labels",
+     "why": "the label API kept working"
+    },
+    {
+     "text": "40,000",
+     "why": "the rows of the table on staging, not a number of the incident"
+    }
+   ]
+  },
+  {
+   "id": "s22",
+   "name": "postmortem.txt",
+   "text_file": "texts/s22.txt",
+   "source": "written for the test",
+   "instruction": "What was the root cause, how and when was the problem noticed, what did customers see, and what are the first two action items with their owners?",
+   "max_words": 130,
+   "facts": [
+    [
+     "max_deliveries"
+    ],
+    [
+     "dead-letter",
+     "dead letter",
+     "DLQ"
+    ],
+    [
+     "currency"
+    ],
+    [
+     "1,840",
+     "1840"
+    ],
+    [
+     "16:40"
+    ],
+    [
+     "Kofi"
+    ],
+    [
+     "Ines"
+    ],
+    [
+     "5,000",
+     "5000"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "50,000",
+     "why": "the threshold of the old chat alert; the new paging alert has another one"
+    },
+    {
+     "text": "orders-refunds",
+     "why": "the queue of the worker that was not affected"
+    },
+    {
+     "text": "payments-worker",
+     "why": "not affected"
+    },
+    {
+     "text": "17:55",
+     "why": "when the on-call engineer found the crash loop, more than an hour after the problem was noticed by support"
+    },
+    {
+     "text": "2026-03-20",
+     "why": "the due date of the third action item, not of the first two"
+    },
+    {
+     "text": "20 seconds",
+     "why": "the back-off of the restarts, not a limit that is changed"
+    }
+   ]
+  },
+  {
+   "id": "s23",
+   "name": "pull-request.md",
+   "text_file": "texts/s23.txt",
+   "source": "written for the test",
+   "instruction": "What does this pull request add, what did the measurements show before and after, and what is still missing before it can be merged?",
+   "max_words": 110,
+   "facts": [
+    [
+     "PermissionCache"
+    ],
+    [
+     "41"
+    ],
+    [
+     "12"
+    ],
+    [
+     "190"
+    ],
+    [
+     "perm_cache_enabled"
+    ],
+    [
+     "1441"
+    ],
+    [
+     "Kofi"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "150 ms",
+     "why": "what the plan hoped for, not what was measured"
+    },
+    {
+     "text": "RedisPermissionStore",
+     "why": "a reviewer's sketch for a shared cache that was discussed and not taken"
+    },
+    {
+     "text": "60 s",
+     "why": "the TTL of the Redis idea that was dropped"
+    },
+    {
+     "text": "#1398",
+     "why": "the plan the numbers are compared with, not the pull request that is waited for"
+    },
+    {
+     "text": "Ines (approved)",
+     "why": "this reviewer has approved; the open approval is the other reviewer's"
+    },
+    {
+     "text": "4.11",
+     "why": "the branch that was already cut; the pull request goes into the release after it"
+    }
+   ]
+  },
+  {
+   "id": "s24",
+   "name": "issue-5521.txt",
+   "text_file": "texts/s24.txt",
+   "source": "written for the test",
+   "instruction": "What triggers the hang and where in the code is it, what is the workaround and what does it cost, and in which release and when will the fix ship?",
+   "max_words": 100,
+   "facts": [
+    [
+     "Linux"
+    ],
+    [
+     "2.15"
+    ],
+    [
+     "subset_glyphs"
+    ],
+    [
+     "MAPFORGE_FONT_SUBSET"
+    ],
+    [
+     "40%",
+     "40 %",
+     "40 percent"
+    ],
+    [
+     "2.7.2"
+    ],
+    [
+     "2026-05-12",
+     "May 12",
+     "12 May"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "MAPFORGE_FONT_CACHE=off",
+     "why": "a setting that was tried and did not help"
+    },
+    {
+     "text": "2.7.1",
+     "why": "a documentation-only release that does not hold the fix"
+    },
+    {
+     "text": "2.6.5",
+     "why": "a release a user asked for; there will be none"
+    },
+    {
+     "text": "#5530",
+     "why": "another bug (the hang on macOS in the tile downloader)"
+    },
+    {
+     "text": "2.14",
+     "why": "the fontconfig version with which the same build works"
+    }
+   ]
+  },
+  {
+   "id": "s25",
+   "name": "design-note.txt",
+   "text_file": "texts/s25.txt",
+   "source": "written for the test",
+   "instruction": "Which option was chosen and why, what did the load test measure for the chosen and for the rejected option, what happens when the new service does not answer, and on which dates does the rollout happen?",
+   "max_words": 130,
+   "facts": [
+    [
+     "Option B",
+     "central counter"
+    ],
+    [
+     "limitd"
+    ],
+    [
+     "1.8"
+    ],
+    [
+     "30%",
+     "30 %",
+     "30 percent"
+    ],
+    [
+     "20 ms",
+     "20ms",
+     "20 milliseconds"
+    ],
+    [
+     "10 seconds",
+     "10 s",
+     "10s"
+    ],
+    [
+     "2026-06-01",
+     "June 1",
+     "1 June"
+    ],
+    [
+     "2026-06-22",
+     "June 22",
+     "22 June"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "0.2 ms",
+     "why": "the latency of the rejected option, not of the chosen one"
+    },
+    {
+     "text": "200 ms",
+     "why": "the gossip interval of the rejected option, not a timeout"
+    },
+    {
+     "text": "5 ms",
+     "why": "the budget for policy checks, not a measured value"
+    },
+    {
+     "text": "Option C",
+     "why": "dropped early, not one of the two options that were compared"
+    },
+    {
+     "text": "12 times",
+     "why": "how far a tenant can exceed its limit today"
+    }
+   ]
+  },
+  {
+   "id": "s26",
+   "name": "failover.md",
+   "text_file": "texts/s26.txt",
+   "source": "written for the test",
+   "instruction": "What are the steps of this procedure, in order, with the checks and limits that decide whether to go on or to escalate, and to whom?",
+   "max_words": 130,
+   "facts": [
+    [
+     "5 minutes",
+     "5 min",
+     "five minutes"
+    ],
+    [
+     "16 MB",
+     "16MB",
+     "16 MiB"
+    ],
+    [
+     "fence",
+     "fenced",
+     "fencing"
+    ],
+    [
+     "pg_is_in_recovery"
+    ],
+    [
+     "db-primary"
+    ],
+    [
+     "rejoin"
+    ],
+    [
+     "dba-secondary"
+    ],
+    [
+     "15 minutes",
+     "15 min",
+     "fifteen minutes"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "64 MB",
+     "why": "the warning threshold of the dashboard, not the limit for a promotion"
+    },
+    {
+     "text": "db-replica.atlas.example.com",
+     "why": "the record that must not be touched"
+    },
+    {
+     "text": "dba-primary",
+     "why": "the reader's own rotation, not the one to page"
+    },
+    {
+     "text": "40 minutes",
+     "why": "how long a rejoin takes, not a limit after which to escalate"
+    },
+    {
+     "text": "60 seconds",
+     "why": "how long to wait for the promoted host to leave recovery, not the time limit of the failover"
+    },
+    {
+     "text": "30 seconds",
+     "why": "the TTL of the DNS record"
+    }
+   ]
+  },
+  {
+   "id": "s27",
+   "name": "notice.txt",
+   "text_file": "texts/s27.txt",
+   "source": "written for the test",
+   "instruction": "What changes for callers of the API, and by when must they move?",
+   "max_words": 130,
+   "facts": [
+    [
+     "2026-10-06",
+     "October 6",
+     "6 October",
+     "Oct 6"
+    ],
+    [
+     "2026-11-30",
+     "November 30",
+     "30 November",
+     "Nov 30"
+    ],
+    [
+     "410"
+    ],
+    [
+     "OAuth",
+     "OAuth2",
+     "OAuth 2.0"
+    ],
+    [
+     "orders:manage"
+    ],
+    [
+     "cursor",
+     "next_cursor"
+    ],
+    [
+     "total_minor"
+    ],
+    [
+     "300"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "2026-03-02",
+     "why": "the date since which the new version is available, not a deadline"
+    },
+    {
+     "text": "404",
+     "why": "the status the old paths will NOT answer"
+    },
+    {
+     "text": "600",
+     "why": "the old rate limit"
+    },
+    {
+     "text": "tax_cents",
+     "why": "a field that keeps its name"
+    },
+    {
+     "text": "500 orders",
+     "why": "the size of a list answer, not the rate limit"
+    },
+    {
+     "text": "per_page",
+     "why": "a paging parameter of the old version"
+    }
+   ]
+  },
+  {
+   "id": "s28",
+   "name": "advisory.txt",
+   "text_file": "texts/s28.txt",
+   "source": "written for the test",
+   "instruction": "Summarize this advisory for an administrator: its identifier and the kind of flaw, the affected and the fixed versions, who can exploit it and how severe it is, and what to do when an upgrade is not possible right now.",
+   "max_words": 130,
+   "facts": [
+    [
+     "LSA-2026-007"
+    ],
+    [
+     "path traversal",
+     "directory traversal",
+     "CWE-22"
+    ],
+    [
+     "4.0.0"
+    ],
+    [
+     "4.3.1"
+    ],
+    [
+     "4.3.2"
+    ],
+    [
+     "operator"
+    ],
+    [
+     "8.1"
+    ],
+    [
+     "upload_enabled"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "9.8",
+     "why": "the reporter's first score, corrected later"
+    },
+    {
+     "text": "viewer",
+     "why": "the role that cannot upload and so cannot exploit the flaw"
+    },
+    {
+     "text": "3.9 LTS",
+     "why": "a line that is not affected"
+    },
+    {
+     "text": "/admin/api/export",
+     "why": "an endpoint that was reviewed and found safe"
+    },
+    {
+     "text": "4.4.0",
+     "why": "the next feature release, not needed for the fix"
+    },
+    {
+     "text": "admin.listen",
+     "why": "lowers the exposure but is not the workaround that removes the bug"
+    },
+    {
+     "text": "2026-03-03",
+     "why": "the date of the report, not of the publication"
+    }
+   ]
+  },
+  {
+   "id": "s29",
+   "name": "MIGRATING.md",
+   "text_file": "texts/s29.txt",
+   "source": "written for the test",
+   "instruction": "What must a project do to move to the new major version, which changes in behaviour does the codemod not handle, and until when does the old line get fixes?",
+   "max_words": 110,
+   "facts": [
+    [
+     "Node 20",
+     "Node.js 20",
+     "Node v20",
+     "Node 20+"
+    ],
+    [
+     "defineJob"
+    ],
+    [
+     "UTC"
+    ],
+    [
+     "catchUp"
+    ],
+    [
+     "allowOverlap"
+    ],
+    [
+     "cronwheel migrate"
+    ],
+    [
+     "2026-12-31",
+     "December 31",
+     "31 December",
+     "Dec 31"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "Node 18",
+     "why": "the minimum of the old line, no longer supported"
+    },
+    {
+     "text": "2026-06-30",
+     "why": "the date of the last new feature of the old line, not the end of its fixes"
+    },
+    {
+     "text": "runJob(name)",
+     "why": "a call that is unchanged"
+    },
+    {
+     "text": "maxRetries",
+     "why": "a default that did not change"
+    },
+    {
+     "text": "jobs.db.v1",
+     "why": "the backup the migration writes, not the store the new version opens"
+    }
+   ]
+  },
+  {
+   "id": "s30",
+   "name": "minutes.txt",
+   "text_file": "texts/s30.txt",
+   "source": "written for the test",
+   "instruction": "What was decided about the release date and why, which issue still blocks the release and who owns it, and what happens before the go/no-go call, and when is that call?",
+   "max_words": 110,
+   "facts": [
+    [
+     "2026-04-21",
+     "April 21",
+     "21 April"
+    ],
+    [
+     "soak"
+    ],
+    [
+     "HL-3310"
+    ],
+    [
+     "Tobias"
+    ],
+    [
+     "RC3"
+    ],
+    [
+     "Lena"
+    ],
+    [
+     "2026-04-20",
+     "April 20",
+     "20 April"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "2026-04-14",
+     "why": "the planned date that cannot be kept"
+    },
+    {
+     "text": "2026-04-16",
+     "why": "a date that was proposed and turned down"
+    },
+    {
+     "text": "HL-3299",
+     "why": "fixed and closed, not a blocker any more"
+    },
+    {
+     "text": "HL-3342",
+     "why": "its blocker flag was taken off; it is fixed in a later release"
+    },
+    {
+     "text": "Anton was asked first",
+     "why": "he is on leave and did not get the task"
+    },
+    {
+     "text": "RC2",
+     "why": "the candidate that failed, not the one that is built next"
+    },
+    {
+     "text": "24 hours",
+     "why": "the shortened test that was turned down"
+    }
+   ]
+  },
+  {
+   "id": "s31",
+   "name": "ingest.conf",
+   "text_file": "texts/s31.txt",
+   "source": "written for the test",
+   "instruction": "Which limits does this configuration set for the service, what happens when each one is reached, and what must change before the connection limit or the spool limit is raised?",
+   "max_words": 110,
+   "facts": [
+    [
+     "413"
+    ],
+    [
+     "200"
+    ],
+    [
+     "LimitNOFILE"
+    ],
+    [
+     "5000",
+     "5,000"
+    ],
+    [
+     "429"
+    ],
+    [
+     "spool_max_gb",
+     "40 GB",
+     "40GB",
+     "40 gigabytes"
+    ],
+    [
+     "oldest",
+     "old segments",
+     "older segments"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "max_connections = 500",
+     "why": "a commented-out old value that broke the service"
+    },
+    {
+     "text": "20000",
+     "why": "the old queue depth"
+    },
+    {
+     "text": "503",
+     "why": "the answer of versions before 2.3, not of this one"
+    },
+    {
+     "text": "1048576",
+     "why": "the batch limit of the audit stream, another section with the same key"
+    },
+    {
+     "text": "days = 90",
+     "why": "the retention of the audit stream, not of the data"
+    },
+    {
+     "text": "1024",
+     "why": "the descriptor limit of the systemd unit, not the connection limit"
+    },
+    {
+     "text": "50 GB",
+     "why": "the size of the volume, not the limit of the spool"
+    }
+   ]
+  },
+  {
+   "id": "s32",
+   "name": "upgrade-plan.md",
+   "text_file": "texts/s32.txt",
+   "source": "written for the test",
+   "instruction": "Which upgrades are planned, in which order and to which versions, what is left out on purpose, what is the main risk, and by when must everything be in production?",
+   "max_words": 110,
+   "facts": [
+    [
+     "JDK 21",
+     "Java 21",
+     "JDK21"
+    ],
+    [
+     "5.2"
+    ],
+    [
+     "42.7.4"
+    ],
+    [
+     "kafkalite"
+    ],
+    [
+     "maxConnectionsPerHost"
+    ],
+    [
+     "16"
+    ],
+    [
+     "2026-09-18",
+     "September 18",
+     "18 September",
+     "Sep 18",
+     "Sept 18"
+    ]
+   ],
+   "traps": [
+    {
+     "text": "JDK 25",
+     "why": "the latest runtime, deliberately not the target"
+    },
+    {
+     "text": "5.0 and 5.1",
+     "why": "versions that are skipped on purpose"
+    },
+    {
+     "text": "kafkalite 3.8 to 4.1",
+     "why": "an upgrade that is NOT part of the plan"
+    },
+    {
+     "text": "first guess: 64",
+     "why": "the value the team will set itself, not the default that is the risk"
+    },
+    {
+     "text": "2026-07-06",
+     "why": "the day the work starts, not the deadline"
+    },
+    {
+     "text": "NL-771",
+     "why": "a bug of a version that is skipped"
+    }
+   ]
+  }
+ ]
+}

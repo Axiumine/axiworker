@@ -1,0 +1,111 @@
+package com.example.mirror;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.logging.Logger;
+import java.util.stream.Stream;
+
+/** Keeps the local mirrors of the upstream repositories fresh: one fetch per mirror every few minutes. */
+public class JobRunner implements AutoCloseable {
+
+    private static final Logger LOG = Logger.getLogger(JobRunner.class.getName());
+    private static final Duration FETCH_TIMEOUT = Duration.ofMinutes(4);
+
+    private final Path mirrorRoot;
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    private volatile Instant lastRound = Instant.EPOCH;
+    private volatile int lastFailures;
+
+    public JobRunner(Path mirrorRoot) {
+        this.mirrorRoot = mirrorRoot;
+    }
+
+    public void start(Duration every) {
+        scheduler.scheduleWithFixedDelay(this::round, 0, every.toSeconds(), TimeUnit.SECONDS);
+    }
+
+    /** The mirrors: every directory under the root whose name ends in .git. */
+    List<Path> mirrors() throws IOException {
+        List<Path> found = new ArrayList<>();
+        try (Stream<Path> entries = Files.list(mirrorRoot)) {
+            entries.filter(p -> Files.isDirectory(p) && p.getFileName().toString().endsWith(".git")).sorted().forEach(found::add);
+        }
+        return found;
+    }
+
+    /** Runs one fetch and waits for it. */
+    void fetch(Path mirror) throws IOException, TimeoutException {
+        ProcessBuilder builder = new ProcessBuilder("git", "fetch", "--prune", "--quiet", "origin");
+        builder.directory(mirror.toFile());
+        builder.redirectErrorStream(true);
+        builder.redirectOutput(mirror.resolve("fetch.log").toFile());
+        Process process = builder.start();
+        boolean finished = false;
+        try {
+            finished = process.waitFor(FETCH_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+        }
+        if (!finished) {
+            process.destroyForcibly();
+            throw new TimeoutException("git fetch did not finish in " + FETCH_TIMEOUT.toMinutes() + " minutes");
+        }
+        if (process.exitValue() != 0) {
+            throw new IOException("git fetch ended with exit code " + process.exitValue());
+        }
+    }
+
+    /** One round over all mirrors. A mirror that fails is logged and the round goes on. */
+    void round() {
+        int failures = 0;
+        List<Path> all;
+        try {
+            all = mirrors();
+        } catch (IOException e) {
+            LOG.severe("cannot list " + mirrorRoot + ": " + e.getMessage());
+            lastFailures = -1;
+            return;
+        }
+        for (Path mirror : all) {
+            Instant started = Instant.now();
+            try {
+                fetch(mirror);
+                LOG.fine(mirror.getFileName() + " fetched in " + Duration.between(started, Instant.now()).toMillis() + " ms");
+            } catch (IOException | TimeoutException e) {
+                failures++;
+                LOG.warning(mirror.getFileName() + ": " + e.getMessage());
+            }
+        }
+        lastRound = Instant.now();
+        lastFailures = failures;
+        if (failures > 0) {
+            LOG.warning(failures + " of " + all.size() + " mirrors failed in this round");
+        }
+    }
+
+    /** For the health page: when the last round ended and how many mirrors failed in it (-1: the root could not be listed). */
+    public String status() {
+        return "last_round=" + lastRound + " failures=" + lastFailures;
+    }
+
+    @Override
+    public void close() {
+        scheduler.shutdown();
+        try {
+            if (!scheduler.awaitTermination(10, TimeUnit.SECONDS)) {
+                scheduler.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            scheduler.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+}

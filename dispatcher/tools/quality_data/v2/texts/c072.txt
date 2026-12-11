@@ -1,0 +1,160 @@
+# ---------------------------------------------------------------- the client's answer parsing, ported line by line
+def strip_noise(raw):
+    t = "" if raw is None else str(raw)
+    t = re.sub(r"<think>[\s\S]*?</think>", "", t, flags=re.I)
+    t = re.sub(r"^[\s\S]*</think>", "", t, flags=re.I)
+    t = t.strip()
+    t = re.sub(r"^```[a-z]*\s*", "", t, flags=re.I)
+    return re.sub(r"\s*```\s*$", "", t).strip()
+
+
+def json_candidates(t):
+    """Balanced {...} substrings, string-aware, first to last."""
+    out, i, n = [], 0, len(t)
+    while i < n:
+        if t[i] == "{":
+            depth, in_str, esc = 0, False, False
+            for j in range(i, n):
+                c = t[j]
+                if in_str:
+                    if esc:
+                        esc = False
+                    elif c == "\\":
+                        esc = True
+                    elif c == '"':
+                        in_str = False
+                elif c == '"':
+                    in_str = True
+                elif c == "{":
+                    depth += 1
+                elif c == "}":
+                    depth -= 1
+                    if depth == 0:
+                        out.append(t[i:j + 1])
+                        i = j
+                        break
+        i += 1
+    return out
+
+
+def _loads(s):
+    def refuse(name):   # JSON.parse refuses NaN and Infinity
+        raise ValueError(name)
+    return json.loads(s, parse_constant=refuse)
+
+
+def _js_string(v):
+    return "null" if v is None else "true" if v is True else "false" if v is False else str(v)
+
+
+ANSWERS = {"yes": "yes", "true": "yes", "no": "no", "false": "no", "unsure": "unsure", "unknown": "unsure", "maybe": "unsure", "uncertain": "unsure"}
+
+
+def parse_check_answer(raw):
+    """yes, no or unsure, or None when the answer cannot be read (the client then reports an error for that question)."""
+    t = strip_noise(raw)
+    if not t:
+        return None
+    for c in json_candidates(t):
+        try:
+            o = _loads(c)
+        except ValueError:
+            continue
+        if not isinstance(o, dict):
+            continue
+        a = ANSWERS.get(re.sub(r"[^a-z]", "", _js_string(o["answer"]).strip().lower()) if "answer" in o else "")
+        if a:
+            return a
+    m = re.search(r"""["']?answer["']?\s*[:=]\s*["']?\s*(yes|no|unsure)\b""", t, re.I)   # truncated or sloppy JSON
+    if m:
+        return m.group(1).lower()
+    b = re.match(r"\W*(yes|no|unsure)\b", t, re.I | re.A)
+    return b.group(1).lower() if b else None
+
+
+def check_evidence(raw):
+    """The evidence quote of a checklist answer, "" when it has none. The client keeps it for a yes or an unsure and drops it for a no."""
+    for c in json_candidates(strip_noise(raw)):
+        try:
+            o = _loads(c)
+        except ValueError:
+            continue
+        if isinstance(o, dict) and "answer" in o:
+            return " ".join(_js_string(o.get("evidence", "")).split()) if o.get("evidence") is not None else ""
+    return ""
+
+
+def norm_label(s):
+    return re.sub(r"\s+", " ", re.sub(r"[`\"'.,;:!]+", " ", str(s).lower())).strip()
+
+
+def parse_label(raw, labels):
+    """The matching label exactly as the caller wrote it, "unsure" when the answer is not one of the labels."""
+    t, cand = strip_noise(raw), None
+    for c in json_candidates(t):
+        try:
+            o = _loads(c)
+        except ValueError:
+            continue
+        if isinstance(o, dict):
+            key = next((k for k in ("label", "answer", "category") if k in o), None)
+            if key:
+                cand = _js_string(o[key])
+                break
+    if cand is None:
+        m = re.search(r"""["']?label["']?\s*[:=]\s*"([^"]*)""", t, re.I)
+        cand = m.group(1) if m else t.split("\n")[0]
+    # TODO: accept a label that differs only in a plural s ("bugs" for "bug"), as some models write it
+    n = norm_label(cand)
+    return next((l for l in labels if norm_label(l) == n), "unsure")
+
+
+def delivered_summary(raw, max_words):
+    """(the summary as the client hands it to the big model, its words before any cut, True when the client cut it at the word limit)."""
+    t = strip_noise(raw)
+    w = t.split()
+    if len(w) > math.ceil(max_words * 1.3):
+        return " ".join(w[:max_words]), len(w), True
+    return t, len(w), False
+
+
+# ---------------------------------------------------------------- the dataset
+def load_dataset(version, root=DATA_ROOT):
+    """The items of one dataset version with their texts read in, and the SHA-256 of its files (so a report says exactly which items it scored)."""
+    d = os.path.join(root, version)
+    if not os.path.isdir(d):
+        sys.exit("no dataset %s under the data folder" % version)
+    h = hashlib.sha256()
+    for folder, _, names in sorted(os.walk(d)):
+        for name in sorted(names):
+            if name.endswith((".json", ".txt")):
+                path = os.path.join(folder, name)
+                with open(path, "rb") as f:
+                    h.update(os.path.relpath(path, d).replace(os.sep, "/").encode() + b"\0" + f.read() + b"\0")
+
+    def js(name):
+        with open(os.path.join(d, name), encoding="utf-8") as f:
+            return json.load(f)
+
+    def with_text(item):
+        with open(os.path.join(d, item["text_file"]), encoding="utf-8") as f:
+            return dict(item, text=f.read())
+    data = {"version": version, "sha256": h.hexdigest(), "checklist": [with_text(i) for i in js("checklist.json")["items"]], "classify": js("classify.json")["sets"]}
+    data["summarize"] = [with_text(i) for i in js("summarize.json")["items"]]
+    nf = js("notfound.json")
+    data["notfound"] = {"reply_rule": nf["reply_rule"], "max_words": nf["max_words"], "items": [with_text(i) for i in nf["items"]]}
+    return data
+
+
+# ---------------------------------------------------------------- scoring (pure functions: the same answers always give the same score)
+def ratio(a, b):
+    return round(a / b, 4) if b else None
+
+
+def text_bucket(chars):
+    return "under 3,000 characters" if chars < 3000 else "3,000 to 6,000 characters" if chars <= 6000 else "over 6,000 characters"
+
+
+def question_bucket(question):
+    n = len(question.split())
+    return "up to 12 words" if n <= 12 else "13 to 18 words" if n <= 18 else "over 18 words"

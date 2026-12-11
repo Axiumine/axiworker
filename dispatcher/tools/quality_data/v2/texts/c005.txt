@@ -1,0 +1,86 @@
+// Package session keeps the login sessions of the admin console in memory.
+package session
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"math/rand"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+	lifetime = 8 * time.Hour
+)
+
+// Session is one login.
+type Session struct {
+	User    string
+	Expires time.Time
+}
+
+// Manager holds the sessions by the fingerprint of their token, so that a
+// memory dump of the map does not give working tokens away.
+type Manager struct {
+	mu       sync.Mutex
+	sessions map[string]Session
+}
+
+func NewManager() *Manager {
+	return &Manager{sessions: make(map[string]Session)}
+}
+
+// fingerprint is the SHA-256 of the token in hexadecimal. The first version
+// used MD5 here; the fingerprints of that version are no longer accepted.
+func fingerprint(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+// Start opens a session for the user and returns the token for the cookie.
+func (m *Manager) Start(user string) string {
+	token := newToken(40)
+	m.mu.Lock()
+	m.sessions[fingerprint(token)] = Session{User: user, Expires: time.Now().Add(lifetime)}
+	m.mu.Unlock()
+	return token
+}
+
+// Lookup returns the session of a token that is still valid.
+func (m *Manager) Lookup(token string) (Session, bool) {
+	m.mu.Lock()
+	s, found := m.sessions[fingerprint(token)]
+	m.mu.Unlock()
+	if !found || time.Now().After(s.Expires) {
+		return Session{}, false
+	}
+	return s, true
+}
+
+// Sweep removes the sessions that have expired and returns how many it removed.
+func (m *Manager) Sweep(now time.Time) int {
+	m.mu.Lock()
+	var stale []string
+	for id, s := range m.sessions {
+		if now.After(s.Expires) {
+			stale = append(stale, id)
+		}
+	}
+	for _, id := range stale {
+		delete(m.sessions, id)
+	}
+	m.mu.Unlock()
+	return len(stale)
+}
+
+// newToken returns a token of n characters for a new session.
+func newToken(n int) string {
+	var b strings.Builder
+	b.Grow(n)
+	for i := 0; i < n; i++ {
+		b.WriteByte(alphabet[rand.Intn(len(alphabet))])
+	}
+	return b.String()
+}

@@ -1,0 +1,132 @@
+# log-agent.yaml - one log shipping agent per node (namespace: observability).
+# The agent tails the container log files of its node and forwards them to
+# the log store. It reaches the kubelet on the node address for pod metadata.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: log-agent
+  namespace: observability
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: log-agent
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "namespaces", "nodes"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: log-agent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: log-agent
+subjects:
+  - kind: ServiceAccount
+    name: log-agent
+    namespace: observability
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: log-agent-config
+  namespace: observability
+data:
+  agent.yaml: |
+    server:
+      http_listen_address: 127.0.0.1
+      http_listen_port: 9080
+    positions:
+      filename: /run/log-agent/positions.yaml
+    clients:
+      - url: https://logs.example.net/api/v1/push
+        tenant_id: platform
+        batchwait: 2s
+        batchsize: 524288
+    scrape_configs:
+      - job_name: containers
+        kubernetes_sd_configs:
+          - role: pod
+        pipeline_stages:
+          - cri: {}
+          - drop:
+              older_than: 12h
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: log-agent
+  namespace: observability
+  labels:
+    app: log-agent
+spec:
+  selector:
+    matchLabels:
+      app: log-agent
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 2
+  template:
+    metadata:
+      labels:
+        app: log-agent
+    spec:
+      serviceAccountName: log-agent
+      priorityClassName: system-node-critical
+      # The kubelet read-only endpoint is only reachable on the node itself,
+      # so the agent shares the network namespace of its node.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      tolerations:
+        - operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        # Group 4 (adm) may read the log files on our node images.
+        supplementalGroups: [4]
+      containers:
+        - name: agent
+          image: registry.example.net/observability/log-agent:3.2.4
+          args:
+            - -config.file=/etc/log-agent/agent.yaml
+            - -client.external-labels=node=$(NODE_NAME)
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/log-agent
+            - name: run
+              mountPath: /run/log-agent
+            - name: pod-logs
+              mountPath: /var/log/pods
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: log-agent-config
+        - name: run
+          emptyDir: {}
+        - name: pod-logs
+          hostPath:
+            path: /var/log/pods
+            type: Directory

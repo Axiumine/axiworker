@@ -1,0 +1,57 @@
+#1437  Cache the permission lookups for the length of a request
+Author: Lena          Base: main          Milestone: 4.12
+Reviewers: Ines (approved), Kofi (changes requested)
+Checks: 14 passed, 0 failed
+
+## Description
+
+Rendering the ticket list asks "may this user see this ticket?" once per row, and every
+question runs the same three queries for the roles and groups of the user. On
+`/api/tickets` with 50 rows that is 41 queries per request.
+
+This pull request adds `PermissionCache`, a small object that lives on the request and
+remembers the roles and groups of the current user. The auth middleware creates it and it
+is thrown away when the response is sent, so nothing is shared between requests or
+between users.
+
+Measured on the staging copy of the support database, 200 requests each:
+
+| | before | after |
+|---|---|---|
+| queries per request | 41 | 12 |
+| p95 of `/api/tickets` | 480 ms | 190 ms |
+
+The plan in #1398 hoped for 150 ms. The rest of the time is the ticket query itself, which
+is out of scope here.
+
+## Review
+
+**Ines:** The cache must not survive a role change inside the same request. The bulk-edit
+endpoint changes roles and then checks permissions again, all in one request.
+
+> **Lena:** Good catch. Added `invalidate_for_user(user_id)`, called from `RoleService.assign`
+> and `RoleService.revoke`. Test: `test_role_change_is_seen_in_the_same_request`.
+
+**Ines:** Thanks, approved.
+
+**Kofi:** Why not put this in Redis with a TTL of 60 s? Then the API workers and the
+background jobs would share it. I sketched a `RedisPermissionStore` for that last year.
+
+> **Lena:** A shared cache needs invalidation across processes, and a stale "yes" is a
+> security bug. A cache per request is safe by construction. I would rather not do more in
+> this pull request.
+
+**Kofi:** Fair, I am not asking for Redis then. Two things before I approve:
+1. Put it behind a feature flag, so that we can turn it off in production without a deploy.
+2. There is no test for a change of group membership, only for roles.
+
+> **Lena:** 1. Done: `perm_cache_enabled`, on by default, read once at start-up.
+> 2. The group fixtures are being rewritten in #1441. I will add the test on top of that as
+> soon as it is merged; a test written against the old fixtures would be thrown away.
+
+**Kofi:** OK. I will approve when the group test is in.
+
+## Status
+
+Waiting for #1441, then the test for group membership, then Kofi's approval. The branch
+for 4.11 was cut last week, so this goes into 4.12.

@@ -1,0 +1,27 @@
+10:14:06.497 [main] INFO  c.e.search.Main - search-indexer 7.2.0 starting
+10:14:06.509 [main] INFO  c.e.search.Main - JVM flags: -Xms512m -Xmx2g -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8
+10:14:06.531 [main] INFO  c.e.search.Main - config: feeds=4 batch=500 threads=6 index=/var/lib/search/index
+10:14:08.420 [main] INFO  c.e.search.store.IndexStore - index opened: 1,204,118 docs in 14 segments
+10:14:08.693 [main] INFO  c.e.search.AdminServer - admin API on 127.0.0.1:9601
+10:14:10.860 [feed-1] INFO  c.e.search.FeedClient - feed catalog: 18,211 items, etag "7f3a01"
+10:14:14.497 [feed-2] INFO  c.e.search.FeedClient - feed prices: 18,090 items, etag "c0de44"
+10:14:16.488 [feed-3] WARN  c.e.search.FeedClient - feed reviews: fetch failed: java.io.IOException: Premature EOF (the copy of 2026-12-09 is used)
+10:14:18.841 [feed-4] INFO  c.e.search.FeedClient - feed stock: 17,988 items, etag "11b2aa"
+10:14:19.618 [index-1] INFO  c.e.search.Indexer - batch 1 of 37: 500 docs in 412 ms
+10:14:24.457 [index-2] INFO  c.e.search.Indexer - batch 2 of 37: 500 docs in 388 ms
+10:14:29.372 [index-3] INFO  c.e.search.Indexer - batch 3 of 37: 500 docs in 401 ms
+[10:14:29.372][info][gc] GC(41) Pause Young (Normal) (G1 Evacuation Pause) 1104M->402M(2048M) 11.804ms
+10:14:34.052 [index-2] WARN  c.e.search.Indexer - doc sku=LS-5003 skipped: field 'error_code' is not in the mapping
+10:14:37.674 [index-1] INFO  c.e.search.Indexer - batch 4 of 37: 500 docs in 397 ms
+10:14:38.008 [index-4] INFO  c.e.search.Indexer - batch 5 of 37: 499 docs in 420 ms
+10:14:39.470 [http-2] INFO  c.e.search.AdminFilter - login succeeded for user 'ops' from 192.0.2.60
+10:14:40.602 [http-2] INFO  c.e.search.AdminServer - GET /admin/stats 200 in 3 ms
+10:14:42.933 [index-3] INFO  c.e.search.Indexer - batch 6 of 37: 500 docs in 405 ms
+10:14:46.762 [index-2] INFO  c.e.search.Indexer - batch 7 of 37: 500 docs in 399 ms
+10:14:49.406 [merge-1] WARN  c.e.search.store.Merger - merge of 6 segments is slow: 2,104 ms (threshold 2,000 ms)
+10:14:53.095 [index-1] INFO  c.e.search.Indexer - batch 8 of 37: 500 docs in 441 ms
+[10:14:53.095][info][gc] GC(42) Pause Young (Normal) (G1 Evacuation Pause) 1188M->431M(2048M) 12.118ms
+10:14:54.526 [index-4] INFO  c.e.search.Indexer - batch 9 of 37: 500 docs in 380 ms
+10:14:58.743 [http-1] INFO  c.e.search.AdminServer - POST /admin/flush 202 in 1 ms
+10:15:02.165 [flush-1] INFO  c.e.search.store.IndexStore - flush: 4,499 docs, 2 new segments
+10:15:03.464 [index-1] INFO  c.e.search.Indexer - index pass so far: 4,499 docs, skipped=1, errors=0

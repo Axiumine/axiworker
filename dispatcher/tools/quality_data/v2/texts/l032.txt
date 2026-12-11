@@ -1,0 +1,31 @@
+$ kubectl get events -n media --sort-by=.lastTimestamp
+LAST SEEN  TYPE     REASON                 OBJECT                           MESSAGE
+31m        Normal   ScalingReplicaSet      deployment/resizer               Scaled up replica set resizer-7d9c6b5f44 to 2 from 1
+31m        Normal   SuccessfulCreate       replicaset/resizer-7d9c6b5f44    Created pod: resizer-7d9c6b5f44-x2lqp
+31m        Normal   Scheduled              pod/resizer-7d9c6b5f44-x2lqp     Successfully assigned media/resizer-7d9c6b5f44-x2lqp to node-3
+31m        Normal   Pulled                 pod/resizer-7d9c6b5f44-x2lqp     Container image "registry.example.com/media/resizer:2.8.1" already present on machine
+31m        Normal   Created                pod/resizer-7d9c6b5f44-x2lqp     Created container resizer
+31m        Normal   Started                pod/resizer-7d9c6b5f44-x2lqp     Started container resizer
+27m        Normal   NodeHasSufficientPID   node/node-3                      Node node-3 status is now: NodeHasSufficientPID
+27m        Normal   NodeHasNoDiskPressure  node/node-3                      Node node-3 status is now: NodeHasNoDiskPressure
+24m        Normal   SuccessfulCreate       job/thumbs-backfill-28891        Created pod: thumbs-backfill-28891-7xk2d
+24m        Normal   Scheduled              pod/thumbs-backfill-28891-7xk2d  Successfully assigned media/thumbs-backfill-28891-7xk2d to node-1
+19m        Warning  OOMKilling             node/node-3                      Memory cgroup out of memory: Killed process 31102 (resizer) total-vm:2412345kB, anon-rss:1048112kB, file-rss:18204kB, shmem-rss:0kB, UID:1000 pgtables:2412kB oom_score_adj:984
+19m        Normal   Pulled                 pod/resizer-7d9c6b5f44-x2lqp     Container image "registry.example.com/media/resizer:2.8.1" already present on machine
+19m        Normal   Created                pod/resizer-7d9c6b5f44-x2lqp     Created container resizer
+19m        Normal   Started                pod/resizer-7d9c6b5f44-x2lqp     Started container resizer
+16m        Normal   Completed              job/thumbs-backfill-28891        Job completed
+12m        Warning  OOMKilling             node/node-3                      Memory cgroup out of memory: Killed process 32240 (resizer) total-vm:2398112kB, anon-rss:1048320kB, file-rss:17988kB, shmem-rss:0kB, UID:1000 pgtables:2408kB oom_score_adj:984
+12m        Warning  BackOff                pod/resizer-7d9c6b5f44-x2lqp     Back-off restarting failed container resizer in pod resizer-7d9c6b5f44-x2lqp_media(0f41c9a2-7d1e-4b60-9c1f-2a9effa01b77)
+11m        Normal   Pulled                 pod/resizer-7d9c6b5f44-x2lqp     Container image "registry.example.com/media/resizer:2.8.1" already present on machine
+11m        Normal   Created                pod/resizer-7d9c6b5f44-x2lqp     Created container resizer
+11m        Normal   Started                pod/resizer-7d9c6b5f44-x2lqp     Started container resizer
+6m         Warning  OOMKilling             node/node-3                      Memory cgroup out of memory: Killed process 33418 (resizer) total-vm:2420004kB, anon-rss:1048208kB, file-rss:18112kB, shmem-rss:0kB, UID:1000 pgtables:2416kB oom_score_adj:984
+5m         Warning  BackOff                pod/resizer-7d9c6b5f44-x2lqp     Back-off restarting failed container resizer in pod resizer-7d9c6b5f44-x2lqp_media(0f41c9a2-7d1e-4b60-9c1f-2a9effa01b77)
+4m         Normal   SuccessfulRescale      horizontalpodautoscaler/resizer  New size: 3; reason: cpu resource utilization (percentage of request) above target
+4m         Normal   ScalingReplicaSet      deployment/resizer               Scaled up replica set resizer-7d9c6b5f44 to 3 from 2
+4m         Normal   SuccessfulCreate       replicaset/resizer-7d9c6b5f44    Created pod: resizer-7d9c6b5f44-m8ctv
+4m         Normal   Scheduled              pod/resizer-7d9c6b5f44-m8ctv     Successfully assigned media/resizer-7d9c6b5f44-m8ctv to node-1
+3m         Normal   Pulled                 pod/resizer-7d9c6b5f44-x2lqp     Container image "registry.example.com/media/resizer:2.8.1" already present on machine
+3m         Normal   Created                pod/resizer-7d9c6b5f44-x2lqp     Created container resizer
+3m         Normal   Started                pod/resizer-7d9c6b5f44-x2lqp     Started container resizer

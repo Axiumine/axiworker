@@ -1,6 +1,6 @@
 # OpenSSF Best Practices (passing level): answers and evidence
 
-Project entry: https://www.bestpractices.dev/projects/17793. The answers were submitted on 2026-12-08 (88%); the open items are the release criteria (version number, tags: first tag `v0.1.0`) and suggested ones (coverage, strict warnings, dynamic analysis). This page is the evidence list.
+Project entry: https://www.bestpractices.dev/projects/17793. The passing level was reached on 2026-12-11 (100%); the release criteria are answered with the tags `v0.3.0` and `v0.3.1`. One suggested criterion stays unmet: `test_most` (code coverage is not measured). This page is the evidence list.
 Status words: **Met** = evidence exists in the repository today; **Todo** = needs a step that is not done yet.
 
 ## Basics
@@ -51,4 +51,4 @@ Status words: **Met** = evidence exists in the repository today; **Todo** = need
 
 ## Notes for the submitter
 - Answer "Met" only after the evidence file is on `main` (promotion pending); "Todo" rows turn into "Met" with the first release.
-- The badge goes into `README.md` once the project reaches "passing".
+- The badge is in `README.md`.

@@ -1,0 +1,42 @@
+Run #1842 of pipeline build-and-publish
+trigger: push   branch: release/2.14   commit: a3f9c21 "bump version to 2.14.0"
+runner: linux-x64-07   image: node:20.11.1-bookworm
+previous run #1841 (branch main, commit 77be0d4): passed
+
+[09:41:02] === step 1/7: Checkout ===
+[09:41:04] HEAD is now at a3f9c21 bump version to 2.14.0
+[09:41:04] === step 2/7: Restore cache ===
+[09:41:19] cache download failed: ETIMEDOUT (attempt 1 of 3)
+[09:41:27] cache restored: node-modules-9d1f (attempt 2 of 3, 148 MB)
+[09:41:27] === step 3/7: Install ===
+[09:41:28] $ npm ci
+[09:41:39] npm warn deprecated glob@7.2.3: Glob versions prior to v9 are no longer supported
+[09:41:39] npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory
+[09:41:52] npm http fetch GET 404 https://registry.example.com/fsevents-linux-x64 (optional dependency, skipped)
+[09:41:58] added 1127 packages in 30s
+[09:41:58] === step 4/7: Lint ===
+[09:42:00] $ npm run lint
+[09:42:21] 0 errors, 6 warnings
+[09:42:21] === step 5/7: Test ===
+[09:42:22] $ npm test -- --ci
+[09:43:40] Test Suites: 41 passed, 41 total
+[09:43:40] Tests:       318 passed, 318 total
+[09:43:40] === step 6/7: Build ===
+[09:43:41] $ npm run build
+[09:44:12] dist/index.js     212.4 kB
+[09:44:12] dist/index.d.ts    38.1 kB
+[09:44:12] === step 7/7: Publish to registry ===
+[09:44:13] $ npm publish --access restricted
+[09:44:13] npm notice package: @acme/widgets@2.14.0
+[09:44:13] npm notice registry: https://registry.example.com/ (dist-tags: latest 2.13.4, next 2.14.0)
+[09:44:13] npm notice total files: 48
+[09:44:16] npm error code E403
+[09:44:16] npm error 403 403 Forbidden - PUT https://registry.example.com/@acme%2fwidgets - You cannot publish over the previously published versions: 2.14.0.
+[09:44:16] npm error In most cases, you or one of your dependencies are requesting a package version that is forbidden by your security policy, or on a server you do not have access to.
+[09:44:16] npm error A complete log of this run can be found in: /root/.npm/_logs/2026-11-19T09_44_13_201Z-debug-0.log
+[09:44:16] step "Publish to registry" failed with exit code 1
+[09:44:16] === post: Upload artifacts ===
+[09:44:18] uploaded dist.tgz (61 kB)
+[09:44:18] === post: Notify ===
+[09:44:18] step "Publish docs" skipped (needs: Publish to registry)
+[09:44:19] Run #1842 failed in 3m 17s (step 7/7: Publish to registry)

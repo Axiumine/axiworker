@@ -1,0 +1,68 @@
+diff --git a/.github/dependabot.yml b/.github/dependabot.yml
+index 1c2f0aa..6be93d0 100644
+--- a/.github/dependabot.yml
++++ b/.github/dependabot.yml
+@@ -4,3 +4,8 @@ updates:
+     directory: "/"
+     schedule:
+       interval: "weekly"
++  - package-ecosystem: "docker"
++    directory: "/deploy"
++    schedule:
++      interval: "monthly"
++    open-pull-requests-limit: 2
+diff --git a/.gitlab-ci.yml b/.gitlab-ci.yml
+index 5f0e2d7..b3a81c6 100644
+--- a/.gitlab-ci.yml
++++ b/.gitlab-ci.yml
+@@ -6,10 +6,18 @@ stages:
+ variables:
+   PIP_DISABLE_PIP_VERSION_CHECK: "1"
++  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+ 
+ # TODO: split unit and integration jobs
+ test:
+   stage: test
+   image: python:3.12-slim
++  cache:
++    key: pip-$CI_COMMIT_REF_SLUG
++    paths:
++      - .cache/pip
+   script:
+-    - pip install -r requirements-dev.txt
+-    - python -m pytest -q
++    - ./ci/run-tests.sh
++  artifacts:
++    when: always
++    reports:
++      junit: report.xml
+diff --git a/ci/run-tests.sh b/ci/run-tests.sh
+old mode 100644
+new mode 100755
+index 7d03b1e..c5a9f42
+--- a/ci/run-tests.sh
++++ b/ci/run-tests.sh
+@@ -1,4 +1,4 @@
+ #!/bin/sh
+ set -eu
+-pip install -r requirements-dev.txt
+-python -m pytest -q "$@"
++pip install --cache-dir "${PIP_CACHE_DIR:-.cache/pip}" -r requirements-dev.txt
++python -m pytest -q --junitxml=report.xml "$@"
+diff --git a/docs/testing.md b/docs/testing.md
+index e02b4c9..18d7a35 100644
+--- a/docs/testing.md
++++ b/docs/testing.md
+@@ -8,7 +8,10 @@ ## In the pipeline
+-The `test` job installs the development requirements and runs pytest.
++The `test` job calls `ci/run-tests.sh`, the same script a developer runs:
++it installs the development requirements (the pip downloads are cached per
++branch) and runs pytest. The JUnit report is kept as an artifact, also when
++a test fails.
+ 
+ ## On your machine
+ 
+ ```
+-pip install -r requirements-dev.txt && python -m pytest -q
++./ci/run-tests.sh
+ ```

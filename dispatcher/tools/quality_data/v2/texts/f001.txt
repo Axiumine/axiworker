@@ -1,0 +1,120 @@
+name: CI
+
+# One workflow, seven independent jobs. The job names below are the required status checks of the
+# branch rulesets, so rename a job only together with the ruleset.
+#
+#   Dispatcher tests, Exporter tests, MCP client tests, Prometheus rules,
+#   Dashboards regenerate clean, Shellcheck, Private references scan
+
+on:
+  pull_request:
+    branches: [dev, staging, main]
+  push:
+    branches: [dev, staging, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # promtool, installed from the pinned release tarball with its checksum verified, by the jobs
+  # "Exporter tests", "Prometheus rules" and "Dashboards regenerate clean". To update: change the version and the
+  # checksum from the sha256sums.txt of the Prometheus release.
+  PROMETHEUS_VERSION: "3.16.0"
+  PROMETHEUS_SHA256: "68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34"
+
+jobs:
+  dispatcher:
+    name: Dispatcher tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The dispatcher uses the system Python with psycopg 3 from the distribution
+      # (see dispatcher/README.md). PostgreSQL 16 is used as a throwaway server on 127.0.0.1:
+      # the dispatcher refuses an unencrypted database connection, and a service container
+      # cannot be started with TLS enabled, so the server is started here with its own
+      # self-signed certificate.
+      - name: Install Python packages and PostgreSQL 16
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends python3-psycopg postgresql-16 openssl
+
+      - name: Start a throwaway PostgreSQL 16 with the dispatcher schema
+        run: |
+          set -euo pipefail
+          umask 077
+          pgbin=/usr/lib/postgresql/16/bin
+          base="$RUNNER_TEMP/pg"
+          mkdir -p "$base"
+          # Random passwords of this run only; they never leave the runner.
+          for who in writer reader admin; do
+            openssl rand -hex 16 > "$base/$who.pass"
+            echo "::add-mask::$(cat "$base/$who.pass")"
+          done
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+            -keyout "$base/server.key" -out "$base/server.crt" 2>/dev/null
+          "$pgbin/initdb" --pgdata "$base/data" --username postgres --auth-local trust --auth-host scram-sha-256 --encoding UTF8 >/dev/null
+          "$pgbin/pg_ctl" --pgdata "$base/data" --wait --log "$base/server.log" start -o "\
+            -c listen_addresses=127.0.0.1 -c port=55432 -c unix_socket_directories=$base \
+            -c ssl=on -c ssl_cert_file=$base/server.crt -c ssl_key_file=$base/server.key \
+            -c fsync=off -c synchronous_commit=off -c full_page_writes=off"
+          psql() { "$pgbin/psql" --host "$base" --port 55432 --username postgres --no-psqlrc --quiet --set ON_ERROR_STOP=1 "$@"; }
+          # Roles and database as dispatcher/schema.sql describes them (parts 1 and 2), then the schema itself (parts 3 and 4).
+          psql --dbname postgres <<SQL
+          \set writer_pw \`cat $base/writer.pass\`
+          \set reader_pw \`cat $base/reader.pass\`
+          \set admin_pw  \`cat $base/admin.pass\`
+          CREATE ROLE llm_dispatcher_owner NOLOGIN;
+          CREATE ROLE llm_dispatcher LOGIN PASSWORD :'writer_pw';
+          CREATE ROLE llm_dispatcher_read NOLOGIN;
+          CREATE ROLE ci_reader LOGIN PASSWORD :'reader_pw' IN ROLE llm_dispatcher_read;
+          CREATE ROLE backup_dump NOLOGIN;
+          ALTER ROLE postgres PASSWORD :'admin_pw';
+          CREATE DATABASE llm_dispatcher OWNER llm_dispatcher_owner;
+          SQL
+          psql --dbname llm_dispatcher --file dispatcher/schema.sql
+          # Connection files for the real-database tests: the writer, a read-only login and an admin login.
+          BASE="$base" /usr/bin/python3 -I - <<'PY'
+          import json, os
+          base = os.environ["BASE"]
+          common = {"host": "127.0.0.1", "port": 55432, "dbname": "llm_dispatcher", "sslmode": "require"}
+          for name, user in (("writer", "llm_dispatcher"), ("reader", "ci_reader"), ("admin", "postgres")):
+              with open(os.path.join(base, name + ".json"), "w", encoding="utf-8") as f:
+                  json.dump({**common, "user": user, "password_file": os.path.join(base, name + ".pass")}, f)
+          PY
+          {
+            echo "DISPATCHER_PG_TEST=1"
+            echo "DISPATCHER_PG_AUDIT_JSON=$base/writer.json"
+            echo "DISPATCHER_PG_READER_JSON=$base/reader.json"
+            echo "DISPATCHER_PG_ADMIN_JSON=$base/admin.json"
+          } >> "$GITHUB_ENV"
+
+      - name: Run the dispatcher tests
+        run: /usr/bin/python3 -I -m unittest discover -s dispatcher/tests
+
+      # A skipped real-database test would hide a broken database setup: run those tests again on
+      # their own and require "OK" without "(skipped=N)".
+      - name: Check that the PostgreSQL tests ran and none was skipped
+        run: |
+          set -euo pipefail
+          out="$(/usr/bin/python3 -I -m unittest discover -s dispatcher/tests -k RealDatabase -k RealRequestLog 2>&1)" || { echo "$out"; exit 1; }
+          echo "$out" | tail -n 4
+          echo "$out" | grep -Eq '^Ran [1-9][0-9]* tests? '
+          echo "$out" | grep -qx 'OK'
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: |
+          /usr/lib/postgresql/16/bin/pg_ctl --pgdata "$RUNNER_TEMP/pg/data" --mode immediate stop || true

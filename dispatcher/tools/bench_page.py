@@ -11,6 +11,16 @@ Layout (one folder per model, one page per GPU, one chapter per quantization, th
     docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-yesno.json    slot_bench.py --mode yesno --quantization <quant> --engine-name <engine> --out ... (required)
     docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-summary.json  slot_bench.py --mode summary ... (optional)
     docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-vram.json     slot_bench.py ... --clients 1 --per 1 (optional: VRAM per slot count)
+    docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-quality.json  quality_bench.py --out ... (optional: how good the answers are, see scoring.md)
+    docs/benchmarks/<model>/data/<gpu>/<quant>/<engine>-quality-<label>.json   more quality reports of the same chapter: another dataset version, or
+                                                                      another run of one (v2-run1, v2-run2 ...)
+
+A quality file may carry a "note" (added by hand, like the note of a speed run): it is printed above the scores. A chapter needs the yes/no file or the quality file. With only the quality file it is a chapter with the quality scores alone (a model scored on an
+engine build that has no speed run). The index README gets a second table, of the quality scores, between its quality markers when it has them.
+
+The quality reports of a chapter are grouped by the dataset version they name ("dataset" in the report): every version is a row of its own in
+the tables and a section of its own in the page, so the scores of two versions are never mixed. Several reports of one version are runs of it
+(in file-name order): the tables then show the mean of the runs and, after a plus-minus sign, half the distance between the lowest and the highest run.
 
 A result of an engine that was started by the contributor and attached by URL (slot_bench.py --attach: vLLM, SGLang ...) has "slots": null in its
 runs: it is shown as ONE column called "engine default" (the engine decides its own concurrency), with its "settings" text under the tables.
@@ -28,11 +38,14 @@ The pages are generated, never edited by hand: change the data or this script. S
 import argparse
 import glob
 import json
+import math
 import os
 import re
 import sys
 
 START, END = "<!-- bench-table:start -->", "<!-- bench-table:end -->"
+SHORT_SLOTS = (1, 4)  # the slot counts of the short tables of the repository README: one slot, and the most that the featured models were run with
+QSTART, QEND = "<!-- quality-table:start -->", "<!-- quality-table:end -->"
 
 
 def load(path):
@@ -107,18 +120,58 @@ def gains(report, min_clients):
     return out, eligible[0]
 
 
+QUALITY_FILE = re.compile(r"^(.+?)-quality(?:-[A-Za-z0-9._-]+)?\.json$")
+
+
+def natural(name):
+    """Sort key that puts v2 before v10."""
+    return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", str(name))]
+
+
+def quality_of(quant_dir, eng):
+    """The quality reports of one chapter, grouped by dataset version: [{"dataset": name, "runs": [report, ...], "files": [file name, ...]}],
+    versions in their natural order, the runs of a version in the natural order of their file names (run2 before run10)."""
+    groups = {}
+    found = glob.glob(os.path.join(quant_dir, glob.escape(eng) + "-quality.json")) + glob.glob(os.path.join(quant_dir, glob.escape(eng) + "-quality-*.json"))
+    for f in sorted(found, key=lambda f: natural(os.path.basename(f)[len(eng) + len("-quality"):])):   # ".json" first, then "-v2-run1.json", "-v2-run2.json" ... "-v2-run10.json"
+        m = QUALITY_FILE.match(os.path.basename(f))
+        if not m or m.group(1) != eng:
+            continue
+        report = load(f)
+        g = groups.setdefault(str(report.get("dataset", "")), {"dataset": str(report.get("dataset", "")), "runs": [], "files": []})
+        g["runs"].append(report)
+        g["files"].append(os.path.basename(f))
+    return [groups[k] for k in sorted(groups, key=natural)]
+
+
 def pages_of(model_dir):
-    """{gpu_slug: {(quant, engine_slug): (yesno, summary or None, vram or None)}} of one model folder."""
+    """{gpu_slug: {(quant, engine_slug): (yesno or None, summary or None, vram or None, quality groups)}} of one model folder. A chapter has the
+    yes/no file, a quality file or both; the quality groups are those of quality_of() (an empty list without a quality file)."""
     out = {}
-    for f in sorted(glob.glob(os.path.join(model_dir, "data", "*", "*", "*-yesno.json"))):
+    found = [(f, os.path.basename(f)[:-len("-yesno.json")]) for f in glob.glob(os.path.join(model_dir, "data", "*", "*", "*-yesno.json"))]
+    for f in glob.glob(os.path.join(model_dir, "data", "*", "*", "*-quality*.json")):
+        m = QUALITY_FILE.match(os.path.basename(f))
+        if m:
+            found.append((f, m.group(1)))
+    for f, eng in sorted(found):
         quant_dir = os.path.dirname(f)
         gpu, quant = os.path.basename(os.path.dirname(quant_dir)), os.path.basename(quant_dir)
-        eng = os.path.basename(f)[:-len("-yesno.json")]
+        if (quant, eng) in out.get(gpu, {}):
+            continue
         base = os.path.join(quant_dir, eng)
-        summ = load(base + "-summary.json") if os.path.exists(base + "-summary.json") else None
-        vram = load(base + "-vram.json") if os.path.exists(base + "-vram.json") else None
-        out.setdefault(gpu, {})[(quant, eng)] = (load(f), summ, vram)
+        yes, summ, vram = (load(base + "-%s.json" % k) if os.path.exists(base + "-%s.json" % k) else None for k in ("yesno", "summary", "vram"))
+        out.setdefault(gpu, {})[(quant, eng)] = (yes, summ if yes else None, vram if yes else None, quality_of(quant_dir, eng))
     return out
+
+
+def first_quality(quals):
+    """The first quality report of a chapter (its lowest dataset version, first run), or None."""
+    return quals[0]["runs"][0] if quals else None
+
+
+def head(yes, quals):
+    """The report that names the chapter: the yes/no run, or the first quality run of a chapter without speed data."""
+    return yes or first_quality(quals)
 
 
 def engine_name(report):
@@ -172,22 +225,182 @@ def headline(yes, summ):
     return "\n".join(lines) + "\n"
 
 
-def chapter(slug, key, yes, summ, vram):
+def pct(v):
+    return "n/a" if v is None else "%.1f%%" % (100 * v)
+
+
+def of(a, b):
+    return "%d of %d" % (a, b)
+
+
+def ratio(a, b):
+    return round(a / b, 4) if b else None
+
+
+def spread(values):
+    """(mean, half the distance between the lowest and the highest) of the values of several runs; (the value, None) of one run; (None, None)
+    when a run has no value."""
+    if not values or any(v is None for v in values):
+        return None, None
+    if len(values) == 1:
+        return values[0], None
+    return sum(values) / len(values), (max(values) - min(values)) / 2
+
+
+def pct_spread(values):
+    mean, half = spread(values)
+    return pct(mean) if half is None else "%s \u00b1%.1f" % (pct(mean), 100 * half)
+
+
+def wilson(p, n):
+    """The 95% interval of a share p measured on n items (Wilson score interval), as text."""
+    if p is None or not n:
+        return "n/a"
+    z = 1.96
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return "%.1f%% to %.1f%%" % (100 * max(0.0, centre - half), 100 * min(1.0, centre + half))
+
+
+SHORT = (("checklist", "recall_yes"), ("checklist", "precision_yes"), ("classify", "accuracy"), ("summarize", "fact_recall"), ("summarize", "invention_rate"), ("notfound", "not_found_recall"))
+
+
+def quality_cells(group):
+    """The six numbers of the short quality tables: recall and precision of yes, classify accuracy, facts kept, inventions, not found. With
+    several runs: the mean, and after the plus-minus sign half the distance between the runs."""
+    runs = group["runs"]
+    return [pct_spread([r[job][field] for r in runs]) if all(r.get(job) for r in runs) else "-" for job, field in SHORT]
+
+
+QUALITY_HEAD = "Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found"
+
+
+def dataset_label(group):
+    n = len(group["runs"])
+    return cell(group["dataset"]) + (" (mean of %d runs)" % n if n > 1 else "")
+
+
+def quality_line(group):
+    v = quality_cells(group)
+    return ("- **Quality (dataset %s):** recall of `yes` %s, precision of `yes` %s, right label %s, planted facts kept %s, invented %s, "
+            "said \"not found\" when it was not there %s.\n" % ((dataset_label(group),) + tuple(v)))
+
+
+def buckets(table, order=None):
+    keys = [k for k in (order or sorted(table)) if k in table]
+    return ", ".join("%s %s (%s)" % (k, pct(table[k]["mistake_rate"]), of(table[k]["mistakes"], table[k]["questions"])) for k in keys)
+
+
+# job, measure, the two counts behind the share (hits, out of), True when the row is a share with an interval
+MEASURES = (
+    ("checklist", "Checklist", "recall of `yes`: the real problems that were flagged (`unsure` counts as flagged)", lambda c: (c["caught"], c["expected_yes"]), True),
+    ("checklist", "Checklist", "precision of `yes`: the flags that were right", lambda c: (c["yes_right"], c["said_yes"]), True),
+    ("checklist", "Checklist", "`unsure` answers", lambda c: (c["answers"]["unsure"], c["questions"]), True),
+    ("checklist", "Checklist", "another answer when asked twice (lower is better)", lambda c: (c["changed_when_asked_twice"], c["asked_twice"]) if c["asked_twice"] else None, True),
+    ("classify", "Classify", "right label", lambda k: (k["right"], k["items"]), True),
+    ("summarize", "Summarize", "planted facts kept", lambda m: (m["facts_kept"], m["facts"]), True),
+    ("summarize", "Summarize", "names and numbers that are not in the source (lower is better)", lambda m: (m["invented"], m["named"]), True),
+    ("summarize", "Summarize", "within the word limit", lambda m: (m["within_word_limit"], m["sources"]), False),
+    ("notfound", "Not found", "said so when the text did not hold the answer", lambda n: (n["said_not_found"], n["absent"]), True),
+    ("notfound", "Not found", "right value when the text held it", lambda n: (n["found_right"], n["present"]), True),
+)
+
+
+def run_order(q):
+    return {"reversed": "the items in the reverse order", "shuffled": "the items shuffled with seed %s" % q.get("seed", "")}.get(q.get("order"), "the items in the order of the dataset")
+
+
+def quality_section(group):
+    """The quality scores of one model on one dataset version, from the reports of quality_bench.py: one row per measure, with the counts behind
+    it and the 95% interval that the number of items allows; with several runs a column for each and their mean."""
+    runs = group["runs"]
+    q, many = runs[0], len(runs) > 1
+    dates = sorted({cell(r.get("date", "")) for r in runs})
+    s = "\n### Quality (dataset %s)\n\nHow good the answers are, not how fast: dataset %s of `dispatcher/tools/quality_bench.py`, " % (cell(q["dataset"]), cell(q["dataset"]))
+    if many:
+        s += "%d runs (%s), run on %s. " % (len(runs), "; ".join("run %d: %s" % (i + 1, run_order(r)) for i, r in enumerate(runs)), " and ".join(dates))
+    else:
+        s += "run on %s. " % dates[0]
+    s += "What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.\n\n"
+    for note in dict.fromkeys(r["note"] for r in runs if r.get("note")):
+        s += "**Note:** %s\n\n" % cell(note)
+    s += "| Job | Measure | " + (" | ".join("Run %d" % (i + 1) for i in range(len(runs))) + " | Mean" if many else "Score") + " | 95% interval |\n|---|---|" + "---|" * (len(runs) + 1 if many else 1) + "---|\n"
+    for job, name, measure, counts, share in MEASURES:
+        if not all(r.get(job) for r in runs):
+            continue
+        got = [counts(r[job]) for r in runs]
+        if any(g is None for g in got):
+            continue
+        if not share:
+            s += "| %s | %s | %s |%s - |\n" % (name, measure, " | ".join(of(a, b) for a, b in got), " - |" if many else "")
+            continue
+        values = [ratio(a, b) for a, b in got]
+        mean, _ = spread(values)
+        s += "| %s | %s | %s |%s %s |\n" % (name, measure, " | ".join("%s (%s)" % (pct(v), of(a, b)) for v, (a, b) in zip(values, got)),
+                                           " %s |" % pct_spread(values) if many else "", wilson(mean, round(sum(b for _, b in got) / len(got))))
+    s += ("\nThe 95% interval is how far a score could move on another set of items of the same size (a Wilson interval on the number of items; the questions "
+          "about one text are not independent, so the true range is somewhat wider). Two models whose intervals overlap widely are not told apart by this dataset.\n")
+    if many:
+        s += ("The mean is the mean of the runs; the number after \u00b1 is half the distance between the lowest and the highest run, which is what the order "
+              "of the items alone changes.\n")
+    c, k = q.get("checklist"), q.get("classify")
+    first = " (run 1)" if many else ""
+    if c:
+        s += "\nChecklist mistakes%s (a missed `yes`, or a `yes` that was wrong) by kind of text: %s; by length of the text: %s.\n" % (
+            first, buckets(c["mistakes_by_kind"]), buckets(c["mistakes_by_text_length"], ("under 3,000 characters", "3,000 to 6,000 characters", "over 6,000 characters")))
+        if c.get("no_with_evidence"):
+            s += "%s `no` answers%s came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).\n" % (of(c["no_with_evidence"], c["answers"]["no"]), first)
+    if k:
+        s += "\nRight labels by set%s: %s.\n" % (first, ", ".join("%s %s (%s)" % (cell(name), pct(v["accuracy"]), of(v["right"], v["items"])) for name, v in sorted(k["per_set"].items())))
+    s += "\n"
+    empty = False
+    for i, r in enumerate(runs):
+        run = r.get("run", {})
+        failed = run.get("failed_requests") or {}
+        empty = empty or bool(failed.get("empty"))
+        s += "%s%s requests, one at a time, temperature 0, answer format `%s`%s. " % (
+            "Run %d: " % (i + 1) if many else "", format(run.get("requests", 0), ","), cell(run.get("answer_format", "")), ((", context %d tokens" % r["context"]) if r.get("context") else "") + engine_args(r))
+        s += ("Requests that failed: %s.\n" % ", ".join("%s %d" % (cell(kind), failed[kind]) for kind in sorted(failed))) if failed else "No request failed.\n"
+    if empty:
+        s += ("An empty answer is what a model that thinks first gives: its thoughts use up the answer tokens of the client. The worker would get the same, "
+              "so the scores above count it; see the chapter of this model with thinking off, when there is one.\n")
+    return s
+
+
+def quality_files(slug, quant, quals):
+    return "".join("- [`data/%s/%s/%s`](data/%s/%s/%s)\n" % (slug, quant, f, slug, quant, f) for g in quals for f in g["files"])
+
+
+def chapter(slug, key, yes, summ, vram, quals=()):
     quant, eng = key
-    hw = yes["hardware"]
-    att = attached(yes)
+    qual = first_quality(quals)
+    first = head(yes, quals)
+    hw = first["hardware"]
+    att = attached(yes) if yes else bool(qual.get("attached"))
+    cpu = bool(hw.get("cpu_only"))
+    device = "CPU | %s, %s" % (hw["gpu"], hw.get("gpu_memory", "")) if cpu else "GPU | %s, %s, driver %s" % (hw["gpu"], hw.get("gpu_memory", ""), hw.get("driver", ""))
+    s = "## %s\n\n| | |\n|---|---|\n| Date | %s |\n| %s |\n| Inference engine | %s (%s) |\n| Model | %s, quantization %s |\n" % (
+        heading(quant, first), first.get("date", ""), device, engine_name(first), hw["engine_version"], first["model"], quant)
+    if yes is None:
+        if att:
+            s += "| Test server | an engine the contributor started and attached by URL (the script did not start it) |\n| Engine settings | %s |\n" % settings_of_quality(qual)
+        else:
+            s += "| Test server | a second `llama-server` on a spare port, one slot, context %d tokens%s |\n" % (qual.get("context", 4096), engine_args(qual))
+        s += "| Speed | not measured with this engine build: this chapter has the quality scores only |\n"
+        s += "\n### In short\n\n" + "".join(quality_line(g) for g in quals) + "".join(quality_section(g) for g in quals)
+        s += "\n### Raw data\n\n" + quality_files(slug, quant, quals)
+        return s
     ctx = yes["runs"][0].get("context_per_slot", 8192)
-    s = "## %s\n\n| | |\n|---|---|\n| Date | %s |\n| GPU | %s, %s, driver %s |\n| Inference engine | %s (%s) |\n| Model | %s, quantization %s |\n" % (
-        heading(quant, yes), yes.get("date", ""), hw["gpu"], hw["gpu_memory"], hw["driver"], engine_name(yes), hw["engine_version"], yes["model"], quant)
     if att:
         s += "| Test server | an engine the contributor started and attached by URL (the script did not start it); no slot count: the engine decides its own concurrency |\n"
         s += "| Engine settings | %s |\n| Prompt cache | %s |\n" % (settings_of(yes), cell(yes.get("prompt_cache", DEFAULT)))
     else:
-        s += "| Test server | a second `llama-server` on a spare port, context %d tokens per slot, all layers on the GPU |\n" % ctx
+        where = "no layers on the GPU (`-ngl 0`, CPU only)" if cpu else "all layers on the GPU"
+        s += "| Test server | a second `llama-server` on a spare port, context %d tokens per slot, %s |\n" % (ctx, where)
     s += "| Yes/no run | %s |\n" % yes.get("note", "")
     if summ:
         s += "| Summary run | %s |\n" % summ.get("note", "")
-    s += "\n### In short\n\n" + headline(yes, summ)
+    s += "\n### In short\n\n" + headline(yes, summ) + "".join(quality_line(g) for g in quals)
     note = ("\nEngine settings as run: %s. Prefix caching and batching are the engine's own.\n" % settings_of(yes)) if att else ""
     s += "\n### Yes/no checks\n\nRequests per second (higher is better):\n\n" + table(yes, "req_per_s", "rps")
     s += "\np95 latency, the slowest 5% of requests (lower is better):\n\n" + table(yes, "p95_s", "p95") + note
@@ -212,45 +425,66 @@ def chapter(slug, key, yes, summ, vram):
             v = r["vram_mib_after_warmup"]
             s += "| %d | %s MiB | %s |\n" % (r["slots"], format(v, ","), "" if prev is None else "+%s MiB" % format(v - prev, ","))
             prev = v
+    s += "".join(quality_section(g) for g in quals)
     s += "\n### Raw data\n\n"
     for kind, rep in (("yesno", yes), ("summary", summ), ("vram", vram)):
         if rep:
             s += "- [`data/%s/%s/%s-%s.json`](data/%s/%s/%s-%s.json)\n" % (slug, quant, eng, kind, slug, quant, eng, kind)
-    return s
+    return s + quality_files(slug, quant, quals)
+
+
+def engine_args(q):
+    return (", started with `%s`" % cell(q["engine_args"])) if q.get("engine_args") else ""
+
+
+def settings_of_quality(q):
+    return cell(q.get("settings") or "not given")
 
 
 def gpu_page(slug, quants):
-    any_yes = next(iter(quants.values()))[0]
-    hw, model = any_yes["hardware"], any_yes["model"]
+    first = head(*[next(iter(quants.values()))[i] for i in (0, 3)])
+    hw, model = first["hardware"], first["model"]
+    names = {k: heading(k[0], head(quants[k][0], quants[k][3])) for k in quants}
     s = "# %s on %s\n\n<!-- generated by dispatcher/tools/bench_page.py from data/%s/: do not edit by hand -->\n\n" % (model, hw["gpu"], slug)
     s += "Quantizations and inference engines tested on this GPU: %s. What the tests are and how to read the tables: [tests.md](../tests.md).\n\n" % ", ".join(
-        "[%s](#%s)" % (heading(q, quants[(q, e)][0]), gh_anchor(heading(q, quants[(q, e)][0]))) for q, e in sorted(quants))
+        "[%s](#%s)" % (names[k], gh_anchor(names[k])) for k in sorted(quants))
     s += "\n".join(chapter(slug, k, *quants[k]) for k in sorted(quants))
     s += "\nOne run per setting: differences of a few percent are noise. [Send your result](../README.md#send-your-result) to add a GPU or a quantization.\n"
     return s
 
 
 def model_page(model_dir, pages):
-    first = next(iter(next(iter(pages.values())).values()))[0]
+    first = head(*[next(iter(next(iter(pages.values())).values()))[i] for i in (0, 3)])
     s = "# %s\n\n<!-- generated by dispatcher/tools/bench_page.py: do not edit by hand -->\n\n" % first["model"]
     s += "Slot benchmarks of this model, one page per GPU with a chapter for each quantization and inference engine. The tests are described in [../tests.md](../tests.md).\n\n"
-    slots = slot_columns({sl for qs in pages.values() for y, _, _ in qs.values() for sl in runs_by_slots(y)})
-    s += "| GPU | Memory | Quantization | Engine | Test (requests/s, most clients) | " + " | ".join(slot_label(x) for x in slots) + " | Page |\n|---|---|---|---|---|" + "---|" * len(slots) + "---|\n"
+    slots = slot_columns({sl for qs in pages.values() for y, _, _, _ in qs.values() if y for sl in runs_by_slots(y)})
+    if slots:
+        s += "| GPU | Memory | Quantization | Engine | Test (requests/s, most clients) | " + " | ".join(slot_label(x) for x in slots) + " | Page |\n|---|---|---|---|---|" + "---|" * len(slots) + "---|\n"
     for gslug, qs in pages.items():
-        for (quant, eng), (yes, summ, _) in sorted(qs.items()):
+        for (quant, eng), (yes, summ, _, _) in sorted(qs.items()):
             for label, rep in (("yes/no checks", yes), ("summaries", summ)):
                 if rep:
                     top = max(clients_of(rep))
                     runs = runs_by_slots(rep)
                     s += "| %s | %s | %s | %s | %s, %d clients | " % (yes["hardware"]["gpu"], yes["hardware"]["gpu_memory"], quant, engine_name(yes), label, top) + " | ".join(
                         "%.2f" % runs[x]["clients_%d" % top]["req_per_s"] if x in runs else "-" for x in slots) + " | [%s](%s.md#%s) |\n" % (gslug, gslug, gh_anchor(heading(quant, yes)))
+    scored = [(gslug, quant, head(yes, quals), g) for gslug, qs in pages.items() for (quant, eng), (yes, _, _, quals) in sorted(qs.items()) for g in quals]   # head: the report that names the chapter
+    if scored:
+        s += "%sQuality of the answers (how the scores are made: [../scoring.md](../scoring.md)). A row is one dataset version: the scores of two versions are not comparable.\n\n" % ("\n" if slots else "")
+        s += "| GPU | Quantization | Engine | Dataset | " + QUALITY_HEAD + " | Page |\n|---|---|---|---|" + "---|" * 6 + "---|\n"
+        for gslug, quant, first, g in scored:
+            q = g["runs"][0]
+            s += "| %s | %s | %s | %s | " % (q["hardware"]["gpu"], quant, engine_name(q), dataset_label(g)) + " | ".join(quality_cells(g)) + " | [%s](%s.md#%s) |\n" % (
+                gslug, gslug, gh_anchor(heading(quant, first)))
+        if any(len(g["runs"]) > 1 for _, _, _, g in scored):
+            s += "\nA row with several runs shows their mean and, after \u00b1, half the distance between the lowest and the highest run.\n"
     return s
 
 
 def rows(model_slug, pages, prefix):
     out = []
     for gslug, qs in pages.items():
-        for (quant, eng), (yes, summ, _) in sorted(qs.items()):
+        for (quant, eng), (yes, summ, _, _) in sorted(qs.items()):
             for label, rep in (("yes/no checks", yes), ("summaries", summ)):
                 if rep:
                     top = max(clients_of(rep))
@@ -258,6 +492,32 @@ def rows(model_slug, pages, prefix):
                     out.append((yes["model"], quant, engine_name(yes), yes["hardware"]["gpu"], yes["hardware"]["gpu_memory"], label, top,
                                 {s: runs[s]["clients_%d" % top]["req_per_s"] for s in runs}, "%s%s/%s.md#%s" % (prefix, model_slug, gslug, gh_anchor(heading(quant, yes)))))
     return out
+
+
+def quality_rows(model_slug, pages):
+    """One row per scored chapter and dataset version: (model, quant, engine, gpu, dataset as shown, the six cells, link, dataset version)."""
+    out = []
+    for gslug, qs in pages.items():
+        for (quant, eng), (yes, _, _, quals) in sorted(qs.items()):
+            for g in quals:
+                q = g["runs"][0]
+                out.append((q["model"], quant, engine_name(q), q["hardware"]["gpu"], dataset_label(g), quality_cells(g),
+                            "%s/%s.md#%s" % (model_slug, gslug, gh_anchor(heading(quant, head(yes, quals)))), g["dataset"]))
+    return out
+
+
+def quality_table(all_rows):
+    """The quality tables of the index: one table per dataset version, the newest first, so that scores of two versions are never read as one ranking."""
+    versions = sorted({r[7] for r in all_rows}, key=natural, reverse=True)
+    s = ""
+    for version in versions:
+        if len(versions) > 1:
+            s += "%sDataset %s:\n\n" % ("\n" if s else "", cell(version))
+        s += "| Model | Quantization | Engine | GPU or CPU | Dataset | " + QUALITY_HEAD + " | Page |\n|---|---|---|---|---|" + "---|" * 6 + "---|\n"
+        for model, quant, eng, gpu, dataset, cells, link, row_version in all_rows:
+            if row_version == version:
+                s += "| %s | %s | %s | %s | %s | " % (model, quant, eng, gpu, dataset) + " | ".join(cells) + " | [page](%s) |\n" % link
+    return s
 
 
 def index_table(all_rows, with_link):
@@ -271,13 +531,79 @@ def index_table(all_rows, with_link):
     return head + body
 
 
-def replace_block(path, block):
+def engine_note(models_by_engine):
+    """What the short tables say about the engine instead of a column.
+
+    One engine is named as it is. Builds of one base ("llama.cpp (PrismML build N)") are named once, the builds follow, and the group with
+    the most models is "the other models": ``llama.cpp (PrismML builds: 12303 for Bonsai-8B, 12335 for the other models)``.
+    """
+    engines = sorted(models_by_engine, key=lambda e: (-len(models_by_engine[e]), e))
+    if len(engines) == 1:
+        return engines[0]
+    parts = [re.fullmatch(r"(.*) \(PrismML build (\d+)\)", e) for e in engines]
+    if all(parts) and len({m.group(1) for m in parts}) == 1:
+        named = ["%s for %s" % (m.group(2), " and ".join(models_by_engine[e])) for e, m in zip(engines[1:], parts[1:])]
+        named.append("%s for the other models" % parts[0].group(2))
+        return "%s (PrismML builds: %s)" % (parts[0].group(1), ", ".join(named))
+    named = ["%s for %s" % (e, " and ".join(models_by_engine[e])) for e in engines[1:]]
+    return "; ".join(named + ["%s for the other models" % engines[0]])
+
+
+def short_tables(rows):
+    """The block of the repository README: a note for what every row shares (the GPU, the engine builds, the clients), then one table of
+    requests per second for the yes/no checks and one for the summaries, with the ``SHORT_SLOTS`` columns that were measured.
+
+    A fact that differs between rows is a column of the tables instead of a part of the note (a second GPU, a model run on two engines, rows
+    with other client counts), so nothing is lost when the featured models come from several machines.
+    """
+    if not rows:
+        return "No featured model has a measured result yet.\n"
+    gpus = sorted({"%s (%s)" % (r[3], r[4]) for r in rows})
+    by_model = {}
+    for r in rows:
+        by_model.setdefault(r[0], set()).add(r[2])
+    engine_column = any(len(e) > 1 for e in by_model.values())
+    models_by_engine = {}
+    for r in rows:
+        models_by_engine.setdefault(r[2], [])
+        if r[0] not in models_by_engine[r[2]]:
+            models_by_engine[r[2]].append(r[0])
+    tops = {r[6] for r in rows}
+    note = "Measured on %s with %s%s. Requests per second, higher is better; a dash is a slot count that was not run." % (
+        " and ".join(gpus) if len(gpus) > 1 else gpus[0],
+        engine_note(models_by_engine) if not engine_column else "the engines named in the tables",
+        ", %d clients at once" % next(iter(tops)) if len(tops) == 1 else "")
+    slots = [x for x in slot_columns({k for r in rows for k in r[7]}) if x is None or x in SHORT_SLOTS]
+    out = note + "\n"
+    for label, title in (("yes/no checks", "Yes/no checks"), ("summaries", "Summaries")):
+        chosen = [r for r in rows if r[5] == label]
+        if not chosen:
+            continue
+        head = ["Model", "Quantization"] + (["GPU"] if len(gpus) > 1 else []) + (["Engine"] if engine_column else []) + (["Clients"] if len(tops) > 1 else [])
+        head += [slot_label(x) for x in slots]
+        out += "\n**%s**\n\n| %s |\n|%s\n" % (title, " | ".join(head), "---|" * len(head))
+        for model, quant, eng, gpu, mem, _, top, vals, _ in chosen:
+            cells = [model, quant] + (["%s (%s)" % (gpu, mem)] if len(gpus) > 1 else []) + ([eng] if engine_column else []) + ([str(top)] if len(tops) > 1 else [])
+            cells += ["%.2f" % vals[x] if x in vals else "-" for x in slots]
+            out += "| %s |\n" % " | ".join(cells)
+    return out
+
+
+def replace_text(text, block, start, end):
+    a, b = text.index(start) + len(start), text.index(end)
+    return text[:a] + "\n" + block + text[b:]
+
+
+def replace_block(path, block, quality=None):
+    """The file with its table block rewritten; and its quality block too, when the file has the quality markers and there are scores."""
     with open(path, encoding="utf-8") as f:
         text = f.read()
     if START not in text or END not in text:
         raise SystemExit("%s has no %s ... %s block" % (path, START, END))
-    a, b = text.index(START) + len(START), text.index(END)
-    return text[:a] + "\n" + block + text[b:]
+    text = replace_text(text, block, START, END)
+    if quality is not None and QSTART in text and QEND in text:
+        text = replace_text(text, quality, QSTART, QEND)
+    return text
 
 
 def read_featured(root):
@@ -291,7 +617,7 @@ def read_featured(root):
 
 def build(root, readme):
     """{path: new content} of every generated file."""
-    files, all_rows, featured_rows = {}, [], []
+    files, all_rows, featured_rows, scores = {}, [], [], []
     featured = read_featured(root)
     for model_dir in sorted(d for d in glob.glob(os.path.join(root, "*")) if os.path.isdir(d)):
         pages = pages_of(model_dir)
@@ -302,13 +628,14 @@ def build(root, readme):
         for gslug, quants in pages.items():
             files[os.path.join(model_dir, gslug + ".md")] = gpu_page(gslug, quants)
         got = rows(slug, pages, "")
+        scores += quality_rows(slug, pages)
         all_rows += got
         if featured is None or slug in featured:
             featured_rows += got
-    files[os.path.join(root, "README.md")] = replace_block(os.path.join(root, "README.md"), index_table(all_rows, True))
+    files[os.path.join(root, "README.md")] = replace_block(os.path.join(root, "README.md"), index_table(all_rows, True), quality_table(scores) if scores else None)
     if readme:
         small = [(m, q, e, g, mem, lab, top, v, "docs/benchmarks/" + l) for m, q, e, g, mem, lab, top, v, l in featured_rows]
-        files[readme] = replace_block(readme, index_table(small, False))
+        files[readme] = replace_block(readme, short_tables(small))
     return files
 
 

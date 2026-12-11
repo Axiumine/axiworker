@@ -1,0 +1,38 @@
+On-call hand-over, week 41 -> week 42 (payments platform)
+From: Imre K.   To: Sofia D.   Written: Monday 2026-10-12, 09:40 UTC
+
+Open incidents
+- INC-2291 (SEV-3) Card tokenizer: latency spikes every night around 02:10.
+  Started Thursday. Correlates with the nightly key-usage report. Mitigation:
+  report moved to the replica on Friday; spikes went from ~900 ms to ~300 ms
+  but did not vanish. Next step: profile the report query. Owner: Tomas.
+- INC-2296 (SEV-4) Duplicate settlement mails to two merchants. Cause known
+  (retry without idempotency key in the mailer). Fix is in review, PR 5127.
+
+Closed this week
+- INC-2284 (SEV-2) Outage of the 3-D Secure callback, Wednesday 14:05 to
+  14:52. Root cause: expired intermediate certificate on the callback
+  gateway. Post-mortem is scheduled for Thursday 15:00.
+- INC-2288 (SEV-4) False alarm of the ledger lag alert; threshold raised
+  from 30 s to 45 s.
+
+Things to watch
+- The ledger database is at 81% disk. The storage ticket OPS-6610 adds
+  500 GB; planned for Wednesday. If it slips, the alert at 90% will page.
+- Deploy freeze for the settlement service from Friday 18:00 because of the
+  month-end run.
+- The acquirer "Northbank" has maintenance on Sunday 01:00-03:00 UTC;
+  expect the fallback route to carry about 12% of the traffic.
+
+Pages last week: 9 (4 out of hours). Noisiest alert: TokenizerLatencyP99,
+5 pages. I silenced nothing.
+
+Access and tools
+- The break-glass account for the HSM console was rotated on Tuesday; the
+  new sealed envelope is in safe B.
+- The runbook for the callback gateway was wrong about the reload command;
+  fixed in the wiki.
+
+Not done
+- I did not get to the capacity review of the fraud scorer. Notes are in
+  the shared folder, "capacity-2026-q4".

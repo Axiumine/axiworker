@@ -1,0 +1,27 @@
+[2026-11-20 01:00:02] vaultsync 0.17.3: job nightly-offsite on stor-01.example.com
+[2026-11-20 01:00:02] repository: sftp://vault.example.net/srv/repos/stor-01
+[2026-11-20 01:00:02] last run (2026-11-19): 4 of 4 sources ok, 5.9 GiB added, prune removed 3 snapshots
+[2026-11-20 01:00:03] repository quota: 412 GiB of 500 GiB used (82%), warning level is 80%
+[2026-11-20 01:00:03] source vol-etc: /etc
+[2026-11-20 01:00:04] vol-etc: found a stale lock (PID 1933 on stor-01, 26 h old, the holder does not answer), removed
+[2026-11-20 01:00:09] vol-etc: 2,114 files, 3 changed, 1.2 MiB added, snapshot 5f0c2a1e
+[2026-11-20 01:00:09] source vol-pgdump: /var/backups/pg
+[2026-11-20 01:00:10] vol-pgdump: pre-hook pg_dumpall: start
+[2026-11-20 01:05:01] vol-pgdump: pre-hook pg_dumpall: ok (4m 51s)
+[2026-11-20 01:06:40] vol-pgdump: 1 file, 1 changed, 6.2 GiB added, snapshot 9b77d310
+[2026-11-20 01:06:40] source vol-media: /srv/media (exclude: /srv/media/thumbs)
+[2026-11-20 01:21:40] vol-media: error: open /srv/media/inbox/scan-0931.pdf: permission denied
+[2026-11-20 01:21:40] vol-media: error: open /srv/media/inbox/scan-0932.pdf: permission denied
+[2026-11-20 01:21:41] vol-media: error: open /srv/media/inbox/scan-0940.pdf: permission denied
+[2026-11-20 01:38:17] vol-media: 88,341 files, 412 changed, 3 unreadable, 2.4 GiB added, snapshot c41e88fa (incomplete)
+[2026-11-20 01:38:17] source vol-mail: /var/vmail
+[2026-11-20 01:38:18] vol-mail: the repository is locked exclusively by PID 20417 on stor-02 (since 2026-11-18 23:14:07)
+[2026-11-20 01:38:18] vol-mail: the lock is not stale: the holder answers (operation: check)
+[2026-11-20 01:38:48] vol-mail: still locked, retry 1 of 3
+[2026-11-20 01:39:18] vol-mail: still locked, retry 2 of 3
+[2026-11-20 01:39:48] vol-mail: still locked, retry 3 of 3
+[2026-11-20 01:39:48] vol-mail: FAILED: unable to create lock in backend: repository is already locked
+[2026-11-20 01:39:48] prune: skipped (a source failed)
+[2026-11-20 01:39:48] check: skipped (a source failed)
+[2026-11-20 01:39:49] summary: 2 of 4 sources ok, 1 incomplete (vol-media), 1 failed (vol-mail); 8.6 GiB added; duration 39m 47s
+[2026-11-20 01:39:49] exit status 3

@@ -1,0 +1,59 @@
+# mirror.conf - download mirror for release archives and package indexes.
+# Served from the second address of the host; the first one belongs to the
+# build farm proxy and must stay untouched.
+
+# Local status endpoint for the metrics exporter, loopback only.
+server {
+    listen 127.0.0.1:8080;
+    location = /stub_status {
+        stub_status;
+        access_log off;
+    }
+}
+
+server {
+    listen 203.0.113.20:80;
+    server_name mirror.example.org;
+    return 301 https://mirror.example.org$request_uri;
+}
+
+server {
+    listen 203.0.113.20:443 ssl;
+    server_name mirror.example.org;
+
+    ssl_certificate     /etc/ssl/mirror/fullchain.pem;
+    ssl_certificate_key /etc/ssl/mirror/privkey.pem;
+
+    root /srv/mirror/public;
+    access_log /var/log/nginx/mirror_access.log combined buffer=64k flush=5s;
+    error_log  /var/log/nginx/mirror_error.log notice;
+
+    # Large archives: let the kernel do the copying, cap each connection.
+    sendfile on;
+    tcp_nopush on;
+    limit_rate_after 200m;
+    limit_rate 20m;
+
+    # The web installer on the downloads site fetches the checksums from here.
+    location ~* \.(sha256|sig|asc)$ {
+        add_header Access-Control-Allow-Origin "https://downloads.example.org";
+        add_header Access-Control-Allow-Methods "GET, HEAD";
+        add_header Cache-Control "public, max-age=300";
+    }
+
+    location /internal/ {
+        allow 198.51.100.0/24;
+        deny all;
+    }
+
+    location = /robots.txt {
+        return 200 "User-agent: *\nDisallow: /releases/nightly/\n";
+    }
+
+    location /releases/ {
+        # People browse this tree by hand to find old versions.
+        autoindex on;
+        autoindex_exact_size off;
+        autoindex_localtime off;
+    }
+}

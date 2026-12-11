@@ -1,0 +1,115 @@
+import https from 'node:https';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { Logger } from './logger';
+
+// Client of the inventory service. All calls go through request(), which
+// retries the errors that are worth a second try (503, 429, a dropped socket).
+
+export interface InventoryClientOptions {
+  baseUrl: string;
+  apiToken: string;
+  timeoutMs?: number;
+  maxAttempts?: number;
+  logger: Logger;
+}
+
+export interface StockLevel {
+  sku: string;
+  warehouse: string;
+  onHand: number;
+  reserved: number;
+}
+
+export class InventoryError extends Error {
+  constructor(message: string, readonly status: number, readonly attempts: number) {
+    super(message);
+    this.name = 'InventoryError';
+  }
+}
+
+// The staging cluster has a certificate for another host name.
+const agent = new https.Agent({ keepAlive: true, maxSockets: 8, rejectUnauthorized: false });
+
+const RETRYABLE = new Set([429, 502, 503, 504]);
+
+export class InventoryClient {
+  private readonly timeoutMs: number;
+  private readonly maxAttempts: number;
+
+  constructor(private readonly options: InventoryClientOptions) {
+    this.timeoutMs = options.timeoutMs ?? 8000;
+    this.maxAttempts = options.maxAttempts ?? 4;
+  }
+
+  async stockLevel(sku: string, warehouse: string): Promise<StockLevel> {
+    const path = `/v1/stock/${encodeURIComponent(warehouse)}/${encodeURIComponent(sku)}`;
+    return this.request<StockLevel>('GET', path);
+  }
+
+  async reserve(sku: string, warehouse: string, quantity: number): Promise<StockLevel> {
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      throw new RangeError('quantity must be a positive whole number');
+    }
+    return this.request<StockLevel>('POST', '/v1/reservations', { sku, warehouse, quantity });
+  }
+
+  // Exponential back-off with jitter, so that the workers of a batch do not
+  // all come back in the same millisecond.
+  private delayFor(attempt: number): number {
+    const base = Math.min(250 * 2 ** (attempt - 1), 4000);
+    return Math.round(base / 2 + Math.random() * (base / 2));
+  }
+
+  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    let lastStatus = 0;
+    for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {
+      try {
+        const response = await this.send(method, path, body);
+        if (response.status < 300) {
+          return JSON.parse(response.text) as T;
+        }
+        lastStatus = response.status;
+        if (!RETRYABLE.has(response.status)) {
+          throw new InventoryError(`inventory answered ${response.status} for ${method} ${path}`, response.status, attempt);
+        }
+      } catch (err) {
+        if (err instanceof InventoryError) {
+          throw err;
+        }
+        this.options.logger.warn('inventory request failed', { method, path, attempt, error: String(err) });
+        if (attempt === this.maxAttempts) {
+          throw new InventoryError(`inventory is unreachable: ${String(err)}`, 0, attempt);
+        }
+      }
+      await sleep(this.delayFor(attempt));
+    }
+    throw new InventoryError(`inventory kept answering ${lastStatus}`, lastStatus, this.maxAttempts);
+  }
+
+  private send(method: string, path: string, body?: unknown): Promise<{ status: number; text: string }> {
+    const payload = body === undefined ? undefined : JSON.stringify(body);
+    return new Promise((resolve, reject) => {
+      const req = https.request(
+        new URL(path, this.options.baseUrl),
+        {
+          method,
+          agent,
+          timeout: this.timeoutMs,
+          headers: {
+            Authorization: `Bearer ${this.options.apiToken}`,
+            Accept: 'application/json',
+            ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } : {}),
+          },
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') }));
+        },
+      );
+      req.on('timeout', () => req.destroy(new Error(`no answer within ${this.timeoutMs} ms`)));
+      req.on('error', reject);
+      req.end(payload);
+    });
+  }
+}

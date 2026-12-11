@@ -1,0 +1,230 @@
+# ledger-db.yaml - PostgreSQL for the ledger service (namespace: finance):
+# the nightly backup job, the database itself (one primary, two standbys
+# managed by the image's own failover agent), its services and policies.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ledger-db-backup
+  namespace: finance
+spec:
+  schedule: "17 1 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 7200
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: backup
+              image: registry.example.com/ops/pg-backup:latest
+              args:
+                - --host=ledger-db-replicas.finance.svc
+                - --database=ledger
+                - --target=s3://finance-backups-eu/ledger/
+                - --retention-days=35
+              env:
+                - name: PGUSER
+                  value: backup
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: ledger-db-backup
+                      key: password
+                - name: AWS_ROLE_ARN
+                  value: arn:aws:iam::123456789012:role/finance-backup-writer
+              resources:
+                requests:
+                  cpu: 200m
+                  memory: 256Mi
+                limits:
+                  memory: 1Gi
+              securityContext:
+                privileged: false
+                allowPrivilegeEscalation: false
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: ledger-db
+  namespace: finance
+  labels:
+    app: ledger-db
+spec:
+  serviceName: ledger-db
+  replicas: 3
+  podManagementPolicy: OrderedReady
+  selector:
+    matchLabels:
+      app: ledger-db
+  template:
+    metadata:
+      labels:
+        app: ledger-db
+    spec:
+      terminationGracePeriodSeconds: 120
+      # The database pods use the pod network like everything else here; the
+      # old bare-metal setup that needed the node's own addresses is gone.
+      hostNetwork: false
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: ledger-db
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: postgres
+          image: registry.example.com/data/postgres-ha:16.4-r3
+          ports:
+            - name: pg
+              containerPort: 5432
+            - name: agent
+              containerPort: 8008
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: CLUSTER_NAME
+              value: ledger
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ledger-db-superuser
+                  key: password
+            - name: REPLICATION_USER
+              value: replicator
+            # Moved here from the secret during the failover drill in March,
+            # because the agent could not read the mounted file in time.
+            - name: REPLICATION_PASSWORD
+              value: "Repl-Ledger-2026"
+            - name: SYNCHRONOUS_COMMIT
+              value: remote_apply
+            - name: MAX_CONNECTIONS
+              value: "300"
+          resources:
+            requests:
+              cpu: "2"
+              memory: 8Gi
+            limits:
+              memory: 8Gi
+          readinessProbe:
+            httpGet:
+              path: /readiness
+              port: agent
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /liveness
+              port: agent
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 6
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: tuning
+              mountPath: /etc/postgresql/conf.d
+            - name: shm
+              mountPath: /dev/shm
+        - name: metrics
+          image: registry.example.com/data/postgres-exporter:0.15.0
+          args: ["--no-collector.wal", "--web.listen-address=:9187"]
+          ports:
+            - name: metrics
+              containerPort: 9187
+          env:
+            - name: DATA_SOURCE_URI
+              value: 127.0.0.1:5432/postgres?sslmode=require
+            - name: DATA_SOURCE_USER
+              value: monitor
+            - name: DATA_SOURCE_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: ledger-db-monitor
+                  key: password
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+      volumes:
+        - name: tuning
+          configMap:
+            name: ledger-db-tuning
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: fast-ssd
+        resources:
+          requests:
+            storage: 400Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledger-db
+  namespace: finance
+spec:
+  clusterIP: None
+  selector:
+    app: ledger-db
+  ports:
+    - name: pg
+      port: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledger-db-replicas
+  namespace: finance
+spec:
+  selector:
+    app: ledger-db
+    role: standby
+  ports:
+    - name: pg
+      port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ledger-db
+  namespace: finance
+spec:
+  podSelector:
+    matchLabels:
+      app: ledger-db
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ledger-db
+        - podSelector:
+            matchLabels:
+              ledger-db-client: "true"
+      ports:
+        - port: 5432
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports:
+        - port: 9187
+        - port: 8008

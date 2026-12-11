@@ -1,0 +1,63 @@
+groups:
+  - name: checkout-availability
+    interval: 30s
+    rules:
+      - alert: CheckoutHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="checkout",code=~"5.."}[5m]))
+            / sum(rate(http_requests_total{job="checkout"}[5m])) > 0.02
+        for: 10m
+        labels:
+          severity: page
+          team: payments
+        annotations:
+          summary: "Checkout answers more than 2% of the requests with a 5xx"
+          runbook: https://runbooks.example.com/checkout/error-rate
+
+      - alert: CheckoutLatencyP99
+        expr: histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{job="checkout"}[5m]))) > 1.8
+        for: 15m
+        labels:
+          severity: ticket
+          team: payments
+        annotations:
+          summary: "p99 latency of checkout is above 1.8 s"
+
+      - alert: CheckoutInstanceDown
+        expr: up{job="checkout"} == 0
+        for: 3m
+        labels:
+          severity: page
+          team: payments
+        annotations:
+          summary: "A checkout instance does not answer the scrape"
+          runbook: https://runbooks.example.com/checkout/instance-down
+
+  - name: checkout-dependencies
+    rules:
+      - alert: PaymentGatewayTimeouts
+        expr: rate(gateway_request_timeouts_total{job="checkout"}[10m]) > 0.5
+        for: 5m
+        labels:
+          severity: ticket
+          team: payments
+        annotations:
+          summary: "More than one gateway call in two seconds times out"
+
+      - alert: CheckoutQueueBacklog
+        expr: max(queue_depth{queue="checkout-orders"}) > 2500
+        for: 20m
+        labels:
+          severity: ticket
+          team: fulfilment
+        annotations:
+          summary: "The order queue holds more than 2,500 messages"
+          dashboard: https://grafana.example.com/d/checkout-queue
+
+      - alert: CheckoutCertExpiry
+        expr: (probe_ssl_earliest_cert_expiry{job="blackbox-checkout"} - time()) / 86400 < 14
+        labels:
+          severity: ticket
+          team: platform
+        annotations:
+          summary: "The certificate of checkout expires in less than 14 days"

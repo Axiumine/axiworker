@@ -1,0 +1,43 @@
+shipit 2.6.0  --  deploy billing-api to production
+requested by: ci (pipeline 5521)    started: 2026-11-18 14:02:10 UTC
+current release: v3.8.1 (deployed 2026-11-04, replaced v3.8.0)     target release: v3.9.0
+strategy: rolling, 1 instance at a time, 4 instances; abort after 1 failed instance
+
+14:02:10 [plan]     instances: bill-01 bill-02 bill-03 bill-04
+14:02:11 [image]    pulling registry.example.com/billing-api:v3.9.0
+14:02:38 [image]    pulled, 412 MB
+14:02:38 [image]    warning: the image is larger than the advisory size of 400 MB
+14:02:39 [migrate]  pending migrations: 0042_add_invoice_locale
+14:02:44 [migrate]  0042_add_invoice_locale applied in 4.6 s (backward compatible: yes)
+14:02:45 [bill-01]  draining (max 30 s)
+14:02:52 [bill-01]  drained, 0 connections
+14:02:53 [bill-01]  starting v3.9.0
+14:02:58 [bill-01]  health check 1/5: GET /healthz -> 503 (warming up)
+14:03:03 [bill-01]  health check 2/5: GET /healthz -> 200
+14:03:03 [bill-01]  ok, back in the pool
+14:03:04 [bill-02]  draining (max 30 s)
+14:03:19 [bill-02]  drained, 0 connections
+14:03:20 [bill-02]  starting v3.9.0
+14:03:25 [bill-02]  health check 1/5: GET /healthz -> 500
+14:03:30 [bill-02]  health check 2/5: GET /healthz -> 500
+14:03:35 [bill-02]  health check 3/5: GET /healthz -> 500
+14:03:40 [bill-02]  health check 4/5: GET /healthz -> 500
+14:03:45 [bill-02]  health check 5/5: GET /healthz -> 500
+14:03:45 [bill-02]  FAILED: not healthy after 5 checks
+14:03:45 [bill-02]  last log lines of the instance:
+14:03:45 [bill-02]    | config: loading /etc/billing-api/env
+14:03:45 [bill-02]    | config: LEDGER_TIMEOUT_MS is not set, using the default 2000
+14:03:45 [bill-02]    | fatal: required setting LEDGER_URL is missing
+14:03:45 [bill-02]    | healthz: degraded (ledger client not initialised)
+14:03:46 [abort]    1 failed instance, the limit is 1: rolling back
+14:03:46 [rollback] bill-02: starting v3.8.1
+14:03:57 [rollback] bill-02: health check 1/5: GET /healthz -> 200
+14:03:58 [rollback] bill-01: draining (max 30 s)
+14:04:09 [rollback] bill-01: starting v3.8.1
+14:04:21 [rollback] bill-01: health check 1/5: GET /healthz -> 200
+14:04:22 [rollback] bill-03, bill-04: untouched (still v3.8.1)
+14:04:22 [rollback] migration 0042_add_invoice_locale kept (backward compatible)
+14:04:22 [rollback] finished in 36 s
+14:04:23 [notify]   posted to #deploys
+14:04:23 RESULT: deploy of v3.9.0 FAILED and was rolled back; all 4 instances run v3.8.1 (total time 2m 13s)
+hint: /etc/billing-api/env on bill-02 was last changed 2026-09-30; bill-01 has LEDGER_URL since 2026-11-12

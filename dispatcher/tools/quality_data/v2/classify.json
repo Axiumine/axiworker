@@ -1,0 +1,5013 @@
+{
+ "version": "v2",
+ "note": "Answers were written before any model saw the items. Items are never changed after a model was scored on them: a change is a new version. difficulty ambiguous: two labels can be argued (or a careless reader picks another one); the note says why the label is the more defensible.",
+ "sets": [
+  {
+   "id": "commit-type",
+   "instruction": "This is the subject of a git commit, with its type removed. Which type is the commit?",
+   "labels": [
+    "feat",
+    "fix",
+    "docs",
+    "refactor",
+    "ci"
+   ],
+   "items": [
+    {
+     "id": "k001",
+     "text": "handle a missing Content-Type header instead of answering 500",
+     "label": "fix",
+     "difficulty": "ambiguous",
+     "note": "feat can be argued (it reads like new handling); answering 500 to a request without the header is a defect that is corrected",
+     "source": "written for the test"
+    },
+    {
+     "id": "k002",
+     "text": "sign the release binaries in the publish workflow with the HSM key",
+     "label": "ci",
+     "difficulty": "ambiguous",
+     "note": "feat can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k003",
+     "text": "one module per command in cli/, the dispatch table stays the same",
+     "label": "refactor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k004",
+     "text": "wiring table for the rev C board in the hardware manual",
+     "label": "docs",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k005",
+     "text": "move the e2e job to the larger runner and say why in a comment of the workflow file",
+     "label": "ci",
+     "difficulty": "ambiguous",
+     "note": "docs can be argued (it adds a comment that explains); the change is the runner of a job, in a workflow file",
+     "source": "written for the test"
+    },
+    {
+     "id": "k006",
+     "text": "explain the retry semantics of the ingest job in the operator guide",
+     "label": "docs",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k007",
+     "text": "pin every action to a full commit hash",
+     "label": "ci",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k008",
+     "text": "make the storage layer an interface, with the S3 code as its only implementation",
+     "label": "refactor",
+     "difficulty": "ambiguous",
+     "note": "feat can be argued (it prepares other backends); no new backend or behaviour is added",
+     "source": "written for the test"
+    },
+    {
+     "id": "k009",
+     "text": "why and how the models get a quality score from our own tests",
+     "label": "docs",
+     "difficulty": "easy",
+     "source": "subject of commit 594e1bb of this repository, type prefix removed"
+    },
+    {
+     "id": "k010",
+     "text": "man page for the export subcommand",
+     "label": "docs",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k011",
+     "text": "GitHub Actions annotations as a new output format of the linter (--format github)",
+     "label": "feat",
+     "difficulty": "ambiguous",
+     "note": "ci can be argued (it names GitHub Actions); the change is a new output format of the product, not a change of a pipeline",
+     "source": "written for the test"
+    },
+    {
+     "id": "k012",
+     "text": "stop the pipeline when the SBOM step finds a licence that is not on the allow list",
+     "label": "ci",
+     "difficulty": "ambiguous",
+     "note": "feat can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k013",
+     "text": "replace the hand-written retry loops with the shared with_backoff helper",
+     "label": "refactor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k014",
+     "text": "restore the --no-color flag that the argument-parser rewrite of 3.2 dropped",
+     "label": "fix",
+     "difficulty": "ambiguous",
+     "note": "feat can be argued (a flag appears); it brings back behaviour that a rewrite lost, a regression",
+     "source": "written for the test"
+    },
+    {
+     "id": "k015",
+     "text": "--json flag prints the scan result as one JSON object",
+     "label": "feat",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k016",
+     "text": "accept ISO 8601 week dates in --since, which used to be rejected as invalid",
+     "label": "feat",
+     "difficulty": "ambiguous",
+     "note": "fix can be argued (an input was rejected); the old behaviour was a limit, not a defect, and a new input format is new capability",
+     "source": "written for the test"
+    },
+    {
+     "id": "k017",
+     "text": "collapse the three copy-pasted CSV readers into one generic reader",
+     "label": "refactor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k018",
+     "text": "translate the contributor guide into Spanish",
+     "label": "docs",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k019",
+     "text": "retry policy per source in the ingest job (max_attempts, backoff_s)",
+     "label": "feat",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k020",
+     "text": "use an enum instead of string constants for the job status",
+     "label": "refactor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k021",
+     "text": "upload the coverage report as an artifact of the test job",
+     "label": "ci",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k022",
+     "text": "turn the nested ifs of the state machine into a transition table",
+     "label": "refactor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k023",
+     "text": "OTA update over BLE with resume after a dropped link",
+     "label": "feat",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k024",
+     "text": "API reference: examples for every endpoint of /v1/orders",
+     "label": "docs",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k025",
+     "text": "rename ctx to request_context across the handlers",
+     "label": "refactor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k026",
+     "text": "required check that the generated API client is up to date",
+     "label": "ci",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k027",
+     "text": "quick start for Windows users, with the PowerShell commands",
+     "label": "docs",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k028",
+     "text": "split the integration tests into four parallel shards",
+     "label": "ci",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k029",
+     "text": "rate limit per API key, answers 429 with a Retry-After header",
+     "label": "feat",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k030",
+     "text": "extract the retry settings into a RetryPolicy object so that a per-source policy can be added later",
+     "label": "refactor",
+     "difficulty": "ambiguous",
+     "note": "feat can be argued (it names a future feature); this commit adds nothing a user can use yet",
+     "source": "written for the test"
+    },
+    {
+     "id": "k031",
+     "text": "streaming parser for files larger than memory (iter_records)",
+     "label": "feat",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k032",
+     "text": "shell completion for bash, zsh and fish",
+     "label": "feat",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k033",
+     "text": "flaky upload test: the handler closed the stream before the last chunk was written",
+     "label": "fix",
+     "difficulty": "ambiguous",
+     "note": "ci can be argued (a flaky test); the defect that is corrected is in the handler, the test only showed it",
+     "source": "written for the test"
+    },
+    {
+     "id": "k034",
+     "text": "cursor pagination for /v1/orders, in place of the page and per_page parameters",
+     "label": "feat",
+     "difficulty": "ambiguous",
+     "note": "refactor can be argued (one mechanism replaces another); the behaviour of the API changes for its callers, so it is not a refactor",
+     "source": "written for the test"
+    },
+    {
+     "id": "k035",
+     "text": "split OrderService into a pricing and a shipping class, no behaviour change",
+     "label": "refactor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k036",
+     "text": "architecture diagram of the sync engine, with a legend",
+     "label": "docs",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k037",
+     "text": "drop the dead code path for the v1 wire format, unreachable since 2.0",
+     "label": "refactor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k038",
+     "text": "lint with ruff and shellcheck on every pull request",
+     "label": "ci",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k039",
+     "text": "queue and connection limits are keys of axiworker.conf, --update-limits applies them to an existing config",
+     "label": "feat",
+     "difficulty": "easy",
+     "source": "subject of commit d420ced of this repository, type prefix removed"
+    },
+    {
+     "id": "k040",
+     "text": "move the SQL of the reports into one repository module",
+     "label": "refactor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k041",
+     "text": "view models take the repository as a constructor argument, not from a singleton",
+     "label": "refactor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k042",
+     "text": "exit status was 0 when a check failed under --quiet",
+     "label": "fix",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k043",
+     "text": "deduplication dropped rows whose key ended with a space",
+     "label": "fix",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k044",
+     "text": "cache the Gradle wrapper and the dependencies between runs",
+     "label": "ci",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k045",
+     "text": "run the unit tests on Python 3.11, 3.12 and 3.13 in a matrix",
+     "label": "ci",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k046",
+     "text": "health endpoint /readyz for the load balancer, with a README section on how to probe it",
+     "label": "feat",
+     "difficulty": "ambiguous",
+     "note": "docs can be argued (a README section); the new endpoint is the larger part",
+     "source": "written for the test"
+    },
+    {
+     "id": "k047",
+     "text": "FAQ entry on why the scan skips symlinks",
+     "label": "docs",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k048",
+     "text": "stage the release with npm stage publish, the owner approves with 2FA",
+     "label": "ci",
+     "difficulty": "ambiguous",
+     "note": "docs or feat can be argued (it reads like a release procedure); it changes how the publish workflow releases, no product code or page is named",
+     "source": "subject of commit b0cacc2 of this repository, type prefix removed"
+    },
+    {
+     "id": "k049",
+     "text": "docstrings for the public functions of the parser module",
+     "label": "docs",
+     "difficulty": "ambiguous",
+     "note": "refactor can be argued (source files change, behaviour does not); only documentation text is added",
+     "source": "written for the test"
+    },
+    {
+     "id": "k050",
+     "text": "validate the length of the device name before copying it into the 32-byte buffer",
+     "label": "fix",
+     "difficulty": "ambiguous",
+     "note": "feat can be argued (a validation is added); it closes a buffer overflow, which is a defect",
+     "source": "written for the test"
+    },
+    {
+     "id": "k051",
+     "text": "export invoices as CSV from the billing page",
+     "label": "feat",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k052",
+     "text": "arm64 runner for the build of the Docker image",
+     "label": "ci",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k053",
+     "text": "correct the default port in the deployment guide: 8443, not 8080",
+     "label": "docs",
+     "difficulty": "ambiguous",
+     "note": "fix can be argued (something wrong is corrected); the wrong thing is a page of the documentation, not the program",
+     "source": "written for the test"
+    },
+    {
+     "id": "k054",
+     "text": "typed config object instead of a dict, and the README example updated to match",
+     "label": "refactor",
+     "difficulty": "ambiguous",
+     "note": "docs can be argued (the README changes); the restructuring of the code is the larger part and the README only follows it",
+     "source": "written for the test"
+    },
+    {
+     "id": "k055",
+     "text": "webhook that fires when a pipeline run ends, with the row counts",
+     "label": "feat",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k056",
+     "text": "cache the compiled regexes in the tokenizer instead of compiling them on every call",
+     "label": "refactor",
+     "difficulty": "ambiguous",
+     "note": "feat or fix can be argued (it gets faster); nothing a user can see changes and no defect is corrected, the code is restructured",
+     "source": "written for the test"
+    },
+    {
+     "id": "k057",
+     "text": "null dereference when the profile has no avatar",
+     "label": "fix",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k058",
+     "text": "retry the flaky emulator start three times before failing the test job",
+     "label": "ci",
+     "difficulty": "ambiguous",
+     "note": "fix can be argued (a flaky failure goes away); it is a workaround in the pipeline, no product code is corrected",
+     "source": "written for the test"
+    },
+    {
+     "id": "k059",
+     "text": "decimal columns were read as float and lost cents in the totals of the export job",
+     "label": "fix",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k060",
+     "text": "off-by-one in the pager: the last row of every page was shown twice",
+     "label": "fix",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k061",
+     "text": "inline the single-use wrapper around the HAL timer",
+     "label": "refactor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k062",
+     "text": "one-hour shift in the reports around the daylight-saving change",
+     "label": "fix",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k063",
+     "text": "migration guide for 3.0, with the script that renames the old config keys printed as an appendix",
+     "label": "docs",
+     "difficulty": "ambiguous",
+     "note": "feat can be argued (a script); the script is a listing inside the guide, the change is the guide",
+     "source": "written for the test"
+    },
+    {
+     "id": "k064",
+     "text": "release job published the package twice because the publish step ran on tag and on branch pushes",
+     "label": "ci",
+     "difficulty": "ambiguous",
+     "note": "fix can be argued (a defect is corrected); the defect is in the workflow, not in the product, and changes of CI files are type ci",
+     "source": "written for the test"
+    },
+    {
+     "id": "k065",
+     "text": "typo in the install command of the README (pip instal)",
+     "label": "docs",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k066",
+     "text": "changelog entries for 4.1.0 and 4.1.1",
+     "label": "docs",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k067",
+     "text": "slot_bench --cpu for CPU-only engines and --chunk-chars for small-context models",
+     "label": "feat",
+     "difficulty": "easy",
+     "source": "subject of commit 4389264 of this repository, type prefix removed"
+    },
+    {
+     "id": "k068",
+     "text": "troubleshooting page for the bootloader error codes",
+     "label": "docs",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k069",
+     "text": "comment the unit of every timeout constant in config.h",
+     "label": "docs",
+     "difficulty": "ambiguous",
+     "note": "refactor can be argued (a source file changes); only comments that document the constants are added",
+     "source": "written for the test"
+    },
+    {
+     "id": "k070",
+     "text": "wrong Content-Length for gzip responses behind the proxy",
+     "label": "fix",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k071",
+     "text": "token refresh raced with logout and left a stale session",
+     "label": "fix",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k072",
+     "text": "dark theme for the settings screen, follows the system setting",
+     "label": "feat",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k073",
+     "text": "cancel a running workflow when a newer commit is pushed to the same branch",
+     "label": "ci",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k074",
+     "text": "watchdog reset during flash erase on boards with 16 MB parts",
+     "label": "fix",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k075",
+     "text": "offline mode: queue edits on the phone and sync when the network is back",
+     "label": "feat",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k076",
+     "text": "memory leak in the connection pool when a request is cancelled",
+     "label": "fix",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k077",
+     "text": "nightly job that builds the firmware for every board variant",
+     "label": "ci",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k078",
+     "text": "the back button closed the app instead of the open dialog",
+     "label": "fix",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k079",
+     "text": "async/await in place of callbacks in the upload client, same public API",
+     "label": "refactor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k080",
+     "text": "parse_duration('1h30m') returned 90 seconds instead of 90 minutes",
+     "label": "fix",
+     "difficulty": "easy",
+     "source": "written for the test"
+    }
+   ]
+  },
+  {
+   "id": "log-cause",
+   "instruction": "This is one log line. What is the cause of the problem it reports?",
+   "labels": [
+    "out of memory",
+    "network",
+    "permission",
+    "disk full",
+    "no problem"
+   ],
+   "items": [
+    {
+     "id": "k081",
+     "text": "PermissionError: [Errno 1] Operation not permitted: '/var/lib/app/cache/index.db'",
+     "label": "permission",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k082",
+     "text": "tar: /mnt/backup/full-2026-02.tar: Cannot write: No space left on device  tar: Error is not recoverable: exiting now",
+     "label": "disk full",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k083",
+     "text": "ok   example.com/pkg/store  0.412s  (TestWriteFailsWhenDiskIsFull, TestPermissionDenied and TestOutOfMemoryGuard passed)",
+     "label": "no problem",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k084",
+     "text": "setrlimit(RLIMIT_MEMLOCK) failed: Operation not permitted; cannot lock 8 GiB of memory, continuing without mlock",
+     "label": "permission",
+     "difficulty": "ambiguous",
+     "note": "out of memory can be argued (memory could not be locked); the cause given is that the process is not permitted to raise the limit",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k085",
+     "text": "Failed to restart worker.service: Interactive authentication required. See system logs and 'systemctl status worker.service' for details.",
+     "label": "permission",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k086",
+     "text": "RuntimeError: CUDA out of memory. Tried to allocate 2.50 GiB (GPU 0; 23.69 GiB total capacity; 20.11 GiB already allocated)",
+     "label": "out of memory",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k087",
+     "text": "Error: EACCES: open '/etc/app/tls/server.key' at Object.openSync (node:fs:601:3) errno: -13, syscall: 'open'",
+     "label": "permission",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k088",
+     "text": "curl: (7) Failed to connect to api.example.com port 443 after 3021 ms: Connection refused",
+     "label": "network",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k089",
+     "text": "Error response from daemon: Get \"https://registry.example.com/v2/\": net/http: TLS handshake timeout",
+     "label": "network",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k090",
+     "text": "OSError: [Errno 28] No space left on device: '/data/exports/2026-03-01.parquet'",
+     "label": "disk full",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k091",
+     "text": "[node-2] flood stage disk watermark [95%] exceeded on [/data/es] free: 1.1gb[0.9%], all indices on this node will be marked read-only",
+     "label": "disk full",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k092",
+     "text": "dockerd[811]: container 4f1c9a2e7b31 health check passed, OOMKilled=false, restart count 0, 0 pulls denied",
+     "label": "no problem",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k093",
+     "text": "error: unable to write file .git/objects/5c/9d2dc41a7be0: ENOSPC  fatal: unable to write new index file",
+     "label": "disk full",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k094",
+     "text": "Warning  OOMKilled  pod/indexer-7c9d4f6b8-xk2lp  Container indexer exceeded its limit of 512Mi and was terminated (exit code 137)",
+     "label": "out of memory",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k095",
+     "text": "mmap(/dev/shm/plasma-store, 34359738368) failed: ENOMEM; is /dev/shm large enough for the object store?",
+     "label": "out of memory",
+     "difficulty": "ambiguous",
+     "note": "disk full can be argued (it asks about the size of /dev/shm); the error is ENOMEM, the kernel could not give the memory",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k096",
+     "text": "java.nio.file.AccessDeniedException: /var/log/app/audit.log at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:90)",
+     "label": "permission",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k097",
+     "text": "Feb 11 06:02:13 edge1 NetworkManager[712]: <warn>  device (eth0): carrier lost, link disconnected",
+     "label": "network",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k098",
+     "text": "2026/03/05 17:22:01 [alert] 2204#0: fork() failed while spawning \"worker process\" (12: Cannot allocate memory)",
+     "label": "out of memory",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k099",
+     "text": "[GC (Allocation Failure) [PSYoungGen: 524288K->12032K(611840K)] 786432K->121344K(2010112K), 0.0123456 secs]",
+     "label": "no problem",
+     "difficulty": "ambiguous",
+     "note": "out of memory can be argued (it says Allocation Failure); that is the normal trigger of a young-generation collection in a JVM log, and the heap is at 121 MB of 2 GB after it",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k100",
+     "text": "container web stopped: signal 9 (SIGKILL), exit code 137, memory.max 268435456, memory.events: oom_kill 1",
+     "label": "out of memory",
+     "difficulty": "ambiguous",
+     "note": "no problem can be argued (a kill signal may come from a person); oom_kill 1 says the kernel killed it at its memory limit",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k101",
+     "text": "Err:1 http://deb.example.org/debian stable InRelease  Could not connect to deb.example.org:80 (198.51.100.20), connection timed out",
+     "label": "network",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k102",
+     "text": "Exception in thread \"pdf-render-3\" java.lang.OutOfMemoryError: Java heap space at com.example.report.PdfRenderer.render(PdfRenderer.java:212)",
+     "label": "out of memory",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k103",
+     "text": "deploy is not in the sudoers file.  This incident will be reported.",
+     "label": "permission",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k104",
+     "text": "java.io.IOException: There is not enough space on the disk at java.base/java.io.FileOutputStream.writeBytes(Native Method)",
+     "label": "disk full",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k105",
+     "text": "2026-02-19 08:20:31 UTC [3355] ERROR:  permission denied for table invoices",
+     "label": "permission",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k106",
+     "text": "sqlite3.OperationalError: database or disk is full",
+     "label": "disk full",
+     "difficulty": "ambiguous",
+     "note": "out of memory can be argued (SQLite gives the same error for a full in-memory store); the message names a full database or disk and nothing points to memory",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k107",
+     "text": "Feb 11 06:00:00 edge1 kernel: Memory: 32651208K/33437692K available (16384K kernel code, 2338K rwdata, 5120K rodata)",
+     "label": "no problem",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k108",
+     "text": "2026-02-19 08:14:55 UTC [3310] ERROR:  out of memory  DETAIL:  Failed on request of size 268435456 in context \"ExecutorState\".",
+     "label": "out of memory",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k109",
+     "text": "ssh: connect to host build.example.org port 22: Operation timed out",
+     "label": "network",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k110",
+     "text": "2026/03/05 18:30:00 [notice] 1#1: signal 17 (SIGCHLD) received; worker process 2204 exited with code 0 after a graceful shutdown, 0 connections left open",
+     "label": "no problem",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k111",
+     "text": "<--- Last few GCs ---> [5120:0x5d8e2a0] 412118 ms: Mark-Compact 2041.3 (2086.9) -> 2040.8 (2087.4) MB, allocation failure; scavenge might not succeed",
+     "label": "out of memory",
+     "difficulty": "ambiguous",
+     "note": "no problem can be argued (a garbage-collection line); the collection freed nothing at the heap limit and the allocation failed: the process is running out of heap",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k112",
+     "text": "kubelet[1402]: Failed to pull image \"registry.example.com/web:4.2\": rpc error: code = Unavailable desc = dial tcp 198.51.100.7:443: connect: no route to host",
+     "label": "network",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k113",
+     "text": "push of layer sha256:9f2c41d0 failed: 502 Bad Gateway from upstream registry.example.com (attempt 3 of 5, 2 left)",
+     "label": "network",
+     "difficulty": "ambiguous",
+     "note": "no problem can be argued (retries are left); the push failed because the gateway could not reach its upstream, a network cause",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k114",
+     "text": "kubelet[1402]: Successfully pulled image \"registry.example.com/web:4.2\" in 3.1s; no eviction signals (memory.available 6.2Gi, nodefs.available 71%)",
+     "label": "no problem",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k115",
+     "text": "Error: ENOSPC: write at WriteStream.flush (node:internal/fs/streams:412:5) path: '/srv/uploads/part-0004'",
+     "label": "disk full",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k116",
+     "text": "fatal error: runtime: out of memory goroutine 1 [running]: runtime.throw({0x4c1e2f, 0x16}) /usr/local/go/src/runtime/panic.go:1077",
+     "label": "out of memory",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k117",
+     "text": "2026/03/05 18:01:12 [crit] 1187#0: *901 pwrite() \"/var/cache/nginx/proxy/7/3f/0000000412\" failed (28: No space left on device)",
+     "label": "disk full",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k118",
+     "text": "requests.exceptions.ConnectionError: HTTPSConnectionPool(host='pypi.example.net', port=443): Max retries exceeded (Caused by NewConnectionError: [Errno 101] Network is unreachable)",
+     "label": "network",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k119",
+     "text": "write /var/lib/docker/overlay2/tmp-921/layer.tar: no space left on device",
+     "label": "disk full",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k120",
+     "text": "touch: cannot touch '/var/spool/app/new/17': No space left on device (df -i: IUse% 100, blocks 41% used)",
+     "label": "disk full",
+     "difficulty": "ambiguous",
+     "note": "no problem can be argued (41% of the blocks are used); the file system has no inode left, so it cannot hold another file: it is full",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k121",
+     "text": "ggml_backend_cuda_buffer_type_alloc_buffer: allocating 7412.50 MiB on device 0: cudaMalloc failed: out of memory",
+     "label": "out of memory",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k122",
+     "text": "2026-02-19 09:15:20 UTC [3310] LOG:  temporary file: path \"base/pgsql_tmp/pgsql_tmp3310.4\", size 1073741824",
+     "label": "no problem",
+     "difficulty": "ambiguous",
+     "note": "disk full can be argued (a 1 GiB temporary file); it is an informational LOG line about a file that was written, nothing failed",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k123",
+     "text": "Error from server (Forbidden): pods is forbidden: User \"system:serviceaccount:ci:deployer\" cannot list resource \"pods\" in the namespace \"prod\"",
+     "label": "permission",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k124",
+     "text": "level=error msg=\"cannot reach the database\" err=\"dial tcp 203.0.113.40:5432: connect: operation timed out\" attempt=3",
+     "label": "network",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k125",
+     "text": "2026-02-19 08:31:02 UTC [3391] FATAL:  no pg_hba.conf entry for host \"198.51.100.33\", user \"report\", database \"sales\", no encryption",
+     "label": "permission",
+     "difficulty": "ambiguous",
+     "note": "network can be argued (a host cannot connect); the server was reached and refused this user and host by its access rules",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k126",
+     "text": "terminate called after throwing an instance of 'std::bad_alloc'  what():  std::bad_alloc  Aborted (core dumped) ./resize --batch 4096",
+     "label": "out of memory",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k127",
+     "text": "git@git.example.com: Permission denied (publickey). fatal: Could not read from remote repository.",
+     "label": "permission",
+     "difficulty": "ambiguous",
+     "note": "network can be argued (the remote could not be read); the remote answered and refused the key",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k128",
+     "text": "level=info msg=\"filesystem /var: 41% used, free space 212 GiB\" device=nvme0n1p3 collector=filesystem",
+     "label": "no problem",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k129",
+     "text": "Mar 02 12:31:00 app2 systemd[1]: worker.service: drop-in 10-limits.conf loaded: MemoryMax=2G, OOMPolicy=kill",
+     "label": "no problem",
+     "difficulty": "ambiguous",
+     "note": "out of memory can be argued (OOMPolicy=kill); the line reports the limits that were set, nothing was killed",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k130",
+     "text": "Mar 09 21:15:02 gw1 kernel: nf_conntrack: nf_conntrack: table full, dropping packet",
+     "label": "network",
+     "difficulty": "ambiguous",
+     "note": "disk full or out of memory can be argued (a table is full); what is full is the connection-tracking table and packets are dropped: a network problem",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k131",
+     "text": "Error: read ECONNRESET at TLSWrap.onStreamRead (node:internal/stream_base_commons:217:20) while reading from 192.0.2.15:8443",
+     "label": "network",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k132",
+     "text": "2026-02-19 09:10:00 UTC [3302] LOG:  checkpoint complete: wrote 4096 buffers (25.0%); write=1.204 s, sync=0.031 s, total=1.301 s",
+     "label": "no problem",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k133",
+     "text": "kubelet[1402]: eviction manager: node has DiskPressure, attempting to reclaim ephemeral-storage (imagefs.available 0%)",
+     "label": "disk full",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k134",
+     "text": "runc: mkdir /sys/fs/cgroup/app: operation not permitted (the container runs without CAP_SYS_ADMIN)",
+     "label": "permission",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k135",
+     "text": "numpy.core._exceptions._ArrayMemoryError: Unable to allocate 14.9 GiB for an array with shape (2000000, 1000) and data type float64",
+     "label": "out of memory",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k136",
+     "text": "psql: error: could not translate host name \"db.example.org\" to address: Temporary failure in name resolution",
+     "label": "network",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k137",
+     "text": "dockerd[811]: container 4f1c9a2e7b31 died: OOMKilled=true exitCode=137 image=registry.example.com/etl:2.8",
+     "label": "out of memory",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k138",
+     "text": "blob upload /var/lib/registry/blobs/_uploads/7f1a: disk quota exceeded for user 1001",
+     "label": "disk full",
+     "difficulty": "ambiguous",
+     "note": "permission can be argued (a limit set for one user); the write fails because that user's share of the disk is used up",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k139",
+     "text": "Caused by: java.net.UnknownHostException: broker.example.com: Name or service not known at java.base/java.net.InetAddress.getAllByName(InetAddress.java:1385)",
+     "label": "network",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k140",
+     "text": "level=info msg=\"connection pool ready\" host=db.example.org port=5432 open=8 idle=8 timed_out=0 denied=0",
+     "label": "no problem",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k141",
+     "text": "2026-02-19 09:02:47 UTC [3310] PANIC:  could not write to file \"pg_wal/xlogtemp.3310\": No space left on device",
+     "label": "disk full",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k142",
+     "text": "An error occurred (AccessDenied) when calling the PutObject operation: role ci-uploader is not authorized to perform s3:PutObject on bucket release-artifacts",
+     "label": "permission",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k143",
+     "text": "[ERROR] mysqld: Disk is full writing './orders/items.MYD' (Errcode: 28 - ENOSPC)",
+     "label": "disk full",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k144",
+     "text": "bash: /opt/deploy/run.sh: Permission denied",
+     "label": "permission",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k145",
+     "text": "rsync: write failed on \"/mnt/backup/db.dump\": Broken pipe (32); rsync error: error in socket IO (code 10) at io.c(848)",
+     "label": "network",
+     "difficulty": "ambiguous",
+     "note": "disk full can be argued (a write failed); the error is a broken pipe in socket IO: the link to the other side was lost",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k146",
+     "text": "rsync: sent 1,204,551 bytes  received 3,112 bytes  total size 48,220,113; connection closed normally, disk usage on the target 63%, 212G of space free",
+     "label": "no problem",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k147",
+     "text": "INFO  auth: permission check passed for user ci-deployer, operation deploy on project web (role maintainer), 0 requests denied in the last hour",
+     "label": "no problem",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k148",
+     "text": "sshd[2210]: Connection reset by 203.0.113.9 port 51422 [preauth]",
+     "label": "network",
+     "difficulty": "ambiguous",
+     "note": "no problem can be argued (scanners cause such lines all day); the line itself reports a connection that was reset, and no other cause fits",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k149",
+     "text": "Mar 02 11:40:17 app2 systemd[1]: worker.service: A process of this unit has been killed by the OOM killer.",
+     "label": "out of memory",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k150",
+     "text": "Jan 14 02:11:09 node-3 kernel: Out of memory: Killed process 9917 (java) total-vm:9481200kB, anon-rss:7801452kB, file-rss:0kB",
+     "label": "out of memory",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k151",
+     "text": "chown: changing ownership of '/srv/data/uploads': Operation not permitted",
+     "label": "permission",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k152",
+     "text": "shm_open /dev/shm/seg-0412: tmpfs is full (size=64M); the shared memory segment could not be extended",
+     "label": "disk full",
+     "difficulty": "ambiguous",
+     "note": "out of memory can be argued (shared memory); the error reported is a file system (tmpfs) that is full",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k153",
+     "text": "Mar 02 12:14:03 app2 systemd-journald[402]: /var/log/journal/system.journal: file system full, journal rotation failed",
+     "label": "disk full",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k154",
+     "text": "backup.sh: operation complete: snapshot 2026-02-28 written to /mnt/backup, the device has 1.4T of space left, permission bits preserved (0640)",
+     "label": "no problem",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k155",
+     "text": "CRON[1220]: (root) CMD (df -h / | grep -q '100%' && echo \"disk full\" | mail -s alert ops@example.com)",
+     "label": "no problem",
+     "difficulty": "ambiguous",
+     "note": "disk full can be argued (the words are in the line); the line only shows cron starting the command that would send the alert, not a full disk",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k156",
+     "text": "kubelet[1402]: eviction manager: node has MemoryPressure, evicting pod default/cache-0 (115Mi left of 4096Mi allocatable)",
+     "label": "out of memory",
+     "difficulty": "ambiguous",
+     "note": "no problem can be argued (the kubelet does its work); the pod is evicted because the node has almost no memory left",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k157",
+     "text": "Mar 02 12:30:11 app2 systemd[1]: worker.service: Consumed 3min 12s CPU time, 1.2G memory peak, 0B memory swap peak.",
+     "label": "no problem",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k158",
+     "text": "Mar 02 11:52:40 app2 kernel: audit: type=1400 apparmor=\"DENIED\" operation=\"open\" profile=\"worker\" name=\"/etc/shadow\" requested_mask=\"r\"",
+     "label": "permission",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k159",
+     "text": "2026/03/05 17:25:44 [error] 1187#0: *4412 upstream timed out (110: Connection timed out) while connecting to upstream, upstream: \"http://127.0.0.1:9001/v1/jobs\"",
+     "label": "network",
+     "difficulty": "easy",
+     "source": "written for the test, in the formats of common programs"
+    },
+    {
+     "id": "k160",
+     "text": "mount.nfs: access denied by server while mounting nas.example.com:/export/builds",
+     "label": "permission",
+     "difficulty": "ambiguous",
+     "note": "network can be argued (a mount over the network failed); the server answered and denied the access",
+     "source": "written for the test, in the formats of common programs"
+    }
+   ]
+  },
+  {
+   "id": "issue-kind",
+   "instruction": "This is an issue opened on the project. What kind of issue is it?",
+   "labels": [
+    "bug",
+    "feature request",
+    "question",
+    "documentation"
+   ],
+   "items": [
+    {
+     "id": "k161",
+     "text": "App freezes when the phone is rotated during an upload\nOn Android 14 (Pixel 8) the upload screen stops responding if the device is rotated while a photo is being sent. It has to be force-closed.",
+     "label": "bug",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k162",
+     "text": "Timeout of 30 s is too short for large exports\nExports over 2 GB always end with 'gateway timeout'; smaller ones are fine. The docs promise exports up to 10 GB.",
+     "label": "bug",
+     "difficulty": "ambiguous",
+     "note": "feature request can be argued (the title asks for a longer limit); exports the documentation promises do not work, which is a defect",
+     "source": "written for the test"
+    },
+    {
+     "id": "k163",
+     "text": "The unit of `timeout` is not stated\nThe reference says 'timeout: number'. It does not say whether that is seconds or milliseconds, and the examples use both 30 and 30000.",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k164",
+     "text": "Fingerprint unlock on Android\nThe iOS app can be unlocked with Face ID. Please bring fingerprint unlock to the Android app too, behind the same setting.",
+     "label": "feature request",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k165",
+     "text": "Crash reports should include the firmware version\nWhen a device sends a crash dump we cannot tell which build made it, and look it up by serial number by hand. Please add the version to the dump header.",
+     "label": "feature request",
+     "difficulty": "ambiguous",
+     "note": "bug can be argued (information is missing); the dump never held the version, so this asks for an addition",
+     "source": "written for the test"
+    },
+    {
+     "id": "k166",
+     "text": "Is Python 3.13 supported?\nThe classifiers stop at 3.12. Before we upgrade our images: does the library run on 3.13, and do you test it?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k167",
+     "text": "Link to the API reference in the README is dead\nThe 'API reference' link at the top of the README goes to /docs/api, which answers 404 since the site was moved.",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k168",
+     "text": "Search returns documents that were deleted\nDocuments removed yesterday still show up in the results; opening one gives 'not found'. Rebuilding the index by hand makes them go away.",
+     "label": "bug",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k169",
+     "text": "Option to round totals per line\nOur tax office wants every invoice line rounded on its own. An account setting to choose between per line and per invoice would cover both.",
+     "label": "feature request",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k170",
+     "text": "Export reports as PDF\nCSV works well, but our accountants ask for a PDF with the company header. A `format=pdf` parameter on the export endpoint would do.",
+     "label": "feature request",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k171",
+     "text": "Segmentation fault when the input file starts with a BOM\n`convert in.csv` crashes at once if the file starts with the bytes EF BB BF. Without them the same file converts.",
+     "label": "bug",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k172",
+     "text": "Is the `X-Request-Id` header documented anywhere?\nResponses carry it, but the API reference does not list it. It should be described there, with its format.",
+     "label": "documentation",
+     "difficulty": "ambiguous",
+     "note": "question can be argued (it is asked as one); the reporter states that the reference lacks the header and asks for it to be added",
+     "source": "written for the test"
+    },
+    {
+     "id": "k173",
+     "text": "README says Python 3.9 works, install fails on 3.9\n`pip install` stops with a syntax error in setup.py (a match statement). The 3.9 classifier is still in the package metadata, and CI tested 3.9 until last month.",
+     "label": "bug",
+     "difficulty": "ambiguous",
+     "note": "documentation can be argued (the README may be the wrong part); the metadata and the former CI say 3.9 is meant to work, so the package is broken",
+     "source": "written for the test"
+    },
+    {
+     "id": "k174",
+     "text": "Where does the app store downloaded files on iOS?\nI would like to open a downloaded report in another app. Are the files visible in the Files app, and under which folder?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k175",
+     "text": "Keyboard shortcut to switch between workspaces\nI change workspace dozens of times a day with the mouse. Ctrl+1 to Ctrl+9 for the first nine would be ideal.",
+     "label": "feature request",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k176",
+     "text": "Which board revisions can run firmware 2.x?\nWe have a mix of rev A and rev C boards in the field. Can both take 2.x, or does rev A have to stay on 1.8?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k177",
+     "text": "Export button does nothing on Safari 17\nClicking Export on the reports page has no effect in Safari 17.3; Chrome downloads the file. The console shows `TypeError: undefined is not an object (evaluating 'blob.stream')`.",
+     "label": "bug",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k178",
+     "text": "Allow several webhook URLs per event\nWe want order events to reach both the billing and the warehouse service. Today a second URL replaces the first.",
+     "label": "feature request",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k179",
+     "text": "Should `--dry-run` really delete the lock file?\nRunning with --dry-run removed .scan.lock in my checkout. The help says that nothing on disk is changed in this mode.",
+     "label": "bug",
+     "difficulty": "ambiguous",
+     "note": "question can be argued (the title is asked as one); the behaviour contradicts what the help promises, which is a defect",
+     "source": "written for the test"
+    },
+    {
+     "id": "k180",
+     "text": "Help text of `--output` describes the old default\n`scan --help` says the default is ./out; the tool writes to ./reports since 2.3. The behaviour is what we want, the text is stale.",
+     "label": "documentation",
+     "difficulty": "ambiguous",
+     "note": "bug can be argued (the program prints something wrong); the reporter says the behaviour is right and only the describing text is stale",
+     "source": "written for the test"
+    },
+    {
+     "id": "k181",
+     "text": "Date picker is unreadable in the dark theme\nWith the dark theme on, the day numbers of the date picker are black on dark grey. The light theme is fine. Screenshot attached.",
+     "label": "bug",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k182",
+     "text": "Tutorial step 4 fails with 'permission denied'\nFollowing the tutorial to the letter, `./deploy.sh` fails, because the page never says to run `chmod +x deploy.sh` first.",
+     "label": "documentation",
+     "difficulty": "ambiguous",
+     "note": "bug can be argued (a step fails); the script works once it is made executable, the tutorial leaves the step out",
+     "source": "written for the test"
+    },
+    {
+     "id": "k183",
+     "text": "What do max_attempts and backoff_s do when both are set?\nThe sample config lists both without a comment. Does the backoff apply before the first retry or after it?",
+     "label": "question",
+     "difficulty": "ambiguous",
+     "note": "documentation can be argued (the sample config explains nothing); the reporter asks how it behaves and does not ask for a page to be changed",
+     "source": "written for the test"
+    },
+    {
+     "id": "k184",
+     "text": "Is there a rate limit on the public API?\nWe are about to sync 50,000 orders. How many requests per minute are allowed before the API answers 429?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k185",
+     "text": "Show the queue position while a job waits\nThe job page only says 'waiting'. The position in the queue, or a rough start time, would stop people from cancelling and resubmitting.",
+     "label": "feature request",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k186",
+     "text": "Upgrade notes need a section for 2.x to 3.0\nThe notes stop at 2.4. The renamed config keys and the removed sync client of 3.0 are not covered by any page.",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k187",
+     "text": "Changelog for 3.2 leaves out the breaking change in `parse`\nThe entry for 3.2 lists three small items and does not say that `parse` now raises on an empty array.",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k188",
+     "text": "Which licence applies to the example configs?\nThe code is under Apache 2.0. Does the same licence cover the files under examples/, so that we may ship changed copies?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k189",
+     "text": "Response schema of /v1/orders omits `currency`\nThe API reference shows eight fields in the response. The service returns nine; `currency` is not described anywhere.",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k190",
+     "text": "Support YAML config files\nWe keep the configuration of all our other tools in YAML. It would be nice if scan could read .scan.yaml as well as the TOML file.",
+     "label": "feature request",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k191",
+     "text": "Sensor reads -127 C after wake from deep sleep\nFirmware 1.8.2 on the rev C board: the first temperature sample after wake-up is always -127.0. The second one is right.",
+     "label": "bug",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k192",
+     "text": "Any plans for Windows support?\nWe would like to use the agent on our Windows build machines. Is this on the roadmap, and is there a rough date?",
+     "label": "question",
+     "difficulty": "ambiguous",
+     "note": "feature request can be argued (Windows support is wanted); the issue asks about the plans and the date, it does not ask for the work",
+     "source": "written for the test"
+    },
+    {
+     "id": "k193",
+     "text": "Async variant of `fetch_all`\nOur service is built on asyncio and has to wrap `fetch_all` in a thread pool. An `afetch_all` with the same arguments would remove that.",
+     "label": "feature request",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k194",
+     "text": "`parse()` raises KeyError on an empty array\n`parse('[]')` returned an empty list in 3.1 and raises `KeyError: 0` in 3.2. A script of four lines that shows it is attached.",
+     "label": "bug",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k195",
+     "text": "Install guide still shows the old package name\nThe guide says `pip install scanlib`. The package was renamed to `scan-core` in 2.0 and the old name gives a 404.",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k196",
+     "text": "Progress bar passes 100% on resumed downloads\nAfter a download is paused and resumed the bar ends at 143% and the size shown is larger than the file. The file itself is complete.",
+     "label": "bug",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k197",
+     "text": "Example in the quick start is out of date\nThe snippet under 'First request' calls `client.send(order)`; the method is named `submit` since 4.0. The library is fine, only the page is stale.",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k198",
+     "text": "Screenshots in the user manual show the old design\nEvery screenshot in the chapter on reports is from before the redesign; the buttons they point at have moved.",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k199",
+     "text": "Who can see a private workspace?\nIf I create a private workspace inside the company account, can the account admins open it, or only the people I invite?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k200",
+     "text": "Low-power mode with a 1 Hz sample rate\nFor battery-powered installs a slower sample rate, selectable over I2C, would about double the battery life. 10 Hz is more than we need.",
+     "label": "feature request",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k201",
+     "text": "How are ties broken when two jobs have the same priority?\nWith equal priority, does the older job run first, or is the order random?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k202",
+     "text": "Why is the cache directory so large?\nAfter a week .scan-cache holds 4 GB. Is it safe to delete it, and is there a setting for its maximum size?",
+     "label": "question",
+     "difficulty": "ambiguous",
+     "note": "bug or feature request can be argued (4 GB sounds wrong, a size limit sounds like a wish); the reporter asks whether deleting is safe and whether a setting exists, and claims no defect",
+     "source": "written for the test"
+    },
+    {
+     "id": "k203",
+     "text": "Retention per table in the pipeline\nToday retention_days is one global value. We would like to keep events for 30 days and invoices for 10 years.",
+     "label": "feature request",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k204",
+     "text": "No page describes the config keys of the pipeline\nThe keys are only visible in the source of config.py. A reference page with every key, its type and its default is missing.",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k205",
+     "text": "Webhook is sent before the transaction commits\nOur receiver fetches the order as soon as the hook arrives and gets a 404 about one time in ten. A delay of 200 ms on our side hides it.",
+     "label": "bug",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k206",
+     "text": "What is the difference between `flush()` and `sync()`?\nBoth seem to write the buffer. When should I call which one, and is one of them enough before a shutdown?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k207",
+     "text": "Man page lacks the --json flag\n`scan --help` lists --json, the man page does not. The man page was last generated for 2.2.",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k208",
+     "text": "Totals are off by one cent after currency conversion\nInvoice 2026-0113 shows 104.99 where the sum of its lines is 105.00. It only happens when EUR is converted to CHF.",
+     "label": "bug",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k209",
+     "text": "Is it expected that `sort()` is not stable?\nTwo rows with the same key come back in a different order on every run. I did not find anything about ordering guarantees.",
+     "label": "question",
+     "difficulty": "ambiguous",
+     "note": "bug can be argued (the order changes between runs); no guarantee is documented and the reporter asks whether it is expected",
+     "source": "written for the test"
+    },
+    {
+     "id": "k210",
+     "text": "Scan is slow on monorepos\nA full scan of our repository of 40,000 files takes 11 minutes. An incremental mode that only looks at changed files would make it usable in pre-commit.",
+     "label": "feature request",
+     "difficulty": "ambiguous",
+     "note": "bug can be argued (a complaint about speed); nothing is wrong with the result, and a new mode is what is asked for",
+     "source": "written for the test"
+    },
+    {
+     "id": "k211",
+     "text": "Recommended way to rotate the signing key?\nOur key expires next month. Can the old and the new key be valid at the same time during the change, and for how long?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k212",
+     "text": "CLI exits 0 when the config file is missing\n`scan --config nope.toml` prints the error and still returns exit status 0, so our pipeline goes green. Version 2.4.1 on Linux.",
+     "label": "bug",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k213",
+     "text": "Error-code table lists E104 twice\nIn the table of error codes E104 appears with two different meanings. The second one should be E105, going by the source.",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k214",
+     "text": "Can two pipelines write to the same table safely?\nWe plan to load events from two regions into one table. Do the writers lock each other out, or do we need a table per region?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k215",
+     "text": "Prometheus metrics endpoint\nIt would help operations to scrape request counts and latencies from /metrics. At the moment we parse the access log for them.",
+     "label": "feature request",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k216",
+     "text": "Import contacts from a vCard file\nMoving from another app I have 400 contacts in one .vcf file. An import next to the existing CSV import would save typing them in.",
+     "label": "feature request",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k217",
+     "text": "Please make the sync not lose my edits\nTwo notes edited offline on the tablet were replaced by the older server copies when it came back online. It would be great if that could be handled.",
+     "label": "bug",
+     "difficulty": "ambiguous",
+     "note": "feature request can be argued (it is worded as a wish); edits that are lost are a defect, not a missing feature",
+     "source": "written for the test"
+    },
+    {
+     "id": "k218",
+     "text": "How do I run the scan only on staged files?\nI could not find a flag for it. Is there a recommended way to do it from a git hook?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k219",
+     "text": "No way to cancel a running export\nOnce an export has started, the only way to stop it is to restart the worker. There should be a cancel button on the job page.",
+     "label": "feature request",
+     "difficulty": "ambiguous",
+     "note": "bug can be argued (it reads like a complaint about a defect); nothing malfunctions, a capability that never existed is asked for",
+     "source": "written for the test"
+    },
+    {
+     "id": "k220",
+     "text": "Does the self-hosted edition include the audit log?\nThe feature table lists the audit log for the cloud plan only. Is it part of the self-hosted download as well?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k221",
+     "text": "Please add an example for pagination\nThe cursor parameter is mentioned in one sentence of the API guide. A complete example request and response would save a lot of guessing.",
+     "label": "documentation",
+     "difficulty": "ambiguous",
+     "note": "feature request can be argued (it asks to add something); what is asked for is an example in the documentation, not a function",
+     "source": "written for the test"
+    },
+    {
+     "id": "k222",
+     "text": "How about a `--since` flag for the log command?\nIs there a reason the log command cannot filter by date? I would use `--since 2d` every day.",
+     "label": "feature request",
+     "difficulty": "ambiguous",
+     "note": "question can be argued (it is asked as one); what the reporter wants is a new flag",
+     "source": "written for the test"
+    },
+    {
+     "id": "k223",
+     "text": "Nightly job runs twice on the day the clocks change\nOn the last Sunday of October the 02:30 job was started at 02:30 and again one hour later. Both runs wrote a report.",
+     "label": "bug",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k224",
+     "text": "Wiring diagram for rev C shows the wrong pin for SDA\nThe diagram in the hardware manual puts SDA on pin 21. On the rev C board it is pin 18, as the silkscreen says.",
+     "label": "documentation",
+     "difficulty": "ambiguous",
+     "note": "bug can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    }
+   ]
+  },
+  {
+   "id": "file-kind",
+   "instruction": "This is the path of a file changed in a commit. What kind of file is it?",
+   "labels": [
+    "test",
+    "documentation",
+    "configuration",
+    "source code",
+    "build or CI"
+   ],
+   "items": [
+    {
+     "id": "k225",
+     "text": "book/src/chapter_03_errors.md",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k226",
+     "text": "packages/web/__tests__/reducers/cart.spec.ts",
+     "label": "test",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k227",
+     "text": "app/services/test_drive_booking.rb",
+     "label": "source code",
+     "difficulty": "ambiguous",
+     "note": "the name starts with test_; it is a service of the application (booking a test drive), in app/services",
+     "source": "written for the test"
+    },
+    {
+     "id": "k228",
+     "text": "website/docs/Makefile",
+     "label": "build or CI",
+     "difficulty": "ambiguous",
+     "note": "it is under docs/; a Makefile holds build rules (here: how the documentation is built)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k229",
+     "text": "internal/report/testdata/golden/report_v2.json",
+     "label": "test",
+     "difficulty": "ambiguous",
+     "note": "a JSON file under internal/ looks like configuration or source; testdata/golden holds the expected output of a test",
+     "source": "written for the test"
+    },
+    {
+     "id": "k230",
+     "text": "src/Dockerfile.dev",
+     "label": "build or CI",
+     "difficulty": "ambiguous",
+     "note": "it is under src/ like source code; a Dockerfile builds an image",
+     "source": "written for the test"
+    },
+    {
+     "id": "k231",
+     "text": ".github/workflows/tests.yml",
+     "label": "build or CI",
+     "difficulty": "ambiguous",
+     "note": "the name says tests; it is the workflow that runs them, a CI file",
+     "source": "written for the test"
+    },
+    {
+     "id": "k232",
+     "text": "services/api/CHANGELOG.md",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k233",
+     "text": "internal/queue/scheduler.go",
+     "label": "source code",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k234",
+     "text": "backend/Dockerfile",
+     "label": "build or CI",
+     "difficulty": "ambiguous",
+     "note": "configuration can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k235",
+     "text": "tests/unit/test_parser.py",
+     "label": "test",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k236",
+     "text": "src/config/loader.ts",
+     "label": "source code",
+     "difficulty": "ambiguous",
+     "note": "the folder is named config; the file is the code that loads the configuration",
+     "source": "written for the test"
+    },
+    {
+     "id": "k237",
+     "text": "config/database.yml",
+     "label": "configuration",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k238",
+     "text": "mobile/.gitlab-ci.yml",
+     "label": "build or CI",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k239",
+     "text": "docker/builder.Dockerfile",
+     "label": "build or CI",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k240",
+     "text": "include/hal/timer.h",
+     "label": "source code",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k241",
+     "text": "docs/images/architecture.svg",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k242",
+     "text": "lib/ci_status/client.py",
+     "label": "source code",
+     "difficulty": "ambiguous",
+     "note": "the name holds ci; it is library code, a client that reads the status of CI runs",
+     "source": "written for the test"
+    },
+    {
+     "id": "k243",
+     "text": "azure-pipelines.yml",
+     "label": "build or CI",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k244",
+     "text": "config/README.md",
+     "label": "documentation",
+     "difficulty": "ambiguous",
+     "note": "it is under config/; a README.md describes the folder, it configures nothing",
+     "source": "written for the test"
+    },
+    {
+     "id": "k245",
+     "text": "src/billing/invoice.py",
+     "label": "source code",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k246",
+     "text": "hardware/manual/wiring-rev-c.pdf",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k247",
+     "text": "src/test/java/com/example/billing/TaxCalculatorTest.java",
+     "label": "test",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k248",
+     "text": "app/src/androidTest/java/com/example/app/LoginFlowTest.kt",
+     "label": "test",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k249",
+     "text": "docs/guide/installation.md",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k250",
+     "text": "cmd/server/main.go",
+     "label": "source code",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k251",
+     "text": "src/parser/README.md",
+     "label": "documentation",
+     "difficulty": "ambiguous",
+     "note": "it is under src/ like source code; a README.md is documentation wherever it lies",
+     "source": "written for the test"
+    },
+    {
+     "id": "k252",
+     "text": "docs/testing.md",
+     "label": "documentation",
+     "difficulty": "ambiguous",
+     "note": "the name says testing; it is a page of the documentation about testing",
+     "source": "written for the test"
+    },
+    {
+     "id": "k253",
+     "text": "ci/steps/publish.sh",
+     "label": "build or CI",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k254",
+     "text": "services/api/.env.example",
+     "label": "configuration",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k255",
+     "text": "pkg/store/store_test.go",
+     "label": "test",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k256",
+     "text": "test/integration/api_orders_test.exs",
+     "label": "test",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k257",
+     "text": "infra/terraform/prod.tfvars",
+     "label": "configuration",
+     "difficulty": "ambiguous",
+     "note": "build or CI can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k258",
+     "text": "lib/defaults/feature_flags.json",
+     "label": "configuration",
+     "difficulty": "ambiguous",
+     "note": "it is under lib/ like source code; it is a JSON file of flag settings, not code",
+     "source": "written for the test"
+    },
+    {
+     "id": "k259",
+     "text": "man/man1/scan.1",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k260",
+     "text": "CONTRIBUTING.md",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k261",
+     "text": "spec/models/invoice_spec.rb",
+     "label": "test",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k262",
+     "text": "deploy/helm/values-prod.yaml",
+     "label": "configuration",
+     "difficulty": "ambiguous",
+     "note": "build or CI can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k263",
+     "text": ".github/workflows/release.yaml",
+     "label": "build or CI",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k264",
+     "text": "docs/adr/0007-use-postgres.md",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k265",
+     "text": "src/WebApi/appsettings.Production.json",
+     "label": "configuration",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k266",
+     "text": "docs/source/conf.py",
+     "label": "configuration",
+     "difficulty": "ambiguous",
+     "note": "it is under docs/ and it is a Python file; conf.py is the settings file of the Sphinx documentation build",
+     "source": "written for the test"
+    },
+    {
+     "id": "k267",
+     "text": "crates/core/src/codec.rs",
+     "label": "source code",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k268",
+     "text": "wiki/Troubleshooting.asciidoc",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k269",
+     "text": "src/lib/__mocks__/httpClient.js",
+     "label": "test",
+     "difficulty": "ambiguous",
+     "note": "it is under src/lib like source code; a __mocks__ folder holds the mocks the tests use",
+     "source": "written for the test"
+    },
+    {
+     "id": "k270",
+     "text": "packages/web/.eslintrc.json",
+     "label": "configuration",
+     "difficulty": "ambiguous",
+     "note": "build or CI can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k271",
+     "text": "docs/ci/pipelines.md",
+     "label": "documentation",
+     "difficulty": "ambiguous",
+     "note": "the path names CI and pipelines; it is a Markdown page under docs/ that describes them",
+     "source": "written for the test"
+    },
+    {
+     "id": "k272",
+     "text": "app/src/main/java/com/example/app/ui/LoginActivity.kt",
+     "label": "source code",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k273",
+     "text": ".buildkite/pipeline.yaml",
+     "label": "build or CI",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k274",
+     "text": "src/components/Button.test.tsx",
+     "label": "test",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k275",
+     "text": "lib/parser/tokenizer.rb",
+     "label": "source code",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k276",
+     "text": "firmware/unittest/test_crc16.c",
+     "label": "test",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k277",
+     "text": "packages/web/src/hooks/useCart.ts",
+     "label": "source code",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k278",
+     "text": "website/content/blog/2026-01-release-notes.mdx",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k279",
+     "text": "doc/api/orders.rst",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k280",
+     "text": "k8s/overlays/staging/configmap.yml",
+     "label": "configuration",
+     "difficulty": "ambiguous",
+     "note": "build or CI can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k281",
+     "text": "services/worker/logging.ini",
+     "label": "configuration",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k282",
+     "text": "services/worker/Jenkinsfile",
+     "label": "build or CI",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k283",
+     "text": "settings/production.toml",
+     "label": "configuration",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k284",
+     "text": "src/main/resources/application.properties",
+     "label": "configuration",
+     "difficulty": "ambiguous",
+     "note": "it is under src/main like source code; application.properties holds the settings of the application",
+     "source": "written for the test"
+    },
+    {
+     "id": "k285",
+     "text": "firmware/drivers/bme280.c",
+     "label": "source code",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k286",
+     "text": "scripts/build_wheels.sh",
+     "label": "build or CI",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k287",
+     "text": ".circleci/config.yml",
+     "label": "build or CI",
+     "difficulty": "ambiguous",
+     "note": "the name is config.yml; in .circleci/ it is the definition of the CI pipeline",
+     "source": "written for the test"
+    },
+    {
+     "id": "k288",
+     "text": "src/docs/DocsPage.vue",
+     "label": "source code",
+     "difficulty": "ambiguous",
+     "note": "the path names docs twice; it is a component of the application that shows the docs",
+     "source": "written for the test"
+    },
+    {
+     "id": "k289",
+     "text": "app/src/main/res/xml/network_security_config.xml",
+     "label": "configuration",
+     "difficulty": "ambiguous",
+     "note": "source code can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k290",
+     "text": "Tests/NetworkingTests/RetryPolicyTests.swift",
+     "label": "test",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k291",
+     "text": "etc/nginx/conf.d/api.conf",
+     "label": "configuration",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k292",
+     "text": "firmware/CMakeLists.txt",
+     "label": "build or CI",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k293",
+     "text": "packaging/systemd/worker.service.d/limits.conf",
+     "label": "configuration",
+     "difficulty": "ambiguous",
+     "note": "packaging/ looks like build files; a systemd drop-in sets limits of the service when it runs",
+     "source": "written for the test"
+    },
+    {
+     "id": "k294",
+     "text": "packages/cli/README.md",
+     "label": "documentation",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k295",
+     "text": "services/api/conftest.py",
+     "label": "test",
+     "difficulty": "ambiguous",
+     "note": "the name looks like configuration; conftest.py holds the fixtures of pytest",
+     "source": "written for the test"
+    },
+    {
+     "id": "k296",
+     "text": "tests/fixtures/settings.yaml",
+     "label": "test",
+     "difficulty": "ambiguous",
+     "note": "a YAML settings file looks like configuration; it is a fixture that only the tests read",
+     "source": "written for the test"
+    },
+    {
+     "id": "k297",
+     "text": "app/models/order.rb",
+     "label": "source code",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k298",
+     "text": "services/api/.editorconfig",
+     "label": "configuration",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k299",
+     "text": "app/build.gradle.kts",
+     "label": "build or CI",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k300",
+     "text": "e2e/specs/checkout.cy.js",
+     "label": "test",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k301",
+     "text": "crates/core/tests/roundtrip.rs",
+     "label": "test",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k302",
+     "text": "etl/jobs/LoadEvents.scala",
+     "label": "source code",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k303",
+     "text": "Sources/Networking/RetryPolicy.swift",
+     "label": "source code",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k304",
+     "text": "services/api/Makefile",
+     "label": "build or CI",
+     "difficulty": "easy",
+     "source": "written for the test"
+    }
+   ]
+  },
+  {
+   "id": "semver",
+   "instruction": "This is a version change of a dependency. What kind of update is it under semantic versioning?",
+   "labels": [
+    "major",
+    "minor",
+    "patch"
+   ],
+   "items": [
+    {
+     "id": "k305",
+     "text": "Bump lodash from 4.17.20 to 4.17.21",
+     "label": "patch",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k306",
+     "text": "Updating anyhow v1.0.82 -> v1.0.86",
+     "label": "patch",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k307",
+     "text": "Updated rails 6.1.7 to 7.1.3.",
+     "label": "major",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k308",
+     "text": "Updating tokio v1.36.0 -> v1.38.0",
+     "label": "minor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k309",
+     "text": "Updating jackson-databind v2.16.2 -> v2.17.0",
+     "label": "minor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k310",
+     "text": "Bump grpcio from 1.62.1 to 1.62.2",
+     "label": "patch",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k311",
+     "text": "Updating protobuf v3.20.3 -> v4.25.3",
+     "label": "major",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k312",
+     "text": "Updating mockito-core v4.11.0 -> v5.11.0",
+     "label": "major",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k313",
+     "text": "chore(deps): update dependency celery 5.9.12 -> 5.10.1",
+     "label": "minor",
+     "difficulty": "ambiguous",
+     "note": "the last number changes too and 10 reads like 1; the leftmost number that changes is the middle one",
+     "source": "written for the test"
+    },
+    {
+     "id": "k314",
+     "text": "-  \"webpack\": \"4.47.0\",\n+  \"webpack\": \"5.91.0\",",
+     "label": "major",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k315",
+     "text": "-  \"boto3\": \"1.9.4\",\n+  \"boto3\": \"1.10.0\",",
+     "label": "minor",
+     "difficulty": "ambiguous",
+     "note": "1.10 reads like 1.1; the middle number rises from 9 to 10 and the first one stays",
+     "source": "written for the test"
+    },
+    {
+     "id": "k316",
+     "text": "chore(deps): update dependency black 24.4.0 -> 24.4.2",
+     "label": "patch",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k317",
+     "text": "Bump date-utils from 1.99.3 to 2.0.0",
+     "label": "major",
+     "difficulty": "ambiguous",
+     "note": "it looks like the next small step after 1.99; the first number changes",
+     "source": "written for the test"
+    },
+    {
+     "id": "k318",
+     "text": "-  \"left-pad\": \"0.9.9\",\n+  \"left-pad\": \"1.0.0\",",
+     "label": "major",
+     "difficulty": "ambiguous",
+     "note": "it looks like one small step after 0.9.9; the first number goes from 0 to 1",
+     "source": "written for the test"
+    },
+    {
+     "id": "k319",
+     "text": "-  \"react\": \"18.2.0\",\n+  \"react\": \"18.2.1\",",
+     "label": "patch",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k320",
+     "text": "Updated django 4.2.11 to 5.0.4.",
+     "label": "major",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k321",
+     "text": "Bump node-fetch from 2.7.0 to 3.3.2",
+     "label": "major",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k322",
+     "text": "-  \"prettier\": \"3.2.4\",\n+  \"prettier\": \"3.2.5\",",
+     "label": "patch",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k323",
+     "text": "Bump requests from 2.31.0 to 2.32.3",
+     "label": "minor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k324",
+     "text": "-  \"rubocop\": \"1.62.1\",\n+  \"rubocop\": \"1.63.4\",",
+     "label": "minor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k325",
+     "text": "Updated hyper 0.14.28 to 1.3.1.",
+     "label": "major",
+     "difficulty": "ambiguous",
+     "note": "a version that starts with 0 looks like a small one; the first number goes from 0 to 1",
+     "source": "written for the test"
+    },
+    {
+     "id": "k326",
+     "text": "chore(deps): update dependency sidekiq 6.5.12 -> 7.2.4",
+     "label": "major",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k327",
+     "text": "chore(deps): update dependency axios 1.6.8 -> 1.7.2",
+     "label": "minor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k328",
+     "text": "Bump ktor from 2.10.9 to 2.10.11",
+     "label": "patch",
+     "difficulty": "ambiguous",
+     "note": "the middle number 10 looks like a change; it is 10 on both sides, only the last number changes",
+     "source": "written for the test"
+    },
+    {
+     "id": "k329",
+     "text": "Updated flask 3.0.3 to 3.1.0.",
+     "label": "minor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k330",
+     "text": "Updating pytest v8.1.2 -> v8.2.0",
+     "label": "minor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k331",
+     "text": "chore(deps): update dependency eslint 8.57.0 -> 9.2.0",
+     "label": "major",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k332",
+     "text": "Updated okhttp 4.11.0 to 4.12.0.",
+     "label": "minor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k333",
+     "text": "Updated chrono 1.2.99 to 1.2.100.",
+     "label": "patch",
+     "difficulty": "ambiguous",
+     "note": "three digits in the last place look like a bigger step; only the last number changes",
+     "source": "written for the test"
+    },
+    {
+     "id": "k334",
+     "text": "Bump nokogiri from 1.16.4 to 1.16.5",
+     "label": "patch",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k335",
+     "text": "Bump urllib3 from 2.0.7 to 2.2.1",
+     "label": "minor",
+     "difficulty": "ambiguous",
+     "note": "the last number changes too (it even falls from 7 to 1); the leftmost number that changes is the middle one",
+     "source": "written for the test"
+    },
+    {
+     "id": "k336",
+     "text": "Bump serde_json from 1.0.117 to 1.1.0",
+     "label": "minor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k337",
+     "text": "Updated commons-io 2.16.0 to 2.16.1.",
+     "label": "patch",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k338",
+     "text": "Updating serde v1.0.197 -> v1.0.203",
+     "label": "patch",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k339",
+     "text": "Bump express from 4.19.2 to 5.0.0",
+     "label": "major",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k340",
+     "text": "chore(deps): update dependency openssl 3.11.0 -> 3.11.12",
+     "label": "patch",
+     "difficulty": "ambiguous",
+     "note": "a jump of twelve in the last place, and the middle number has two digits; the first two numbers stay the same",
+     "source": "written for the test"
+    },
+    {
+     "id": "k341",
+     "text": "-  \"typescript\": \"5.4.5\",\n+  \"typescript\": \"5.5.2\",",
+     "label": "minor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k342",
+     "text": "-  \"minimist\": \"2.4.9\",\n+  \"minimist\": \"2.4.10\",",
+     "label": "patch",
+     "difficulty": "ambiguous",
+     "note": "2.4.10 reads like 2.4.1 or like a middle step; only the last number changes, from 9 to 10",
+     "source": "written for the test"
+    },
+    {
+     "id": "k343",
+     "text": "Updating clap v3.2.25 -> v4.5.4",
+     "label": "major",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k344",
+     "text": "Bump sqlalchemy from 2.0.29 to 2.1.0",
+     "label": "minor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k345",
+     "text": "Updated spring-core 6.1.5 to 6.1.6.",
+     "label": "patch",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k346",
+     "text": "-  \"numpy\": \"1.26.4\",\n+  \"numpy\": \"2.0.0\",",
+     "label": "major",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k347",
+     "text": "chore(deps): update dependency vite 5.2.11 -> 5.3.1",
+     "label": "minor",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k348",
+     "text": "Updating puma v6.4.1 -> v6.4.2",
+     "label": "patch",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k349",
+     "text": "chore(deps): update dependency attrs 9.12.4 -> 10.0.0",
+     "label": "major",
+     "difficulty": "ambiguous",
+     "note": "10 has one more digit than 9 and is easy to read as smaller or as a middle number; the first number goes from 9 to 10",
+     "source": "written for the test"
+    },
+    {
+     "id": "k350",
+     "text": "Bump pydantic from 1.10.15 to 2.7.1",
+     "label": "major",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k351",
+     "text": "Updated gson 2.3.9 to 2.4.0.",
+     "label": "minor",
+     "difficulty": "ambiguous",
+     "note": "it looks like one step in the last place (2.3.9 to 2.4.0); the middle number is the one that changes",
+     "source": "written for the test"
+    },
+    {
+     "id": "k352",
+     "text": "chore(deps): update dependency redis 5.0.3 -> 5.0.4",
+     "label": "patch",
+     "difficulty": "easy",
+     "source": "written for the test"
+    }
+   ]
+  },
+  {
+   "id": "language",
+   "instruction": "Which programming language is this code written in?",
+   "labels": [
+    "python",
+    "javascript",
+    "go",
+    "rust",
+    "shell"
+   ],
+   "items": [
+    {
+     "id": "k353",
+     "text": "http.createServer((req, res) => {\n  res.writeHead(200, { 'Content-Type': 'text/plain' });\n  res.end('ok\\n');\n}).listen(8100, '127.0.0.1');",
+     "label": "javascript",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k354",
+     "text": "by_wait = sorted(rows, key=lambda r: (r[\"wait_ms\"], r[\"id\"]), reverse=True)\nslowest = by_wait[:5]",
+     "label": "python",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k355",
+     "text": "fmt.Printf(\"%-12s %6.2f req/s\\n\", name, rate)\nfmt.Fprintln(os.Stderr, \"done\")",
+     "label": "go",
+     "difficulty": "ambiguous",
+     "note": "printf formats look like C, a shell printf or Python's % formatting; fmt.Printf and fmt.Fprintln(os.Stderr, ...) are Go",
+     "source": "written for the test"
+    },
+    {
+     "id": "k356",
+     "text": "version=$(python3 -c 'import sys; print(sys.version_info[0])')\n[ \"$version\" -ge 3 ] || exit 1",
+     "label": "shell",
+     "difficulty": "ambiguous",
+     "note": "the quoted part is a line of Python (import sys; print); the $(...) substitution around it and the [ ... ] || exit 1 test are shell",
+     "source": "written for the test"
+    },
+    {
+     "id": "k357",
+     "text": "@dataclass(frozen=True)\nclass Job:\n    name: str\n    retries: int = 3",
+     "label": "python",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k358",
+     "text": "switch {\ncase code >= 500:\n    return \"server\"\ncase code >= 400:\n    return \"client\"\ndefault:\n    return \"ok\"\n}",
+     "label": "go",
+     "difficulty": "ambiguous",
+     "note": "switch, case and default look like JavaScript; a switch with no value, conditions in the cases and no break is Go",
+     "source": "written for the test"
+    },
+    {
+     "id": "k359",
+     "text": "awk -F, 'NR > 1 { sum[$2] += $3 } END { for (k in sum) printf \"%s %d\\n\", k, sum[k] }' data.csv |\n    sort -k2 -nr | head -5",
+     "label": "shell",
+     "difficulty": "ambiguous",
+     "note": "the braces, `for (k in sum)` and printf look like JavaScript or Go; it is an awk program inside a shell pipeline (awk | sort | head), and shell is the only one of the five that fits",
+     "source": "written for the test"
+    },
+    {
+     "id": "k360",
+     "text": "if __name__ == \"__main__\":\n    args = parser.parse_args()\n    sys.exit(main(args))",
+     "label": "python",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k361",
+     "text": "let (tx, rx) = mpsc::channel();\nthread::spawn(move || {\n    tx.send(fetch(&url)).unwrap();\n});",
+     "label": "rust",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k362",
+     "text": "#[derive(Debug, Clone)]\nstruct Job {\n    name: String,\n    retries: u32,\n}",
+     "label": "rust",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k363",
+     "text": "select {\ncase msg := <-inbox:\n    handle(msg)\ncase <-time.After(5 * time.Second):\n    log.Println(\"idle\")\n}",
+     "label": "go",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k364",
+     "text": "for line in lines {\n    if line.starts_with('#') { continue; }\n    out.push(line.trim().to_string());\n}",
+     "label": "rust",
+     "difficulty": "ambiguous",
+     "note": "`for line in lines` reads like Python; the braces, the semicolons, the character literal '#' and to_string() are Rust",
+     "source": "written for the test"
+    },
+    {
+     "id": "k365",
+     "text": "ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)\ndefer cancel()\nresp, err := client.Do(req.WithContext(ctx))",
+     "label": "go",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k366",
+     "text": "for ((i = 0; i < 5; i++)); do\n    (( total += sizes[i] ))\ndone",
+     "label": "shell",
+     "difficulty": "ambiguous",
+     "note": "the C-style `i = 0; i < 5; i++` looks like JavaScript or Go; the double parentheses and do ... done are bash",
+     "source": "written for the test"
+    },
+    {
+     "id": "k367",
+     "text": "slug = name.trim().toLowerCase()\n  .replace(/[^a-z0-9]+/g, '-')\n  .replace(/^-|-$/g, '');",
+     "label": "javascript",
+     "difficulty": "ambiguous",
+     "note": "no keyword at all, and the method chain could pass for Python; the /.../g regular-expression literals and toLowerCase() are JavaScript",
+     "source": "written for the test"
+    },
+    {
+     "id": "k368",
+     "text": "println!(\"{:<12} {:>6.2} req/s\", name, rate);\neprintln!(\"done\");",
+     "label": "rust",
+     "difficulty": "ambiguous",
+     "note": "println looks like Go's fmt.Println or a print call of another language; the ! of a macro call and the {:<12} format are Rust",
+     "source": "written for the test"
+    },
+    {
+     "id": "k369",
+     "text": "fn sum(xs: &[i64]) -> i64 {\n    xs.iter().sum()\n}",
+     "label": "rust",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k370",
+     "text": "out = subprocess.run([\"df\", \"-k\", \"/var\"], capture_output=True, text=True).stdout\nfree_kb = int(out.splitlines()[-1].split()[3])\nprint(free_kb // 1024, \"MiB free\")",
+     "label": "python",
+     "difficulty": "ambiguous",
+     "note": "it runs the df command and cuts a column out of its output like a shell pipeline; subprocess.run with keyword arguments and the // operator are Python",
+     "source": "written for the test"
+    },
+    {
+     "id": "k371",
+     "text": "let data = std::fs::read_to_string(&path)?;\nlet lines: Vec<&str> = data.lines().filter(|l| !l.is_empty()).collect();",
+     "label": "rust",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k372",
+     "text": "while IFS='=' read -r key value; do\n    [ -n \"$key\" ] && export \"$key=$value\"\ndone < .env",
+     "label": "shell",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k373",
+     "text": "cat > config.json <<EOF\n{ \"port\": ${PORT}, \"host\": \"127.0.0.1\" }\nEOF",
+     "label": "shell",
+     "difficulty": "ambiguous",
+     "note": "the middle line is JSON and ${PORT} looks like a JavaScript template; the here-document (cat > file <<EOF ... EOF) is shell",
+     "source": "written for the test"
+    },
+    {
+     "id": "k374",
+     "text": "const (\n    defaultPort = 8100\n    maxQueue    = 32\n)\n\nvar ErrFull = errors.New(\"queue full\")",
+     "label": "go",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k375",
+     "text": "const MAX_WAIT: Duration = Duration::from_secs(60);\nstatic COUNTER: AtomicU64 = AtomicU64::new(0);",
+     "label": "rust",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k376",
+     "text": "usage() {\n    echo \"usage: $0 [-n] FILE\" >&2\n    exit 2\n}",
+     "label": "shell",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k377",
+     "text": "class Bucket:\n    def __init__(self, rate):\n        self.rate = rate\n        self.tokens = 0.0",
+     "label": "python",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k378",
+     "text": "readonly LOG=/var/log/backup.log\nlog() { printf '%s %s\\n' \"$(date -u +%FT%TZ)\" \"$*\" >> \"$LOG\"; }\nlog \"start\"",
+     "label": "shell",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k379",
+     "text": "module.exports = {\n  light: { parallel: 1, queue: 32 },\n  heavy: { parallel: 1, queue: 4 },\n};",
+     "label": "javascript",
+     "difficulty": "ambiguous",
+     "note": "an object literal alone looks like JSON or a Python dict; the unquoted keys and module.exports are JavaScript",
+     "source": "written for the test"
+    },
+    {
+     "id": "k380",
+     "text": "package main\n\nimport (\n    \"fmt\"\n    \"os\"\n)",
+     "label": "go",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k381",
+     "text": "let file = File::open(&path).map_err(|err| format!(\"open {}: {}\", path.display(), err))?;\nlet reader = BufReader::new(file);",
+     "label": "rust",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k382",
+     "text": "limits = {\n    \"light\": {\"parallel\": 1, \"queue\": 32},\n    \"heavy\": {\"parallel\": 1, \"queue\": 4},\n}\ntotal = sum(v[\"queue\"] for v in limits.values())",
+     "label": "python",
+     "difficulty": "ambiguous",
+     "note": "the braces and quoted keys look like JSON or a JavaScript object; the trailing comma, sum() over a generator and .values() are Python",
+     "source": "written for the test"
+    },
+    {
+     "id": "k383",
+     "text": "use std::collections::HashMap;\n\nlet mut counts: HashMap<String, usize> = HashMap::new();\nfor w in text.split_whitespace() {\n    *counts.entry(w.to_lowercase()).or_insert(0) += 1;\n}",
+     "label": "rust",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k384",
+     "text": "limits := map[string]int{\n    \"light\": 32,\n    \"heavy\": 4,\n}",
+     "label": "go",
+     "difficulty": "ambiguous",
+     "note": "quoted keys in braces look like JSON or a Python dict; := and map[string]int{ are Go",
+     "source": "written for the test"
+    },
+    {
+     "id": "k385",
+     "text": "type Job struct {\n    Name    string `json:\"name\"`\n    Retries int    `json:\"retries\"`\n}",
+     "label": "go",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k386",
+     "text": "try {\n  cfg = JSON.parse(text);\n} catch (err) {\n  throw new Error(`bad config: ${err.message}`);\n}",
+     "label": "javascript",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k387",
+     "text": "with open(path, encoding=\"utf-8\") as f:\n    rows = [line.rstrip(\"\\n\").split(\",\") for line in f if line.strip()]",
+     "label": "python",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k388",
+     "text": "for (const [name, count] of Object.entries(counts)) {\n  if (count > 1) console.log(`${name}: ${count}`);\n}",
+     "label": "javascript",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k389",
+     "text": "git diff --name-only origin/dev... | grep -E '\\.(py|cjs)$' | xargs -r wc -l\ntest -s report.txt && cp report.txt /var/tmp/",
+     "label": "shell",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k390",
+     "text": "async def fetch(session, url):\n    async with session.get(url, timeout=10) as resp:\n        return await resp.json()",
+     "label": "python",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k391",
+     "text": "import { readFile } from 'node:fs/promises';\n\nconst text = await readFile(new URL('./data.json', import.meta.url), 'utf8');",
+     "label": "javascript",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k392",
+     "text": "for i := 0; i < len(lines); i++ {\n    if strings.HasPrefix(lines[i], \"#\") {\n        continue\n    }\n    out = append(out, strings.TrimSpace(lines[i]))\n}",
+     "label": "go",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k393",
+     "text": "async function fetchStatus(url) {\n  const res = await fetch(url, { signal: AbortSignal.timeout(5000) });\n  return res.ok ? res.json() : null;\n}",
+     "label": "javascript",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k394",
+     "text": "data, err := os.ReadFile(path)\nif err != nil {\n    return nil, fmt.Errorf(\"read %s: %w\", path, err)\n}",
+     "label": "go",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k395",
+     "text": "x, y = y, x+y\nif x%2 == 0 {\n    total += x\n}",
+     "label": "go",
+     "difficulty": "ambiguous",
+     "note": "no keyword but if, and the first line is also valid Python; an if with braces and no parentheses rules Python and JavaScript out, and Rust has no such tuple assignment without parentheses",
+     "source": "written for the test"
+    },
+    {
+     "id": "k396",
+     "text": "import re\n\nWORD = re.compile(r\"[a-z]+\")\ncounts = {}\nfor w in WORD.findall(text.lower()):\n    counts[w] = counts.get(w, 0) + 1",
+     "label": "python",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k397",
+     "text": "let retries = 0;\nwhile (retries < 3 && !done) {\n  done = tryOnce();\n  retries += 1;\n}",
+     "label": "javascript",
+     "difficulty": "ambiguous",
+     "note": "let, braces and semicolons also fit Rust; there `retries` would need `let mut` and the condition would stand without parentheses, and tryOnce is camelCase: JavaScript",
+     "source": "written for the test"
+    },
+    {
+     "id": "k398",
+     "text": "try:\n    port = int(os.environ.get(\"PORT\", \"8100\"))\nexcept ValueError as err:\n    raise SystemExit(f\"bad port: {err}\")",
+     "label": "python",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k399",
+     "text": "if ! command -v jq >/dev/null 2>&1; then\n    echo \"jq is required\" >&2\n    exit 1\nfi",
+     "label": "shell",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k400",
+     "text": "func Sum(xs []int) int {\n    total := 0\n    for _, x := range xs {\n        total += x\n    }\n    return total\n}",
+     "label": "go",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k401",
+     "text": "type Store interface {\n    Get(key string) ([]byte, bool)\n    Put(key string, value []byte)\n}",
+     "label": "go",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k402",
+     "text": "const { spawn } = require('child_process');\nconst child = spawn('git', ['status', '--short'], { stdio: 'inherit' });\nchild.on('exit', (code) => process.exit(code));",
+     "label": "javascript",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k403",
+     "text": "match code {\n    200..=299 => \"ok\",\n    400..=499 => \"client\",\n    500..=599 => \"server\",\n    _ => \"other\",\n}",
+     "label": "rust",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k404",
+     "text": "export default function debounce(fn, ms) {\n  let timer;\n  return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };\n}",
+     "label": "javascript",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k405",
+     "text": "var fs = require('fs');\nvar lines = fs.readFileSync(file, 'utf8').split('\\n').filter(Boolean);",
+     "label": "javascript",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k406",
+     "text": "class Bucket {\n  constructor(rate) { this.rate = rate; this.tokens = 0; }\n  take(n = 1) { if (this.tokens < n) return false; this.tokens -= n; return true; }\n}",
+     "label": "javascript",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k407",
+     "text": "function join_by {\n    local IFS=\"$1\"\n    shift\n    echo \"$*\"\n}",
+     "label": "shell",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k408",
+     "text": "document.querySelectorAll('button[data-id]').forEach((btn) => {\n  btn.addEventListener('click', () => select(btn.dataset.id));\n});",
+     "label": "javascript",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k409",
+     "text": "let limits = Limits { parallel: 1, queue: 32, ..Default::default() };\nlet total = limits.queue + extra.queue;",
+     "label": "rust",
+     "difficulty": "ambiguous",
+     "note": "let with unquoted keys in braces looks like a JavaScript object; the type name before the braces and ..Default::default() are Rust",
+     "source": "written for the test"
+    },
+    {
+     "id": "k410",
+     "text": "const cmd = `tar -czf ${out} -C ${dir} .`;\nexecFileSync('sh', ['-c', cmd]);",
+     "label": "javascript",
+     "difficulty": "ambiguous",
+     "note": "the tar command line and the ${...} expansions look like a shell script; the backtick template assigned with const and the call execFileSync(...) are JavaScript",
+     "source": "written for the test"
+    },
+    {
+     "id": "k411",
+     "text": "func (b *Bucket) Take(n int) bool {\n    b.mu.Lock()\n    defer b.mu.Unlock()\n    if b.tokens < n {\n        return false\n    }\n    b.tokens -= n\n    return true\n}",
+     "label": "go",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k412",
+     "text": "pub enum Level {\n    Debug,\n    Info,\n    Warn,\n    Error(String),\n}",
+     "label": "rust",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k413",
+     "text": "let mut retries = 0;\nwhile retries < 3 && !done {\n    done = try_once();\n    retries += 1;\n}",
+     "label": "rust",
+     "difficulty": "ambiguous",
+     "note": "let, braces and semicolons look like JavaScript; `let mut` and a while condition without parentheses are Rust",
+     "source": "written for the test"
+    },
+    {
+     "id": "k414",
+     "text": "grep -c ' 500 ' access.log | while read -r n; do\n    echo \"server errors: $n\"\ndone",
+     "label": "shell",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k415",
+     "text": "count=$(find . -name '*.py' -newer stamp | wc -l)\nprintf '%d files changed\\n' \"$count\"",
+     "label": "shell",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k416",
+     "text": "squares = {n: n * n for n in range(10) if n % 2 == 0}\nassert squares[4] == 16",
+     "label": "python",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k417",
+     "text": "go func() {\n    defer wg.Done()\n    results <- fetch(url)\n}()",
+     "label": "go",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k418",
+     "text": "from pathlib import Path\n\nfor p in sorted(Path(\"logs\").glob(\"*.log\")):\n    print(p.name, p.stat().st_size)",
+     "label": "python",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k419",
+     "text": "def percentile(values: list[float], q: float) -> float:\n    ordered = sorted(values)\n    return ordered[min(len(ordered) - 1, int(q * len(ordered)))]",
+     "label": "python",
+     "difficulty": "ambiguous",
+     "note": "the type annotations and the -> return type look like Rust or TypeScript; def, the colon and the indented body without braces are Python",
+     "source": "written for the test"
+    },
+    {
+     "id": "k420",
+     "text": "def chunked(items, size):\n    for i in range(0, len(items), size):\n        yield items[i:i + size]",
+     "label": "python",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k421",
+     "text": "let results = await Promise.all(urls.map((u) => fetch(u).then((r) => r.status)));\nlet failed = results.filter((s) => s >= 500).length;",
+     "label": "javascript",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k422",
+     "text": "if let Some(port) = env::var(\"PORT\").ok().and_then(|p| p.parse::<u16>().ok()) {\n    cfg.port = port;\n}",
+     "label": "rust",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k423",
+     "text": "trait Store {\n    fn get(&self, key: &str) -> Option<Vec<u8>>;\n    fn put(&mut self, key: &str, value: Vec<u8>);\n}",
+     "label": "rust",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k424",
+     "text": "case \"$1\" in\n    start) systemctl start axiworker-llm ;;\n    stop)  systemctl stop axiworker-llm ;;\n    *)     echo \"unknown: $1\" >&2; exit 2 ;;\nesac",
+     "label": "shell",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k425",
+     "text": "impl Bucket {\n    pub fn take(&mut self, n: u64) -> bool {\n        if self.tokens < n { return false; }\n        self.tokens -= n;\n        true\n    }\n}",
+     "label": "rust",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k426",
+     "text": "tmp=$(mktemp -d)\ntrap 'rm -rf \"$tmp\"' EXIT\ntar -xzf \"$1\" -C \"$tmp\"",
+     "label": "shell",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k427",
+     "text": "function median(xs) {\n  let s = [...xs].sort((a, b) => a - b);\n  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;\n}",
+     "label": "javascript",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k428",
+     "text": "x, y = y, x + y\ntotal += x if x % 2 else 0",
+     "label": "python",
+     "difficulty": "ambiguous",
+     "note": "no keyword of any language, and the first line is also valid Go; the conditional expression `x if ... else 0` exists only in Python among the five",
+     "source": "written for the test"
+    },
+    {
+     "id": "k429",
+     "text": "if [ -z \"${PORT:-}\" ]; then\n    PORT=8100\nfi",
+     "label": "shell",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k430",
+     "text": "#!/bin/sh\nset -eu\nfor f in /var/log/app/*.log; do\n    gzip -9 \"$f\"\ndone",
+     "label": "shell",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k431",
+     "text": "http.HandleFunc(\"/healthz\", func(w http.ResponseWriter, r *http.Request) {\n    w.WriteHeader(http.StatusOK)\n})\nlog.Fatal(http.ListenAndServe(\"127.0.0.1:8100\", nil))",
+     "label": "go",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k432",
+     "text": "payload = json.dumps({\"model\": name, \"stream\": False, \"max_tokens\": 220})\nheaders = {\"Content-Type\": \"application/json\"}",
+     "label": "python",
+     "difficulty": "easy",
+     "source": "written for the test"
+    }
+   ]
+  },
+  {
+   "id": "http-status",
+   "instruction": "This is one line of an access log. What kind of response did the request get?",
+   "labels": [
+    "success",
+    "redirect",
+    "client error",
+    "server error"
+   ],
+   "items": [
+    {
+     "id": "k433",
+     "text": "ts=2026-03-21T16:07:30Z method=POST path=/hooks/deploy status=504 bytes=0 dur_ms=60000 upstream=127.0.0.1:8000 client=203.0.113.99",
+     "label": "server error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k434",
+     "text": "198.51.100.5 - - [16/Mar/2026:21:11:13 +0000] \"POST /api/v1/payments HTTP/1.1\" 501 0 \"-\" \"Go-http-client/2.0\"",
+     "label": "server error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k435",
+     "text": "ts=2026-03-16T04:21:13Z method=GET path=/assets/app.js status=200 bytes=404 dur_ms=2 cache=HIT client=203.0.113.77",
+     "label": "success",
+     "difficulty": "ambiguous",
+     "note": "the size is 404 bytes; status=200",
+     "source": "written for the test"
+    },
+    {
+     "id": "k436",
+     "text": "{\"time\":\"2026-03-05T03:07:00Z\",\"remote\":\"192.0.2.90\",\"request\":\"GET /download/latest HTTP/1.1\",\"status\":302,\"size\":0,\"duration_ms\":4,\"upstream\":\"-\"}",
+     "label": "redirect",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k437",
+     "text": "ts=2026-03-13T23:10:29Z method=GET path=/v1/files/88 status=502 bytes=166 dur_ms=7 upstream=127.0.0.1:8300 client=192.0.2.240",
+     "label": "server error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k438",
+     "text": "{\"ts\":\"2026-03-27T02:01:55Z\",\"method\":\"POST\",\"path\":\"/v1/chat/completions\",\"status\":503,\"bytes\":58,\"duration_ms\":2}",
+     "label": "server error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k439",
+     "text": "ts=2026-03-09T19:09:40Z method=GET path=/img/logo.png status=304 bytes=0 dur_ms=0 cache=REVALIDATED client=203.0.113.18",
+     "label": "redirect",
+     "difficulty": "ambiguous",
+     "note": "304 Not Modified is not a redirect to another place, and the cache answered, so success could be argued; the code is in the 3xx class, for which redirect is the only label",
+     "source": "written for the test"
+    },
+    {
+     "id": "k440",
+     "text": "{\"ts\":\"2026-03-14T18:17:44Z\",\"method\":\"POST\",\"path\":\"/v1/chat/completions\",\"status\":200,\"bytes\":912,\"duration_ms\":1840}",
+     "label": "success",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k441",
+     "text": "198.51.100.23 - - [23/Mar/2026:22:04:40 +0000] \"GET /health/200 HTTP/1.1\" 503 404 \"-\" \"kube-probe/1.30\"",
+     "label": "server error",
+     "difficulty": "ambiguous",
+     "note": "the path says 200 and the size is 404 bytes; the status, right after the quoted request, is 503",
+     "source": "written for the test"
+    },
+    {
+     "id": "k442",
+     "text": "Mar 23 21:03:40 lb1 haproxy[2211]: 203.0.113.9:52200 [23/Mar/2026:21:03:40.250] api~ backend/srv2 0/0/1/200/201 404 212 - - ---- 9/9/1/1/0 0/0 \"GET /api/items/9000 HTTP/1.1\"",
+     "label": "client error",
+     "difficulty": "ambiguous",
+     "note": "the timers end in 200/201 (milliseconds); the status is the next field, 404",
+     "source": "written for the test"
+    },
+    {
+     "id": "k443",
+     "text": "ts=2026-03-02T20:10:05Z method=POST path=/v1/embeddings status=400 bytes=73 dur_ms=2 upstream=- client=192.0.2.31",
+     "label": "client error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k444",
+     "text": "http 2026-03-23T00:06:14.870031Z app/web-lb/5c1d 203.0.113.64:39844 - -1 -1 -1 301 - 404 500 \"GET http://example.com:80/pricing HTTP/1.1\" \"Mozilla/5.0\" - -",
+     "label": "redirect",
+     "difficulty": "ambiguous",
+     "note": "404 and 500 are the bytes received and sent; the status of the load balancer, after the three timers, is 301 (no target was asked)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k445",
+     "text": "Mar 16 10:10:50 lb2 haproxy[2213]: 192.0.2.88:40555 [16/Mar/2026:10:10:50.633] web~ app/srv1 0/0/0/3/3 410 142 - - ---- 4/4/0/0/0 0/0 \"GET /v1/legacy HTTP/1.1\"",
+     "label": "client error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k446",
+     "text": "http 2026-03-23T00:20:55.301122Z app/web-lb/5c1d 198.51.100.40:44121 192.0.2.10:8080 0.001 0.018 0.000 200 200 312 2048 \"GET http://app.example.com:80/dashboard HTTP/1.1\" \"Mozilla/5.0\" - -",
+     "label": "success",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k447",
+     "text": "203.0.113.7 - - [07/Mar/2026:04:01:10 +0000] \"GET /api/v1/jobs HTTP/1.1\" 502 157 \"-\" \"curl/8.5.0\"",
+     "label": "server error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k448",
+     "text": "192.0.2.200 - - [20/Mar/2026:01:26:41 +0000] \"GET /metrics HTTP/1.1\" 200 15322 \"-\" \"Prometheus/3.1.0\"",
+     "label": "success",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k449",
+     "text": "ts=2026-03-15T01:12:03Z method=GET path=/oauth/authorize status=302 bytes=0 dur_ms=9 upstream=127.0.0.1:8200 client=192.0.2.240",
+     "label": "redirect",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k450",
+     "text": "198.51.100.23 - - [09/Mar/2026:05:16:02 +0000] \"GET /errors/404.html HTTP/1.1\" 200 500 \"https://www.example.com/\" \"Mozilla/5.0 (X11; Linux x86_64)\"",
+     "label": "success",
+     "difficulty": "ambiguous",
+     "note": "the path holds 404 and the size is 500 bytes; the status, right after the quoted request, is 200",
+     "source": "written for the test"
+    },
+    {
+     "id": "k451",
+     "text": "[2026-03-26T18:19:40.118Z] \"GET /api/users/1287 HTTP/1.1\" 200 - 0 1432 23 21 \"203.0.113.5\" \"okhttp/4.12.0\" \"b6a1f0c2\" \"api.example.com\" \"127.0.0.1:9000\"",
+     "label": "success",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k452",
+     "text": "ts=2026-03-24T09:18:01Z method=PUT path=/buckets/reports/q1.csv status=201 bytes=0 dur_ms=47 upstream=127.0.0.1:9000 client=198.51.100.7",
+     "label": "success",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k453",
+     "text": "203.0.113.150 - - [19/Mar/2026:00:09:22 +0000] \"GET /.env HTTP/1.1\" 403 548",
+     "label": "client error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k454",
+     "text": "ts=2026-03-23T02:02:20Z method=GET path=/v1/models status=401 bytes=42 dur_ms=1 upstream=- client=198.51.100.7",
+     "label": "client error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k455",
+     "text": "Mar  9 13:09:47 lb2 haproxy[2213]: 192.0.2.88:41009 [09/Mar/2026:13:09:47.318] web~ app/<NOSRV> 0/-1/-1/-1/404 503 217 - - sC-- 22/22/0/0/0 0/0 \"GET /app HTTP/1.1\"",
+     "label": "server error",
+     "difficulty": "ambiguous",
+     "note": "the timers end in 404 (milliseconds in all); the status is the next field, 503",
+     "source": "written for the test"
+    },
+    {
+     "id": "k456",
+     "text": "198.51.100.5 - - [20/Mar/2026:05:11:19 +0000] \"GET /wiki/Main_Page HTTP/1.1\" 308 0 \"-\" \"Go-http-client/2.0\"",
+     "label": "redirect",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k457",
+     "text": "203.0.113.201 - - [05/Mar/2026:07:09:04 +0000] \"GET /cgi-bin/report.cgi HTTP/1.0\" 500 613",
+     "label": "server error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k458",
+     "text": "192.0.2.14 - bob [15/Mar/2026:00:03:01 +0000] \"DELETE /api/v1/keys/17 HTTP/1.1\" 403 19",
+     "label": "client error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k459",
+     "text": "{\"ts\":\"2026-03-06T03:01:48Z\",\"method\":\"POST\",\"path\":\"/v1/chat/completions\",\"status\":429,\"bytes\":61,\"duration_ms\":0}",
+     "label": "client error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k460",
+     "text": "198.51.100.9 - - [12/Mar/2026:05:23:50 +0000] \"POST /webhooks/ci HTTP/1.1\" 202 27 \"-\" \"ci-hook/2.4\" 1532",
+     "label": "success",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k461",
+     "text": "192.0.2.14 - deploy [02/Mar/2026:07:20:11 +0000] \"DELETE /api/v1/keys/17 HTTP/1.1\" 204 0",
+     "label": "success",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k462",
+     "text": "{\"level\":\"warn\",\"msg\":\"request\",\"method\":\"GET\",\"uri\":\"/api/v1/jobs?limit=abc\",\"status\":400,\"latency\":\"0.3ms\",\"request_id\":\"req-22c0\"}",
+     "label": "client error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k463",
+     "text": "192.0.2.14 - - [07/Mar/2026:01:08:22 +0000] \"GET /blog/hello-world HTTP/1.1\" 301 178 \"https://www.example.com/blog?page=2\" \"Mozilla/5.0 (Windows NT)\"",
+     "label": "redirect",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k464",
+     "text": "192.0.2.200 - - [15/Mar/2026:19:08:16 +0000] \"GET /search?q=slots HTTP/1.1\" 500 2137 \"https://www.example.com/\" \"Mozilla/5.0 (X11; Linux x86_64)\"",
+     "label": "server error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k465",
+     "text": "203.0.113.120 - - [06/Mar/2026:23:22:27 +0000] \"HEAD /releases/v0.3.1.tar.gz HTTP/1.1\" 200 0 \"-\" \"Wget/1.21.4\"",
+     "label": "success",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k466",
+     "text": "ts=2026-03-24T19:25:02Z method=OPTIONS path=/v1/embeddings status=204 bytes=0 dur_ms=1 origin=https://app.example.com client=198.51.100.3",
+     "label": "success",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k467",
+     "text": "203.0.113.7 - - [11/Mar/2026:12:01:10 +0000] \"GET /wp-login.php HTTP/1.1\" 404 153 \"-\" \"Mozilla/5.0 (compatible)\"",
+     "label": "client error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k468",
+     "text": "203.0.113.201 - - [10/Mar/2026:10:09:05 +0000] \"GET /index.php?id=7 HTTP/1.0\" 302 211",
+     "label": "redirect",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k469",
+     "text": "198.51.100.23 - - [17/Mar/2026:12:04:15 +0000] \"GET /status/200 HTTP/1.1\" 404 200 \"-\" \"curl/8.5.0\"",
+     "label": "client error",
+     "difficulty": "ambiguous",
+     "note": "the path and the size both say 200; the status, right after the quoted request, is 404",
+     "source": "written for the test"
+    },
+    {
+     "id": "k470",
+     "text": "203.0.113.7 - - [05/Mar/2026:18:02:10 +0000] \"GET /docs HTTP/1.1\" 301 169 \"-\" \"curl/8.5.0\"",
+     "label": "redirect",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k471",
+     "text": "192.0.2.200 - - [15/Mar/2026:17:08:00 +0000] \"PROPFIND / HTTP/1.1\" 405 157 \"-\" \"davclient/1.0\"",
+     "label": "client error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k472",
+     "text": "ts=2026-03-08T02:03:51Z method=GET path=/old/status/200 status=301 bytes=200 dur_ms=1 client=192.0.2.31",
+     "label": "redirect",
+     "difficulty": "ambiguous",
+     "note": "the path ends in 200 and the size is 200 bytes; status=301",
+     "source": "written for the test"
+    },
+    {
+     "id": "k473",
+     "text": "198.51.100.77 - - [25/Mar/2026:15:05:02 +0000] \"GET /static/site.css HTTP/1.1\" 304 0 \"https://www.example.com/\" \"Mozilla/5.0 (Macintosh)\"",
+     "label": "redirect",
+     "difficulty": "ambiguous",
+     "note": "304 Not Modified sends the client nowhere, so success could be argued; it is a 3xx code, the class HTTP calls redirection, and of the four labels only redirect stands for 3xx",
+     "source": "written for the test"
+    },
+    {
+     "id": "k474",
+     "text": "{\"time\":\"2026-03-06T13:05:21Z\",\"remote\":\"192.0.2.61\",\"request\":\"GET /api/items HTTP/1.1\",\"status\":500,\"size\":301,\"duration_ms\":200,\"upstream\":\"127.0.0.1:4040\"}",
+     "label": "server error",
+     "difficulty": "ambiguous",
+     "note": "the size is 301 bytes, the duration 200 ms and the upstream port 4040; the status field is 500",
+     "source": "written for the test"
+    },
+    {
+     "id": "k475",
+     "text": "Mar 19 08:18:30 lb1 haproxy[2211]: 203.0.113.9:51712 [19/Mar/2026:08:18:30.412] web~ app/srv2 0/0/1/42/43 200 1532 - - ---- 12/12/3/1/0 0/0 \"GET /api/items?page=3 HTTP/1.1\"",
+     "label": "success",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k476",
+     "text": "[2026-03-04T04:05:44.019Z] \"POST /upload HTTP/1.1\" 413 - 0 17 0 - \"203.0.113.5\" \"curl/8.5.0\" \"9be01c77\" \"files.example.com\" \"-\"",
+     "label": "client error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k477",
+     "text": "{\"ts\":\"2026-03-25T08:08:39Z\",\"method\":\"GET\",\"path\":\"/api/orders/5021\",\"status\":404,\"bytes\":34,\"duration_ms\":502}",
+     "label": "client error",
+     "difficulty": "ambiguous",
+     "note": "the order id is 5021 and the duration 502 ms; the status field is 404",
+     "source": "written for the test"
+    },
+    {
+     "id": "k478",
+     "text": "{\"ts\":\"2026-03-11T23:03:09Z\",\"method\":\"GET\",\"path\":\"/\",\"status\":308,\"bytes\":0,\"duration_ms\":1,\"location\":\"https://www.example.com/\"}",
+     "label": "redirect",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k479",
+     "text": "198.51.100.23 - alice [03/Mar/2026:13:02:44 +0000] \"POST /login HTTP/1.1\" 302 0",
+     "label": "redirect",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k480",
+     "text": "http 2026-03-25T02:06:48.640917Z app/web-lb/5c1d 198.51.100.40:45002 192.0.2.10:8080 0.000 -1 -1 502 - 204 302 \"GET http://app.example.com:80/cart HTTP/1.1\" \"Mozilla/5.0\" - -",
+     "label": "server error",
+     "difficulty": "ambiguous",
+     "note": "204 and 302 are the bytes received and sent; the status of the load balancer, after the three timers, is 502, and the target gave none",
+     "source": "written for the test"
+    },
+    {
+     "id": "k481",
+     "text": "{\"time\":\"2026-03-09T00:05:02Z\",\"remote\":\"192.0.2.61\",\"request\":\"PUT /api/profile HTTP/1.1\",\"status\":422,\"size\":88,\"duration_ms\":6,\"upstream\":\"127.0.0.1:8000\"}",
+     "label": "client error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k482",
+     "text": "[2026-03-06T17:05:37.552Z] \"GET /v1 HTTP/2\" 307 - 0 0 1 0 \"192.0.2.5\" \"python-requests/2.32.3\" \"c41d99aa\" \"api.example.com\" \"-\"",
+     "label": "redirect",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k483",
+     "text": "Mar 26 03:03:58 lb1 haproxy[2211]: 203.0.113.9:52871 [26/Mar/2026:03:03:58.004] api~ backend/srv2 0/0/1/30000/30001 504 194 - - sH-- 14/14/6/3/0 0/0 \"GET /api/report HTTP/1.1\"",
+     "label": "server error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k484",
+     "text": "[2026-03-22T22:06:02.777Z] \"GET /checkout HTTP/1.1\" 503 UF 0 91 3 - \"203.0.113.5\" \"Mozilla/5.0\" \"d02a6e11\" \"shop.example.com\" \"127.0.0.1:9100\"",
+     "label": "server error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k485",
+     "text": "{\"level\":\"info\",\"msg\":\"request\",\"method\":\"PATCH\",\"uri\":\"/api/settings\",\"status\":200,\"latency\":\"12.4ms\",\"request_id\":\"req-7f3a\"}",
+     "label": "success",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k486",
+     "text": "192.0.2.14 - carol [25/Mar/2026:21:03:12 +0000] \"POST /api/import HTTP/1.1\" 500 0",
+     "label": "server error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k487",
+     "text": "http 2026-03-04T14:06:30.118204Z app/web-lb/5c1d 198.51.100.40:44390 192.0.2.10:8080 0.000 0.003 0.000 400 400 120 96 \"GET http://app.example.com:80/search?q=%ZZ HTTP/1.1\" \"Mozilla/5.0\" - -",
+     "label": "client error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k488",
+     "text": "ts=2026-03-06T22:07:45Z method=POST path=/forms/contact status=303 bytes=0 dur_ms=38 upstream=127.0.0.1:8000 client=198.51.100.150",
+     "label": "redirect",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k489",
+     "text": "ts=2026-03-24T01:02:31Z method=GET path=/v1/models status=500 bytes=21 dur_ms=4 upstream=127.0.0.1:8100 client=198.51.100.7",
+     "label": "server error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k490",
+     "text": "Mar 25 11:04:20 lb1 haproxy[2211]: 203.0.113.9:51990 [25/Mar/2026:11:04:20.090] web~ app/srv1 0/0/0/2/2 302 318 - - ---- 5/5/0/0/0 0/0 \"GET /account HTTP/1.1\"",
+     "label": "redirect",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k491",
+     "text": "ts=2026-03-25T12:07:11Z method=GET path=/reports/annual.pdf status=499 bytes=0 dur_ms=30012 upstream=127.0.0.1:8000 client=203.0.113.99",
+     "label": "client error",
+     "difficulty": "ambiguous",
+     "note": "499 is nginx's own code for a client that closed the connection, here after 30 seconds of waiting for the upstream, so a server problem could be argued; the code is in the 4xx class: client error",
+     "source": "written for the test"
+    },
+    {
+     "id": "k492",
+     "text": "203.0.113.7 - - [14/Mar/2026:10:15:32 +0000] \"GET /api/v1/jobs HTTP/1.1\" 200 1843 \"-\" \"curl/8.5.0\"",
+     "label": "success",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k493",
+     "text": "{\"time\":\"2026-03-14T23:19:05Z\",\"remote\":\"192.0.2.61\",\"request\":\"GET /export HTTP/1.1\",\"status\":206,\"size\":4096,\"duration_ms\":503,\"upstream\":\"127.0.0.1:5000\"}",
+     "label": "success",
+     "difficulty": "ambiguous",
+     "note": "the duration is 503 ms and the upstream port is 5000; the status field is 206",
+     "source": "written for the test"
+    },
+    {
+     "id": "k494",
+     "text": "Mar  2 19:10:33 lb2 haproxy[2213]: 198.51.100.61:44810 [02/Mar/2026:19:10:33.701] web~ web/<NOSRV> 0/-1/-1/-1/0 301 97 - - LR-- 3/3/0/0/0 0/0 \"GET /shop HTTP/1.1\"",
+     "label": "redirect",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k495",
+     "text": "{\"level\":\"error\",\"msg\":\"request\",\"method\":\"GET\",\"uri\":\"/api/v2/users\",\"status\":507,\"latency\":\"3.1ms\",\"request_id\":\"req-91bd\"}",
+     "label": "server error",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k496",
+     "text": "Mar 10 20:24:18 lb2 haproxy[2213]: 192.0.2.88:40312 [10/Mar/2026:20:24:18.007] api~ backend/srv1 0/0/2/301/303 200 5120 - - ---- 8/8/2/1/0 0/0 \"GET /api/search?q=timeout HTTP/1.1\"",
+     "label": "success",
+     "difficulty": "ambiguous",
+     "note": "the timers end in 301/303 (milliseconds); the status is the next field, 200",
+     "source": "written for the test"
+    }
+   ]
+  },
+  {
+   "id": "review-comment",
+   "instruction": "This is a comment from a code review. What is the reviewer doing?",
+   "labels": [
+    "blocking problem",
+    "style nit",
+    "question",
+    "approval"
+   ],
+   "items": [
+    {
+     "id": "k497",
+     "text": "Where does `slots` come from when the unit is started without the config file?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k498",
+     "text": "This fixes the problem I reported; confirmed on my machine with the file that used to fail. Thank you!",
+     "label": "approval",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k499",
+     "text": "This comment says what the line does, not why. I would drop it, or say where the 30 second limit comes from.",
+     "label": "style nit",
+     "difficulty": "ambiguous",
+     "note": "question can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k500",
+     "text": "Looks good overall, but the timeout on line 40 is in milliseconds and the caller passes seconds, so every request now waits 1000 times too long. Happy to approve once that is fixed.",
+     "label": "blocking problem",
+     "difficulty": "ambiguous",
+     "note": "friendly, and it promises an approval, but the approval is withheld for a real bug: a blocking problem, not an approval",
+     "source": "written for the test"
+    },
+    {
+     "id": "k501",
+     "text": "The log message starts with a capital letter and ends with a full stop; the others in this file do neither.",
+     "label": "style nit",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k502",
+     "text": "Typo in the docstring: 'recieve'. And the summary line should end with a full stop like the others.",
+     "label": "style nit",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k503",
+     "text": "LGTM, thanks for the quick turnaround on this one.",
+     "label": "approval",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k504",
+     "text": "I need to know who else calls this function, so that I review the right call sites.",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k505",
+     "text": "Is `fetch_all` the name we use elsewhere for this, or is it `list_all`? I have seen both.",
+     "label": "question",
+     "difficulty": "ambiguous",
+     "note": "about naming, so a style nit could be argued, but the reviewer asks which convention holds and asks for no change: a question",
+     "source": "written for the test"
+    },
+    {
+     "id": "k506",
+     "text": "Out of curiosity: did you measure this against the old implementation? Numbers would be nice to have in the PR text.",
+     "label": "question",
+     "difficulty": "ambiguous",
+     "note": "style nit can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k507",
+     "text": "I ran it on my machine against the staging data and it does what the description says. Good to merge from my side.",
+     "label": "approval",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k508",
+     "text": "The test passes only because the mock returns the same object twice. With the real client the second call raises, and this path crashes.",
+     "label": "blocking problem",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k509",
+     "text": "Small thing, but `<=` should be `<` here: with a full queue this accepts one request too many and the model gets more requests than it has slots.",
+     "label": "blocking problem",
+     "difficulty": "ambiguous",
+     "note": "introduced as a small thing like a nit, but the wrong operator changes the behaviour and breaks a limit; that is more than style",
+     "source": "written for the test"
+    },
+    {
+     "id": "k510",
+     "text": "Tell me more about the failure you saw before this change; was it the timeout or the 502.",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k511",
+     "text": "Off by one: `range(1, n)` skips the last chunk, so the tail of every file is never scanned. How did the tests miss that?",
+     "label": "blocking problem",
+     "difficulty": "ambiguous",
+     "note": "question can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k512",
+     "text": "Works for me. Did you mean to leave the debug flag in the example config? Either way is fine, approving.",
+     "label": "approval",
+     "difficulty": "ambiguous",
+     "note": "it holds a question, but the reviewer approves and says that either answer is fine: an approval",
+     "source": "written for the test"
+    },
+    {
+     "id": "k513",
+     "text": "`retries` is never reset after a success, so the third failure in the life of the process kills the worker. The attached test shows it.",
+     "label": "blocking problem",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k514",
+     "text": "Which Python versions do we still support? I am asking because of the `match` statement on line 52.",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k515",
+     "text": "Could we use an f-string here like in the rest of the file? Not important.",
+     "label": "style nit",
+     "difficulty": "ambiguous",
+     "note": "a question in form, but it proposes a formatting change and calls it unimportant: a style nit, not a request for information",
+     "source": "written for the test"
+    },
+    {
+     "id": "k516",
+     "text": "Approved. The tests cover the cases I was worried about.",
+     "label": "approval",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k517",
+     "text": "This works, but the double negative `if not is_disabled` is hard to read. `if enabled` would say the same.",
+     "label": "style nit",
+     "difficulty": "ambiguous",
+     "note": "'this works' sounds like an approval and 'hard to read' like a problem; it is a wording preference with no change of behaviour: a style nit",
+     "source": "written for the test"
+    },
+    {
+     "id": "k518",
+     "text": "The new query has no tenant filter: any user can read every customer's invoices through this endpoint.",
+     "label": "blocking problem",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k519",
+     "text": "Read through all three commits and have nothing to add. I will merge when CI is green.",
+     "label": "approval",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k520",
+     "text": "+1. No concerns, and the changelog line is there too.",
+     "label": "approval",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k521",
+     "text": "The retry loop has no back-off and no cap. If the upstream is down this hammers it for ever and never returns to the caller.",
+     "label": "blocking problem",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k522",
+     "text": "Nice cleanup, this is much easier to follow than before. Ship it.",
+     "label": "approval",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k523",
+     "text": "How long does the new test take on the CI runners? The suite is already close to the ten minute limit.",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k524",
+     "text": "Why 4096 here? Is that the context of the test server or a cap we chose?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k525",
+     "text": "I would like to understand how the second pass differs from the first. A sentence in the PR description would help me.",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k526",
+     "text": "We usually name a test after the behaviour (`test_full_queue_answers_429`), not `test_case_3`.",
+     "label": "style nit",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k527",
+     "text": "This releases the lock before the counter is written, so two workers can take the same job. It must be fixed before we merge.",
+     "label": "blocking problem",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k528",
+     "text": "I would have named a few things differently, but that is taste. Go ahead and merge.",
+     "label": "approval",
+     "difficulty": "ambiguous",
+     "note": "it hints at naming objections, but waives them as taste and gives the go-ahead: an approval, not a style nit",
+     "source": "written for the test"
+    },
+    {
+     "id": "k529",
+     "text": "Trailing whitespace on lines 14 and 31, and the file does not end with a newline.",
+     "label": "style nit",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k530",
+     "text": "This compares the API key with `==`. It must be a constant-time comparison; the same thing was fixed in the gateway last month.",
+     "label": "blocking problem",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k531",
+     "text": "The migration drops `wait_ms` before the backfill has copied it. On production data the column is lost for good.",
+     "label": "blocking problem",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k532",
+     "text": "Small diff, clear description, tests included: what is not to like? I wish every pull request looked like this.",
+     "label": "approval",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k533",
+     "text": "Prefer an early return over the nested `if`/`else` here; the function then reads from top to bottom.",
+     "label": "style nit",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k534",
+     "text": "The token is written to the log on line 88. That line must go before this lands anywhere.",
+     "label": "blocking problem",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k535",
+     "text": "Why is this called `data2`? The name hides that it is the filtered list.",
+     "label": "style nit",
+     "difficulty": "ambiguous",
+     "note": "a question in form, but a rhetorical one: the reviewer objects to the name and says what it hides. A naming nit, not a request for information",
+     "source": "written for the test"
+    },
+    {
+     "id": "k536",
+     "text": "Constant names are upper case in this module: `max_wait` should be `MAX_WAIT`.",
+     "label": "style nit",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k537",
+     "text": "Unbounded read: `resp.read()` on a response of any size will use up the memory on a large upload. This needs a limit.",
+     "label": "blocking problem",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k538",
+     "text": "I could not tell from the diff whether this path runs in CI as well or only in the nightly job.",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k539",
+     "text": "The imports are not sorted: standard library first, then third party, then our own modules, as in the other files.",
+     "label": "style nit",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k540",
+     "text": "I do not know this library. Is `close()` safe to call twice, or do we need the guard?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k541",
+     "text": "This swallows the exception and returns an empty list, so a database outage looks like 'no results' to the caller. Please pass the error on.",
+     "label": "blocking problem",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k542",
+     "text": "Line 120 is 164 characters wide; please wrap it after the second argument.",
+     "label": "style nit",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k543",
+     "text": "Can you point me to where the retry count is configured. I looked in `config.py` and did not find it.",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k544",
+     "text": "Thanks for adding the changelog line. Nothing else from me, this can go in.",
+     "label": "approval",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k545",
+     "text": "The number 86400 appears three times. A named constant such as `SECONDS_PER_DAY` would read better; the value itself is right.",
+     "label": "style nit",
+     "difficulty": "ambiguous",
+     "note": "a repeated magic number can sound like a correctness worry, but the reviewer says the value is right and asks only for a name: style",
+     "source": "written for the test"
+    },
+    {
+     "id": "k546",
+     "text": "Should this be `>=`? I have not checked what the caller passes.",
+     "label": "question",
+     "difficulty": "ambiguous",
+     "note": "it may point at an off-by-one bug, but the reviewer has not checked and claims nothing: a question, not a blocking problem",
+     "source": "written for the test"
+    },
+    {
+     "id": "k547",
+     "text": "nit: `tmp2` does not say much, maybe `pending_ids`? Same for `tmp3` a few lines down.",
+     "label": "style nit",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k548",
+     "text": "Good change. The new error message is exactly what I would want to read at 3 in the morning.",
+     "label": "approval",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k549",
+     "text": "The race I pointed out last round is gone with the new lock, and the test proves it. No blocking problems left from my side.",
+     "label": "approval",
+     "difficulty": "ambiguous",
+     "note": "it names a race and blocking problems, but as things that are resolved; the reviewer has nothing left against the change: an approval",
+     "source": "written for the test"
+    },
+    {
+     "id": "k550",
+     "text": "What happens to requests that are already queued when the config is reloaded? From the diff, the old queue object is dropped with them still in it, so they are lost. That cannot go in.",
+     "label": "blocking problem",
+     "difficulty": "ambiguous",
+     "note": "a question in form, but the second sentence gives the answer the reviewer sees in the diff: queued requests are lost. A defect report, not a request for information",
+     "source": "written for the test"
+    },
+    {
+     "id": "k551",
+     "text": "Is there a reason the timeout went from 30 to 300? I could not find one in the description.",
+     "label": "question",
+     "difficulty": "ambiguous",
+     "note": "it may hide an objection to the change, but the reviewer names no defect and asks for the reason: a question",
+     "source": "written for the test"
+    },
+    {
+     "id": "k552",
+     "text": "What is the expected behaviour when the file is empty: an empty report, or an error?",
+     "label": "question",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k553",
+     "text": "The docstring uses single quotes and the rest of the module triple double quotes.",
+     "label": "style nit",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k554",
+     "text": "Fine by me. If you touch this again, the two helper functions could move below `main` like in the other scripts.",
+     "label": "approval",
+     "difficulty": "ambiguous",
+     "note": "the layout remark is a style nit, but it is optional and for a later change; the comment gives the go-ahead: an approval",
+     "source": "written for the test"
+    },
+    {
+     "id": "k555",
+     "text": "Second approval from me; I agree with what the other reviewer wrote.",
+     "label": "approval",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k556",
+     "text": "Checked the migration on a copy of the database: 14 seconds, no locks held. All good.",
+     "label": "approval",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k557",
+     "text": "This breaks the v1 clients: the field was a string and is now an object. We cannot ship that without a version bump.",
+     "label": "blocking problem",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k558",
+     "text": "Are we sure this is safe when two requests arrive at once? As far as I can see the check and the insert are not in one transaction, so both would pass.",
+     "label": "blocking problem",
+     "difficulty": "ambiguous",
+     "note": "it opens as a question, but it then states a concrete race in the code; the reviewer reports a defect and does not ask for information",
+     "source": "written for the test"
+    },
+    {
+     "id": "k559",
+     "text": "Looks reasonable to me. One thing I could not work out: is the cache shared between the workers, or one per process?",
+     "label": "question",
+     "difficulty": "ambiguous",
+     "note": "it opens with mild praise, but it gives no approval; what the comment does is ask for information: a question",
+     "source": "written for the test"
+    },
+    {
+     "id": "k560",
+     "text": "Blank line missing between the two functions, and the second one is indented with a tab where the file uses spaces.",
+     "label": "style nit",
+     "difficulty": "easy",
+     "source": "written for the test"
+    }
+   ]
+  },
+  {
+   "id": "scanner-finding",
+   "instruction": "This is a finding of a code scanner. Which category is it?",
+   "labels": [
+    "injection",
+    "hard-coded secret",
+    "weak cryptography",
+    "access control"
+   ],
+   "items": [
+    {
+     "id": "k561",
+     "text": ">> Issue: [B501:request_with_no_cert_validation] Call to requests with verify=False disabling SSL certificate checks, security issue.\n   Location: tools/fetch_status.py:22",
+     "label": "weak cryptography",
+     "difficulty": "ambiguous",
+     "note": "no weak algorithm in the narrow sense; switching the certificate check off defeats TLS, and of the four categories that is cryptography (the tool lists the rule with its cryptography checks)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k562",
+     "text": "infra/alb.tf:63 CKV_AWS_103: Load balancer listener uses the policy ELBSecurityPolicy-2016-08, which still allows TLS 1.0 and TLS 1.1.",
+     "label": "weak cryptography",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k563",
+     "text": "src/routes/orders.js:64 javascript.express.security.audit.missing-ownership-check: The order is loaded by req.params.id and returned without comparing its owner with the session user.",
+     "label": "access control",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k564",
+     "text": "Confidence: High | Category: Cross-Site Scripting | Check: CrossSiteScripting | Message: Unescaped parameter value | File: app/views/search/index.html.erb | Line: 12",
+     "label": "injection",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k565",
+     "text": "csharpsquid:S2091 (Vulnerability, Major) Services/CatalogSearch.cs L132: Make sure this XPath expression is not built from user-controlled data.",
+     "label": "injection",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k566",
+     "text": "[internal/sign/legacy.go:52] - G401 (CWE-328): Use of weak cryptographic primitive (Confidence: HIGH, Severity: MEDIUM)",
+     "label": "weak cryptography",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k567",
+     "text": "scripts/deploy.sh:27 bash.lang.security.eval-with-variable: 'eval' runs a string that holds \"$1\"; an argument with a semicolon starts a second command.",
+     "label": "injection",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k568",
+     "text": "[cmd/proxy/main.go:91] - G402 (CWE-295): TLS MinVersion too low (Confidence: HIGH, Severity: HIGH)",
+     "label": "weak cryptography",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k569",
+     "text": "deploy/prod.env:3 detect-secrets: Secret Keyword - a value is assigned to API_TOKEN in a file that is tracked by git.",
+     "label": "hard-coded secret",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k570",
+     "text": ">> Issue: [B307:blacklist] Use of possibly insecure function - consider using safer ast.literal_eval.\n   Location: api/alerts.py:140\n   Code: limit = eval(request.json['expr'])",
+     "label": "injection",
+     "difficulty": "ambiguous",
+     "note": "the message reads like a general warning about a risky function and names none of the four categories; a value from the request body reaches eval(), which is code injection",
+     "source": "written for the test"
+    },
+    {
+     "id": "k571",
+     "text": ".github/workflows/release.yml:22 yaml.github-actions.security.plaintext-token: NPM_TOKEN is written as a literal under env: instead of ${{ secrets.NPM_TOKEN }}.",
+     "label": "hard-coded secret",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k572",
+     "text": "java/ldap-injection: LDAP query built from user-controlled sources. src/main/java/com/example/auth/LoginService.java:71 (filter \"(uid=\" + username + \")\")",
+     "label": "injection",
+     "difficulty": "ambiguous",
+     "note": "it sits in the login service, which sounds like access control; the flaw is user input put unescaped into an LDAP filter",
+     "source": "written for the test"
+    },
+    {
+     "id": "k573",
+     "text": ">> Issue: [B324:hashlib] Use of weak MD5 hash for security. Consider usedforsecurity=False\n   Severity: High   Confidence: High\n   Location: app/files/dedupe.py:31",
+     "label": "weak cryptography",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k574",
+     "text": "lib/session.js:19 javascript.node-crypto.security.create-de-cipher-no-iv: createCipher() derives the key with MD5 and uses no IV; use createCipheriv().",
+     "label": "weak cryptography",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k575",
+     "text": "gitleaks  RuleID: private-key  File: deploy/keys/id_ed25519  Line: 1  Secret: REDACTED  Commit: 9b03e7d",
+     "label": "hard-coded secret",
+     "difficulty": "ambiguous",
+     "note": "the words private key and ed25519 suggest cryptography; nothing is weak about the key, it is a secret committed to the repository",
+     "source": "written for the test"
+    },
+    {
+     "id": "k576",
+     "text": "php:S4790 (Security Hotspot) src/Auth/Login.php L33: Make sure this hashing algorithm is safe in a sensitive context here (md5 of the user's password).",
+     "label": "weak cryptography",
+     "difficulty": "ambiguous",
+     "note": "it is in the login code and about a password, but nothing is hard-coded and no check is missing; the issue is the MD5 hash function",
+     "source": "written for the test"
+    },
+    {
+     "id": "k577",
+     "text": "[internal/mail/smtp.go:18] - G101 (CWE-798): Potential hardcoded credentials (Confidence: LOW, Severity: HIGH)",
+     "label": "hard-coded secret",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k578",
+     "text": "Confidence: High | Category: Session Setting | Check: SessionSettings | Message: Session secret should not be included in version control | File: config/initializers/secret_token.rb | Line: 3",
+     "label": "hard-coded secret",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k579",
+     "text": "js/sql-injection: This query string depends on a user-provided value. src/routes/user.js:31:18 (source: req.query.id, line 27)",
+     "label": "injection",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k580",
+     "text": "[web/handlers/redirect.go:35] - G203 (CWE-79): Use of unescaped data in HTML templates (Confidence: LOW, Severity: MEDIUM)",
+     "label": "injection",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k581",
+     "text": "src/tools/convert.py:58 python.lang.security.audit.subprocess-shell-true: Found 'subprocess' function 'run' with 'shell=True' and a formatted command; a file name chosen by the user can add commands.",
+     "label": "injection",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k582",
+     "text": "api/admin.py:102 python.flask.security.audit.missing-auth-decorator: Route '/admin/export' has no @require_admin; it returns the stored API keys of every account.",
+     "label": "access control",
+     "difficulty": "ambiguous",
+     "note": "it talks about API keys, but none is written in the source; the flaw is a route without an authorization check",
+     "source": "written for the test"
+    },
+    {
+     "id": "k583",
+     "text": "[internal/session/id.go:14] - G404 (CWE-338): Use of weak random number generator (math/rand instead of crypto/rand) for the session token (Confidence: MEDIUM, Severity: HIGH)",
+     "label": "weak cryptography",
+     "difficulty": "ambiguous",
+     "note": "session tokens are about who gets access, but the weakness is the non-cryptographic random generator (CWE-338)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k584",
+     "text": ">> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Winter-2026-pg'\n   Severity: Low   Confidence: Medium\n   Location: app/db/connect.py:9",
+     "label": "hard-coded secret",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k585",
+     "text": "py/hardcoded-credentials: This hardcoded value is used as credentials. tools/sync.py:55:27 (argument 'passwd' of ftplib.FTP.login)",
+     "label": "hard-coded secret",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k586",
+     "text": "routes/accounts.js:23 javascript.express.security.audit.express-mongo-nosqli: The request body is passed to collection.find() as the filter object; an attacker can send operators such as $ne.",
+     "label": "injection",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k587",
+     "text": "app/preview.py:19 python.flask.security.audit.render-template-string: 'render_template_string' is called with user input; a template expression can read the application config, including SECRET_KEY.",
+     "label": "injection",
+     "difficulty": "ambiguous",
+     "note": "the message names SECRET_KEY, but no secret is written in the source; the flaw is user input that is run as a template",
+     "source": "written for the test"
+    },
+    {
+     "id": "k588",
+     "text": "compose.yaml:14 kics: Redis is published on 0.0.0.0:6379 with protected-mode no and no requirepass; anyone who reaches the host can read and write the data.",
+     "label": "access control",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k589",
+     "text": "config/haproxy.cfg:12 kics: Insecure cipher suites - the bind line allows RC4-SHA and DES-CBC3-SHA.",
+     "label": "weak cryptography",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k590",
+     "text": "src/util/hash.ts:9 typescript.node-crypto.insecure-hash: crypto.createHash('sha1') is used to sign the webhook body; use SHA-256 or better.",
+     "label": "weak cryptography",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k591",
+     "text": "shop/views.py:210 python.django.security.audit.csrf-exempt: @csrf_exempt on 'update_address', a view that changes data for the logged-in user.",
+     "label": "access control",
+     "difficulty": "ambiguous",
+     "note": "request forgery is not plainly one of the four; it lets another site act with the rights of the user, which OWASP files under broken access control, and no other label fits",
+     "source": "written for the test"
+    },
+    {
+     "id": "k592",
+     "text": "java:S5542 (Vulnerability, Critical) src/main/java/com/example/Cipher.java L61: Use a secure padding scheme and mode: AES/ECB/PKCS5Padding is not one.",
+     "label": "weak cryptography",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k593",
+     "text": "lib/render.js 120:5 warning Unsafe assignment to innerHTML with a value from location.hash no-unsanitized/property",
+     "label": "injection",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k594",
+     "text": "python:S4426 (Vulnerability, Critical) tools/keygen.py L17: Use a key length of at least 2048 bits for RSA; this key has 1024.",
+     "label": "weak cryptography",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k595",
+     "text": "notes/api.py:35 python.fastapi.security.audit.idor: 'note_id' from the path selects the row; the query does not filter by current_user.id, so users can read each other's notes.",
+     "label": "access control",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k596",
+     "text": "Finding: generic-api-key  File: config/settings.py  Line: 12  Commit: 4f1c2aa  Secret: REDACTED  RuleID: generic-api-key  Entropy: 4.1",
+     "label": "hard-coded secret",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k597",
+     "text": "deploy/sudoers.d/ci:2 kics: NOPASSWD: ALL for user 'ci' - the account can run every command as root without a password.",
+     "label": "access control",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k598",
+     "text": "kics: Sensitive file with permissive mode - deploy/roles/tls/tasks/main.yml:18 installs /etc/app/tls.key with mode 0644 (readable by every local user).",
+     "label": "access control",
+     "difficulty": "ambiguous",
+     "note": "a private key file sounds like a secret or like cryptography; the key is not in the repository and nothing about it is weak: the finding is the file mode, who may read it",
+     "source": "written for the test"
+    },
+    {
+     "id": "k599",
+     "text": "cs/web/missing-function-level-access-control: This action method is missing an authorization check. Controllers/ReportsController.cs:77:23 (DeleteAll)",
+     "label": "access control",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k600",
+     "text": "src/crypto/stream.rs:27 rust.lang.security.reused-nonce: The nonce passed to Aes256Gcm::encrypt is the constant [0u8; 12], hard-coded in the source.",
+     "label": "weak cryptography",
+     "difficulty": "ambiguous",
+     "note": "a value hard-coded in the source, but a nonce is not a secret; using the same one every time breaks the cipher: weak cryptography",
+     "source": "written for the test"
+    },
+    {
+     "id": "k601",
+     "text": "[internal/store/jobs.go:77] - G201 (CWE-89): SQL string formatting (Confidence: HIGH, Severity: MEDIUM)",
+     "label": "injection",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k602",
+     "text": "src/api/client.js 7:21 error Found a string with entropy 4.3 that is assigned to 'apiKey' no-secrets/no-secrets",
+     "label": "hard-coded secret",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k603",
+     "text": ">> Issue: [B103:set_bad_file_permissions] Chmod setting a permissive mask 0o777 on file (state_dir).\n   Severity: High   Confidence: High\n   Location: deploy/setup.py:71",
+     "label": "access control",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k604",
+     "text": "deploy/docker-compose.yml:31 generic.secrets.security.detected-generic-secret: POSTGRES_PASSWORD is set to a literal value in the compose file.",
+     "label": "hard-coded secret",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k605",
+     "text": "config/users.yaml:4 kics: Default credentials in configuration - user 'admin' has the password 'admin' written in the file (CWE-798).",
+     "label": "hard-coded secret",
+     "difficulty": "ambiguous",
+     "note": "a weak login sounds like access control; the rule fires on a credential that is written in a file of the repository (CWE-798, hard-coded credentials)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k606",
+     "text": "accounts/hashers.py:28 python.cryptography.security.insufficient-pbkdf2-iterations: PBKDF2 runs with 1000 iterations and a fixed salt; the secret is cheap to brute-force.",
+     "label": "weak cryptography",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k607",
+     "text": "Found unverified result. Detector Type: SlackWebhook  File: ci/notify.sh  Line: 6  Raw: (redacted)",
+     "label": "hard-coded secret",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k608",
+     "text": "src/crypto/box.ts:14 typescript.node-crypto.hardcoded-key: The key passed to createCipheriv('aes-256-gcm', ...) is a string literal in the source.",
+     "label": "hard-coded secret",
+     "difficulty": "ambiguous",
+     "note": "it is in the crypto module and names a cipher, but AES-256-GCM is strong; the finding is the key written in the source: a hard-coded secret, not weak cryptography",
+     "source": "written for the test"
+    },
+    {
+     "id": "k609",
+     "text": "infra/storage.tf:12 CKV_AWS_20: S3 Bucket has an ACL defined which allows public READ access (aws_s3_bucket.reports)",
+     "label": "access control",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k610",
+     "text": "Confidence: Medium | Category: Weak Hash | Check: WeakHash | Message: Weak hashing algorithm used: SHA1 | File: app/models/api_client.rb | Line: 44",
+     "label": "weak cryptography",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k611",
+     "text": ">> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.\n   Location: auth/login.py:63\n   Code: cur.execute(\"SELECT id FROM users WHERE name = '%s' AND password = '%s'\" % (name, pw))",
+     "label": "injection",
+     "difficulty": "ambiguous",
+     "note": "the rule name says hardcoded and the code line is a password check in the login module, but no secret is written in the source; the finding is an SQL statement built with % formatting",
+     "source": "written for the test"
+    },
+    {
+     "id": "k612",
+     "text": "infra/network.tf:30 aws-ec2-no-public-ingress-sgr: Security group rule allows ingress from 0.0.0.0/0 to port 22.",
+     "label": "access control",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k613",
+     "text": "py/weak-cryptographic-algorithm: The cryptographic algorithm DES is broken or weak. billing/export.py:88:12",
+     "label": "weak cryptography",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k614",
+     "text": "go/command-injection: This command depends on a user-provided value. cmd/agent/exec.go:44:22 (source: r.FormValue(\"host\"))",
+     "label": "injection",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k615",
+     "text": "src/main/java/com/example/OrderDao.java:88 java.lang.security.audit.formatted-sql-string: A formatted or concatenated string is passed to Statement.executeQuery(); use a PreparedStatement with parameters.",
+     "label": "injection",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k616",
+     "text": "src/main/java/com/example/SecurityConfig.java L38 (Vulnerability, Major): '/actuator/**' is matched with permitAll(); every caller can read the management endpoints.",
+     "label": "access control",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k617",
+     "text": "[api/server.go:58] - CORS policy: Access-Control-Allow-Origin is '*' while Access-Control-Allow-Credentials is true; any site can call the API with the user's cookies.",
+     "label": "access control",
+     "difficulty": "ambiguous",
+     "note": "a header setting can look like an injection topic; it decides which origins may use the API with the user's session: access control",
+     "source": "written for the test"
+    },
+    {
+     "id": "k618",
+     "text": "java:S2068 (Security Hotspot) src/main/java/com/example/Billing.java L27: 'password' detected in this expression, review this potentially hard-coded value.",
+     "label": "hard-coded secret",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k619",
+     "text": "auth/tokens.py:11 python.jwt.security.jwt-hardcode: The signing secret passed to jwt.encode() is the literal 'secret'.",
+     "label": "hard-coded secret",
+     "difficulty": "ambiguous",
+     "note": "so short a signing key is also weak cryptography; the rule is about a secret written in the source code, which is the more direct reading",
+     "source": "written for the test"
+    },
+    {
+     "id": "k620",
+     "text": "Confidence: High | Category: Authentication | Check: SkipBeforeFilter | Message: skip_before_action :authenticate_user! without :only or :except | File: app/controllers/exports_controller.rb | Line: 3",
+     "label": "access control",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k621",
+     "text": "php:S2076 (Vulnerability, Blocker) src/Backup/Runner.php L54: Change this code to not construct the OS command from user-controlled data.",
+     "label": "injection",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k622",
+     "text": "infra/rds.tf:44 CKV_SECRET_6: Base64 High Entropy String assigned to master_password of aws_db_instance.main",
+     "label": "hard-coded secret",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k623",
+     "text": "k8s/dashboard.yaml:41 kube-linter access-to-cluster-admin: ClusterRoleBinding 'dashboard' grants cluster-admin to the group system:unauthenticated.",
+     "label": "access control",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k624",
+     "text": "billing/views.py:47 python.django.security.audit.unauthenticated-view: The view 'invoice_pdf' has no login_required decorator and no permission check.",
+     "label": "access control",
+     "difficulty": "easy",
+     "source": "written for the test"
+    }
+   ]
+  },
+  {
+   "id": "reply-status",
+   "instruction": "This is a reply of a user on a bug report after a fix was released. Is the problem solved for them?",
+   "labels": [
+    "solved",
+    "not solved",
+    "unclear"
+   ],
+   "items": [
+    {
+     "id": "k625",
+     "text": "The fix helps with small files, but anything over 2 GB still fails for us with the same out-of-memory error.",
+     "label": "not solved",
+     "difficulty": "ambiguous",
+     "note": "partly fixed (small files), so unclear could be argued; the user's own case, large files, still fails: not solved for them",
+     "source": "written for the test"
+    },
+    {
+     "id": "k626",
+     "text": "Confirmed fixed on our three workers. Closing from my side.",
+     "label": "solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k627",
+     "text": "Works now, but only after I cleared the cache directory by hand. Might be worth a line in the release notes.",
+     "label": "solved",
+     "difficulty": "ambiguous",
+     "note": "it needed a manual step, which could be read as not solved by the fix alone; the user states that it works now",
+     "source": "written for the test"
+    },
+    {
+     "id": "k628",
+     "text": "Tested on Windows and on Linux, both fine. Good work.",
+     "label": "solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k629",
+     "text": "Is the fix also in the Docker image, or only in the pip package?",
+     "label": "unclear",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k630",
+     "text": "I upgraded one of the three workers. Not enough traffic on it yet to say anything.",
+     "label": "unclear",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k631",
+     "text": "Updated to 0.3.1 this morning and the 502 after a reload is gone. Thanks!",
+     "label": "solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k632",
+     "text": "I applied the patch and re-ran the failing job three times: red, red, red.",
+     "label": "not solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k633",
+     "text": "That fixes it for me. The dashboard shows all four panels again.",
+     "label": "solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k634",
+     "text": "Yes, that did it. Memory stays flat at about 3 GB over the whole night.",
+     "label": "solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k635",
+     "text": "Could you explain what the fix changes? I would like to understand it before I roll it out.",
+     "label": "unclear",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k636",
+     "text": "The error is gone. I now see a deprecation warning at start-up that was not there before, but that is a different matter.",
+     "label": "solved",
+     "difficulty": "ambiguous",
+     "note": "a new warning could be read as not solved; the reported error is gone and the user keeps the two apart",
+     "source": "written for the test"
+    },
+    {
+     "id": "k637",
+     "text": "Upgraded, re-ran the failing job twice, both runs green.",
+     "label": "solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k638",
+     "text": "Still happening on 0.3.1. Same 502 after every reload.",
+     "label": "not solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k639",
+     "text": "I can no longer reproduce the crash with 0.4.2, on the same data and with the same flags as before.",
+     "label": "solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k640",
+     "text": "Which version has the fix? I am on 0.3.0 and do not see a newer package.",
+     "label": "unclear",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k641",
+     "text": "Tried the new release on two machines. Both lose the last line of the file, as before.",
+     "label": "not solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k642",
+     "text": "Unfortunately the memory keeps growing, about 200 MB per hour, as it did before the patch.",
+     "label": "not solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k643",
+     "text": "No more timeouts since the upgrade on Monday, with the same traffic as last week.",
+     "label": "solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k644",
+     "text": "No change for me. Log attached, it is the same stack trace.",
+     "label": "not solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k645",
+     "text": "Does not work for me on Windows; the login page stays blank after the patch.",
+     "label": "not solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k646",
+     "text": "Not fixed. The warning is gone, but the wrong totals are still there, and the totals were what I reported.",
+     "label": "not solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k647",
+     "text": "I will be able to test this on Thursday, when the staging box is free.",
+     "label": "unclear",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k648",
+     "text": "We rolled the update out to all workers yesterday and had the stuck queue again within two hours.",
+     "label": "not solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k649",
+     "text": "Fixed here as well; I had the same stack trace as the reporter and it does not appear with the new version.",
+     "label": "solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k650",
+     "text": "Have not seen the error since the upgrade, but it only ever showed up about once a week, and it has been two days.",
+     "label": "unclear",
+     "difficulty": "ambiguous",
+     "note": "no error since the fix could be read as solved; the user says the time is too short to tell",
+     "source": "written for the test"
+    },
+    {
+     "id": "k651",
+     "text": "My colleague who reported this is on holiday; I will ask her to check when she is back.",
+     "label": "unclear",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k652",
+     "text": "Took me a while to notice that I had to restart the service after the upgrade. Since then the queue no longer gets stuck.",
+     "label": "solved",
+     "difficulty": "ambiguous",
+     "note": "it opens like a complaint and could be taken as unclear; since the restart the problem has not come back: solved",
+     "source": "written for the test"
+    },
+    {
+     "id": "k653",
+     "text": "The login page loads again after the patch. Our users confirmed it too.",
+     "label": "solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k654",
+     "text": "Sorry, but 0.4.2 crashes exactly like 0.4.1 did. Same data, same flags.",
+     "label": "not solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k655",
+     "text": "First run after the upgrade was fine, the second one failed, the third was fine again. It was flaky before too, so I do not know what to make of it.",
+     "label": "unclear",
+     "difficulty": "ambiguous",
+     "note": "a failure after the fix could mean not solved; the mixed results and the user's own words leave it open",
+     "source": "written for the test"
+    },
+    {
+     "id": "k656",
+     "text": "Works now. I ran the import that used to hang and it finished in 40 seconds.",
+     "label": "solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k657",
+     "text": "Downloading the new version now, results tomorrow.",
+     "label": "unclear",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k658",
+     "text": "Thanks for the quick release. We have a change freeze until the end of the month, so I cannot upgrade yet.",
+     "label": "unclear",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k659",
+     "text": "I upgraded and the import hangs at the same place as before, after about 10,000 rows.",
+     "label": "not solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k660",
+     "text": "The upgrade failed for another reason (a dependency conflict), so I have not got as far as testing this.",
+     "label": "unclear",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k661",
+     "text": "The original crash is gone, but now the same job fails with a different error, right at the place where it used to crash. I cannot tell whether that is the same bug.",
+     "label": "unclear",
+     "difficulty": "ambiguous",
+     "note": "solved (the crash is gone) and not solved (the job still fails) can both be argued; the user says they cannot tell which",
+     "source": "written for the test"
+    },
+    {
+     "id": "k662",
+     "text": "Better, but not gone: the crash used to come every hour and now comes about once a day.",
+     "label": "not solved",
+     "difficulty": "ambiguous",
+     "note": "a clear improvement, which could be read as solved or unclear; the user says plainly that the crash still comes",
+     "source": "written for the test"
+    },
+    {
+     "id": "k663",
+     "text": "Seems fixed: 200 requests in a row without the error, where it used to fail within the first 20. I will reopen if it comes back.",
+     "label": "solved",
+     "difficulty": "ambiguous",
+     "note": "'seems' and 'if it comes back' are hedges that could make it unclear; the evidence given (200 requests against 20) says solved",
+     "source": "written for the test"
+    },
+    {
+     "id": "k664",
+     "text": "Reopening: the dashboard is empty again this morning, on the patched version.",
+     "label": "not solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k665",
+     "text": "Same error message, now on line 212 instead of line 198.",
+     "label": "not solved",
+     "difficulty": "ambiguous",
+     "note": "unclear can be argued too (the second reader of the blind review chose the same label and named it as defensible)",
+     "source": "written for the test"
+    },
+    {
+     "id": "k666",
+     "text": "We moved to another library for this last month, so I have no way to test it any more.",
+     "label": "unclear",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k667",
+     "text": "The new build no longer drops the last line of the file. Checked with the sample I attached earlier.",
+     "label": "solved",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k668",
+     "text": "I see the fix is merged, but there is no release yet. Waiting for that.",
+     "label": "unclear",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k669",
+     "text": "The fix works if I set the flag `--legacy-queue`; without it nothing has changed. We cannot run with that flag in production.",
+     "label": "not solved",
+     "difficulty": "ambiguous",
+     "note": "there is a way to make it work, so solved could be argued; the user says it does not work in the set-up they have to use",
+     "source": "written for the test"
+    },
+    {
+     "id": "k670",
+     "text": "It worked for a day after the upgrade and I was about to say thanks, then the timeouts came back last night with the new version running.",
+     "label": "not solved",
+     "difficulty": "ambiguous",
+     "note": "it starts with a success; the return of the timeouts on the new version decides: not solved",
+     "source": "written for the test"
+    },
+    {
+     "id": "k671",
+     "text": "+1, I would like to know as well whether this covers the case with two configuration files.",
+     "label": "unclear",
+     "difficulty": "easy",
+     "source": "written for the test"
+    },
+    {
+     "id": "k672",
+     "text": "Fixed on Linux. On the Mac, which is where I reported it, I have not been able to install the new version yet.",
+     "label": "unclear",
+     "difficulty": "ambiguous",
+     "note": "'Fixed on Linux' reads as solved; for the platform the report was about nothing is known yet",
+     "source": "written for the test"
+    }
+   ]
+  }
+ ]
+}

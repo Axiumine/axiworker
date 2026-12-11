@@ -1,0 +1,50 @@
+
+A. unit + mock-server tests
+  ok   isPrivateAddress: loopback, RFC1918, link-local, ULA yes; public no
+  ok   parseEndpoint refuses public IP, non-http, credentials; accepts LAN
+  ok   checkEndpoint resolves hostnames and refuses any public address
+  ok   sensitive paths are refused (home-relative, ~/.claude, names, system dirs, symlinks)
+  ok   the home dir is recognised however it is spelled: HOME env, passwd entry, symlinked home
+  ok   glob expansion and source loading skip binary/big/secret files and report why
+  ok   maxFiles cap is reported, not silent
+  FAIL chunkText: single chunk, numbering, limits, overlap, coverage, long lines: expected 3 chunks, got 4
+  ok   parseCheckAnswer: clean, fenced, think block, prose around, sloppy, truncated, garbage
+  FAIL parseLabel: exact, case, quotes, off-label becomes unsure: expected "unsure", got "bug"
+  ok   checkEvidence: quote_found, line corrected from the quote, out-of-range line dropped
+  ok   local_checklist: hits, counts, line correction, unsure, invented evidence, errors, unparseable
+  ok   local_checklist: long file is chunked, hit deep in the file keeps its absolute line number
+  ok   local_checklist: items input, id echoed; secrets/private keys never reach the server
+  ok   local_checklist: argument validation and request budget
+  ok   concurrency limit is respected
+  ok   response_format fallback: json_schema rejected -> json_object -> plain, remembered
+  ok   first request uses a strict json_schema response_format
+  ok   endpoint down -> "Axiworker unavailable: do the task yourself" for every tool
+  ok   worker dying mid-run aborts the job and reports unchecked ids
+  ok   total deadline: unfinished work is reported as unchecked, not as "no"
+  ok   non-private AXIWORKER_URL is refused by every tool, nothing is sent
+  ok   bearer key file is sent; wrong/no key gives a clear error
+  ok   local_classify: groups, unsure for off-label, mixed chunks, errors
+  ok   local_summarize: single chunk, map-reduce, hierarchical merge, NONE chunks, partial failure, files + text, combine
+  ok   local_status: reachable, model, ctx from /props, probe tokens/s, key not leaked
+  ok   stdio JSON-RPC: initialize, tools/list, tools/call, errors, ping
+  ok   stdio server with a public URL: tools answer with a refusal, no network
+  ok   config defaults for the single-slot shared worker: concurrency 1, request timeout 300 s, deadline 10 min, client id
+  ok   backoffDelay: exponential, jittered between 50% and 100%, capped, honours Retry-After floor
+  ok   every request carries X-Client-Id (session id), including the preflight
+  ok   busy server (503, 429) is retried with backoff until it answers; no errors, Retry-After respected
+  ok   HTTP answers (even 503) prove the server is up: a long busy spell is never mistaken for a dead worker
+  ok   connection refused while the worker was up (restart) is retried, not reported as down
+  ok   worker busy until the deadline: partial results, "N items not processed (worker busy)", no errors, nothing reported as no
+  ok   partial results under overload: some items done, the rest reported, totals add up, hits belong to processed items
+  ok   a request that waits longer than the per-request timeout in the queue is retried once, then reported as not processed (busy), never as an error
+       1 slot, 30 sessions: total 2913 ms, light sessions median 2622 ms slowest 2744 ms, queue peak 32, longest queue wait 275 ms, served at snapshot min/max 3/13
+  ok   load, 1 slot: 30 sessions queue behind one request at a time: everyone progresses from the start, nobody starves, results are correct
+       1 slot + 0.7 s deadline: processed 115 of 300 items, 185 reported as not processed (worker busy); per session 3..4
+  ok   load, 1 slot, deadline hit: every session returns partial results on time, everyone got a share, totals add up, no errors
+       dispatcher queue full: 272 requests rejected with 503 and retried, 180 served, 1539 ms
+  ok   load, 1 slot behind a dispatcher that answers 503 + Retry-After when its queue is full: 30 sessions back off, all complete, nothing lost
+  ok   fix 1: ~/.claude transcripts, history, settings, backups are refused end to end; hooks/skills/commands/agents/plans are readable
+  live run: 0.9 s
+
+Total: 73 passed, 2 failed
+exit 1

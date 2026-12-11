@@ -1,0 +1,40 @@
+# Incident report: errors of the tracking API, 2026-02-17
+
+Status: closed. Severity: SEV-2. Author: Priya (incident commander). All times are UTC.
+
+## Summary
+
+For 83 minutes on the morning of 2026-02-17 the parcel-tracker API answered most requests to `/v2/track` with HTTP 500 or 503. At the worst point 64% of the requests failed. The label API (`/v2/labels`), which has its own database pool, kept working. No data was lost.
+
+The cause was release v2026.02.17-1. Its migration rebuilt the `events` table to add the `carrier` column and did not recreate the index `idx_events_parcel_id`. Every lookup of the events of a parcel became a scan of the whole table, the queries piled up, and the API ran out of database connections.
+
+## Timeline
+
+| Time | Event |
+|---|---|
+| 09:31 | Deploy of v2026.02.17-1 starts. The migration runs for eleven minutes. |
+| 09:42 | Migration finished, the new pods take traffic. First 503 answers on `/v2/track`. Start of the impact. |
+| 09:47 | The alert "tracking error rate over 5%" pages the on-call engineer (Dario). |
+| 09:58 | Dario sees the pool at 80 of 80 connections and raises it to 120. No improvement: the new connections fill up within a minute. |
+| 10:12 | The error rate reaches its peak. Incident declared, Priya takes command. |
+| 10:20 | Rollback to v2026.02.16-3 is started. It fails: the old code does not know the `carrier` column, and the migration has no down step. |
+| 10:41 | Sofie finds sequential scans in the slow-query log and notices the missing index. |
+| 10:46 | `CREATE INDEX CONCURRENTLY idx_events_parcel_id` is started on the primary. |
+| 11:05 | The index is ready. Query time drops from 9 s to 4 ms, the pool drains, the error rate falls under 0.1%. End of the impact. |
+| 11:30 | Monitoring has been green for 25 minutes. Incident closed. |
+
+## What stopped it
+
+Recreating the index. Raising the pool size and the rollback did not help.
+
+## Why it was not caught
+
+- The migration was tested on staging, where `events` has 40,000 rows and a full scan takes 30 ms.
+- The migration tool rebuilds a table by copying it, and it copies only the indexes that the model file names. `idx_events_parcel_id` was created by hand in 2024 and was never added to the model.
+
+## Follow-up
+
+1. Add the index to the model file (done on the day of the incident).
+2. A check in CI that compares the indexes of the production schema with the model (Dario, due 2026-02-27).
+3. Staging gets a copy of `events` with at least 20 million rows (Sofie, due 2026-03-13).
+4. A migration that rebuilds a table needs a second reviewer.
