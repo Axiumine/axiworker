@@ -1,0 +1,117 @@
+/* ini.c - reader of the settings file of the mail gateway.
+ *
+ * The file has [sections] and "key = value" lines; ';' and '#' start a
+ * comment. Values are kept as text, the callers convert them.
+ */
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_ENTRIES 128
+#define NAME_LEN 64
+#define VALUE_LEN 256
+
+struct entry {
+    char section[NAME_LEN];
+    char key[NAME_LEN];
+    char value[VALUE_LEN];
+};
+
+struct ini {
+    struct entry entries[MAX_ENTRIES];
+    int count;
+};
+
+/* Removes the white space at both ends, in place, and returns the start. */
+static char *trim(char *s)
+{
+    char *end;
+
+    while (isspace((unsigned char)*s))
+        s++;
+    end = s + strlen(s);
+    while (end > s && isspace((unsigned char)end[-1]))
+        end--;
+    *end = '\0';
+    return s;
+}
+
+/* Copies src into dst, which holds len bytes, and always ends it. */
+static void copy(char *dst, size_t len, const char *src)
+{
+    strncpy(dst, src, len - 1);
+    dst[len - 1] = '\0';
+}
+
+/* Reads the file. Returns 0, or the number of the first line that is wrong,
+ * or -1 when the file cannot be opened. */
+int ini_load(struct ini *ini, const char *path)
+{
+    char line[512], section[NAME_LEN] = "";
+    int lineno = 0;
+    FILE *f = fopen(path, "r");
+
+    if (f == NULL)
+        return -1;
+    ini->count = 0;
+    while (fgets(line, sizeof line, f) != NULL) {
+        char *s = trim(line), *eq, *close;
+
+        lineno++;
+        if (*s == '\0' || *s == ';' || *s == '#')
+            continue;
+        if (*s == '[') {
+            close = strchr(s, ']');
+            if (close == NULL)
+                goto bad;
+            *close = '\0';
+            copy(section, sizeof section, trim(s + 1));
+            continue;
+        }
+        eq = strchr(s, '=');
+        if (eq == NULL || ini->count == MAX_ENTRIES)
+            goto bad;
+        *eq = '\0';
+        copy(ini->entries[ini->count].section, NAME_LEN, section);
+        copy(ini->entries[ini->count].key, NAME_LEN, trim(s));
+        copy(ini->entries[ini->count].value, VALUE_LEN, trim(eq + 1));
+        ini->count++;
+    }
+    fclose(f);
+    return 0;
+bad:
+    fclose(f);
+    return lineno;
+}
+
+/* The value of a key, or fallback when the file does not have it. */
+const char *ini_get(const struct ini *ini, const char *section, const char *key, const char *fallback)
+{
+    int i;
+
+    for (i = 0; i < ini->count; i++) {
+        if (strcmp(ini->entries[i].section, section) == 0 && strcmp(ini->entries[i].key, key) == 0)
+            return ini->entries[i].value;
+    }
+    return fallback;
+}
+
+long ini_get_long(const struct ini *ini, const char *section, const char *key, long fallback)
+{
+    const char *text = ini_get(ini, section, key, NULL);
+    char *end;
+    long value;
+
+    if (text == NULL)
+        return fallback;
+    value = strtol(text, &end, 10);
+    return (end == text || *end != '\0') ? fallback : value;
+}
+
+/* The password of the relay is not in the file: the service manager gives it
+ * to the gateway in its environment. NULL when it is not set. */
+const char *relay_password(void)
+{
+    return getenv("GATEWAY_RELAY_PASSWORD");
+}

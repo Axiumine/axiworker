@@ -1,0 +1,33 @@
+From: Cron Daemon <cron@acct-01.example.com>
+To: ops@example.com
+Subject: Cron <svc-jobs@acct-01> /opt/jobs/nightly.sh
+Date: Sat, 21 Nov 2026 03:01:14 +0100
+Message-Id: <20261121020114.4C1F2A01@acct-01.example.com>
+X-Cron-Env: <SHELL=/bin/sh>
+X-Cron-Env: <HOME=/var/lib/svc-jobs>
+X-Cron-Env: <LOGNAME=svc-jobs>
+
+nightly.sh started 2026-11-21 02:30:01 (previous run, 2026-11-20: exit status 0, 12m 40s)
+
+[02:30:01] 10-rotate-logs: start
+[02:30:03] 10-rotate-logs: rotated 14 files, removed 3 older than 30 days
+[02:30:03] 10-rotate-logs: ok (2 s)
+[02:30:03] 20-vacuum-db: start
+[02:30:03] 20-vacuum-db: SET statement_timeout = 0
+[02:41:10] 20-vacuum-db: VACUUM (ANALYZE) finished, 41 tables
+[02:41:10] 20-vacuum-db: warning: took 667 s, more than the usual 300 s
+[02:41:10] 20-vacuum-db: ok (667 s)
+[02:41:10] 30-export-invoices: start
+[02:41:10] 30-export-invoices: SET statement_timeout = '900s'
+[02:41:11] 30-export-invoices: exporting month 2026-10 to /srv/exports/invoices-2026-10.csv
+[02:56:11] 30-export-invoices: psql:/opt/jobs/sql/export_invoices.sql:14: ERROR:  canceling statement due to statement timeout
+[02:56:11] 30-export-invoices: rows written before the error: 18,204 of 52,117
+[02:56:11] 30-export-invoices: removed the partial file /srv/exports/invoices-2026-10.csv
+[02:56:11] 30-export-invoices: FAILED (exit status 3, 901 s)
+[02:56:11] 40-sync-mirror: start
+[02:56:12] 40-sync-mirror: rsync -a --delete /srv/exports/ mirror.example.net::exports/
+[03:01:12] 40-sync-mirror: file has vanished: "/srv/exports/tmp/.lock-7719"
+[03:01:13] 40-sync-mirror: rsync warning: some files vanished before they could be transferred (code 24)
+[03:01:13] 40-sync-mirror: ok with warnings (301 s; code 24 is accepted)
+[03:01:13] 50-mail-report: skipped (needs 30-export-invoices)
+[03:01:13] nightly.sh finished: 3 ok, 1 failed, 1 skipped; exit status 3; elapsed 31m 12s

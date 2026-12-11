@@ -1,0 +1,53 @@
+# compose.yaml - resolver stack of the branch-office router box.
+# dnsdist answers the clients of the office and forwards to the two upstream
+# resolvers. It has to see the real client addresses for its per-client
+# rules, so it shares the network stack of the box.
+
+services:
+  dnsdist:
+    image: registry.example.org/edge/dnsdist:1.9.6
+    restart: always
+    network_mode: host
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    volumes:
+      - ./dnsdist.conf:/etc/dnsdist/dnsdist.conf:ro
+      - dnsdist-run:/var/run/dnsdist
+    healthcheck:
+      test: ["CMD", "dnsdist", "--client", "--execute", "showVersion()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  dns-metrics:
+    image: registry.example.org/edge/dnsdist-exporter:0.4.1
+    restart: always
+    command: ["--dnsdist-socket", "/var/run/dnsdist/control.sock"]
+    ports:
+      # Scraped by the agent on the box itself, nobody else.
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - dnsdist-run:/var/run/dnsdist:ro
+    depends_on:
+      dnsdist:
+        condition: service_healthy
+
+  blocklist-updater:
+    # Fetches the block lists every six hours, writes them to the shared
+    # volume and asks dnsdist over the control socket to load them again.
+    image: registry.example.org/edge/blocklist-updater:latest
+    restart: always
+    environment:
+      UPDATE_INTERVAL: 6h
+      LIST_URLS_FILE: /etc/blocklists/sources.txt
+      OUTPUT_DIR: /var/lib/blocklists
+    volumes:
+      - ./blocklist-sources.txt:/etc/blocklists/sources.txt:ro
+      - blocklists:/var/lib/blocklists
+      - dnsdist-run:/var/run/dnsdist
+
+volumes:
+  dnsdist-run:
+  blocklists:

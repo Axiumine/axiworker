@@ -1,0 +1,75 @@
+# docker-compose.yml - local stack of the "parcel-tracker" project
+name: parcel-tracker
+
+services:
+  api:
+    image: registry.example.com/parcel/api:4.2.1
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8085:8080"
+    environment:
+      DATABASE_URL_FILE: /run/secrets/db_url
+      CACHE_URL: redis://cache:6379/2
+      LOG_LEVEL: info
+      REQUEST_TIMEOUT_MS: "4000"
+    secrets:
+      - db_url
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 4
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  worker:
+    image: registry.example.com/parcel/worker:4.2.1
+    command: ["worker", "--queues", "labels,notify", "--concurrency", "6"]
+    depends_on:
+      - cache
+    environment:
+      CACHE_URL: redis://cache:6379/2
+      LOG_LEVEL: warn
+    restart: unless-stopped
+
+  db:
+    image: postgres:16.4
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: parcel
+      POSTGRES_USER: parcel
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "parcel"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    shm_size: 256m
+
+  cache:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--maxmemory", "192mb", "--maxmemory-policy", "allkeys-lru"]
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "127.0.0.1:8025:8025"
+    profiles: ["dev"]
+
+volumes:
+  dbdata:
+
+secrets:
+  db_url:
+    file: ./secrets/db_url.txt
+  db_password:
+    file: ./secrets/db_password.txt

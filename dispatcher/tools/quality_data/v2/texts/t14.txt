@@ -1,0 +1,49 @@
+# Makefile of the "geo-etl" pipeline
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+PY          ?= python3.12
+VENV        := .venv
+IMAGE       := registry.example.com/data/geo-etl
+TAG         ?= $(shell git describe --tags --always)
+PLATFORMS   := linux/amd64,linux/arm64
+JOBS        ?= 16
+TEST_FLAGS  ?= -q -x --maxfail=3
+COV_MIN     := 78
+DATA_DIR    ?= /srv/geo/sample
+TILE_ZOOM   ?= 14
+
+.PHONY: help venv lint test cov build push run bench clean
+
+help: ## list the targets
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ -/'
+
+venv: ## create the virtualenv and install the pinned requirements
+	$(PY) -m venv $(VENV)
+	$(VENV)/bin/pip install -r requirements.lock
+
+lint: venv ## ruff and mypy
+	$(VENV)/bin/ruff check src tests
+	$(VENV)/bin/mypy --strict src
+
+test: venv ## unit tests
+	$(VENV)/bin/pytest $(TEST_FLAGS) tests/unit
+
+cov: venv ## tests with coverage, fails under COV_MIN percent
+	$(VENV)/bin/pytest --cov=src --cov-fail-under=$(COV_MIN) tests
+
+build: ## container image for both platforms
+	docker buildx build --platform $(PLATFORMS) -t $(IMAGE):$(TAG) .
+
+push: build ## push the image; CI only
+	docker push $(IMAGE):$(TAG)
+
+run: venv ## one pass over the sample data
+	$(VENV)/bin/geo-etl run --input $(DATA_DIR) --zoom $(TILE_ZOOM) --jobs $(JOBS) --chunk-rows 50000
+
+bench: venv ## throughput on the sample data, 5 rounds
+	$(VENV)/bin/geo-etl bench --input $(DATA_DIR) --rounds 5 --warmup 1
+
+clean: ## remove build output and caches
+	rm -f .coverage
+	find . -name __pycache__ -type d -prune -exec rm -r {} +

@@ -1,0 +1,78 @@
+//! echod: a line-based TCP service for smoke tests of the load balancer.
+//! It answers PING, TIME, STAT <path> and QUIT.
+
+use std::io::{BufRead, BufReader, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+const ADDR: &str = "127.0.0.1:7070";
+const MAX_LINE: usize = 512;
+
+struct Settings {
+    read_timeout: Duration,
+    /// Answer STAT for paths that hold `..`. Off outside of the test bench.
+    allow_unsafe_paths: bool,
+}
+
+fn main() {
+    let settings = Arc::new(Settings { read_timeout: Duration::from_secs(30), allow_unsafe_paths: false });
+    let served = Arc::new(AtomicU64::new(0));
+    let listener = TcpListener::bind(ADDR).unwrap();
+    eprintln!("echod: listening on {ADDR}");
+    for conn in listener.incoming() {
+        match conn {
+            Ok(stream) => {
+                let (settings, served) = (Arc::clone(&settings), Arc::clone(&served));
+                thread::spawn(move || {
+                    if let Err(err) = serve(stream, &settings, &served) {
+                        eprintln!("echod: connection ended: {err}");
+                    }
+                });
+            }
+            Err(err) => eprintln!("echod: accept failed: {err}"),
+        }
+    }
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// The size of a file, or the reason it cannot be given.
+fn stat(path: &str, settings: &Settings) -> String {
+    if path.contains("..") && !settings.allow_unsafe_paths {
+        return "ERR path not allowed".to_string();
+    }
+    match std::fs::metadata(path) {
+        Ok(meta) if meta.is_file() => format!("OK {}", meta.len()),
+        Ok(_) => "ERR not a regular file".to_string(),
+        Err(err) => format!("ERR {}", err.kind()),
+    }
+}
+
+fn serve(stream: TcpStream, settings: &Settings, served: &AtomicU64) -> std::io::Result<()> {
+    stream.set_read_timeout(Some(settings.read_timeout))?;
+    let mut writer = stream.try_clone()?;
+    let reader = BufReader::new(stream);
+    for line in reader.lines() {
+        let line = line?;
+        if line.len() > MAX_LINE {
+            writeln!(writer, "ERR line too long")?;
+            break;
+        }
+        let mut words = line.split_whitespace();
+        let answer = match (words.next(), words.next()) {
+            (Some("PING"), None) => "PONG".to_string(),
+            (Some("TIME"), None) => now_secs().to_string(),
+            (Some("STAT"), Some(path)) => stat(path, settings),
+            (Some("QUIT"), None) => break,
+            _ => "ERR unknown command".to_string(),
+        };
+        writeln!(writer, "{answer}")?;
+        served.fetch_add(1, Ordering::Relaxed);
+    }
+    writer.flush()
+}

@@ -1,0 +1,53 @@
+$ go test -tags=integration -timeout 120s -v ./...
+?     example.com/shop/cmd/shopd  [no test files]
+=== RUN   TestCart_AddAndRemove
+--- PASS: TestCart_AddAndRemove (0.02s)
+=== RUN   TestCart_MergeGuestCart
+--- PASS: TestCart_MergeGuestCart (0.03s)
+=== RUN   TestCart_RejectsNegativeQuantity
+--- PASS: TestCart_RejectsNegativeQuantity (0.00s)
+PASS
+ok    example.com/shop/internal/cart  0.412s
+=== RUN   TestMain
+    main_test.go:41: compose project shop-it-7731: starting postgres:16.4, redis:7.4, search:2.11
+    main_test.go:58: services healthy after 9.6s
+=== RUN   TestOrderFlow_CreateAndPay
+    order_test.go:52: order o-5510 created, payment p-9001 captured (4990)
+--- PASS: TestOrderFlow_CreateAndPay (2.31s)
+=== RUN   TestOrderFlow_RefundFull
+    refund_test.go:61: order o-5511 refunded in full: got 4990, want 4990
+--- PASS: TestOrderFlow_RefundFull (1.12s)
+=== RUN   TestOrderFlow_RefundPartial
+    refund_test.go:88: refund amount: got 1250, want 1200 (order o-5512, 3 of 5 items)
+--- FAIL: TestOrderFlow_RefundPartial (1.07s)
+=== RUN   TestInventory_ReserveSequential
+    inventory_test.go:71: 50 reservations of sku-2210 one after the other: stock 50 -> 0
+--- PASS: TestInventory_ReserveSequential (0.84s)
+=== RUN   TestInventory_ReserveConcurrent
+    inventory_test.go:120: 50 workers reserve sku-2210 (stock 50)
+    inventory_test.go:132: reserve did not finish: context deadline exceeded (waited 15s, 37 of 50 workers done)
+--- FAIL: TestInventory_ReserveConcurrent (15.01s)
+=== RUN   TestSearch_IndexOnStartup
+    search_test.go:44: search not ready: dial tcp 127.0.0.1:9201: connect: connection refused (attempt 1 of 3)
+    search_test.go:44: search ready (attempt 2 of 3)
+    search_test.go:51: 1,204 documents indexed
+--- PASS: TestSearch_IndexOnStartup (3.18s)
+=== RUN   TestSearch_ReindexAfterOutage
+    search_test.go:97: stopping container shop-it-7731-search-1
+    search_test.go:103: starting container shop-it-7731-search-1
+    search_test.go:118: reindex: Post "http://127.0.0.1:9201/_reindex": dial tcp 127.0.0.1:9201: connect: connection refused
+    search_test.go:119: reindex did not recover within 5s
+--- FAIL: TestSearch_ReindexAfterOutage (7.44s)
+=== RUN   TestCheckout_IdempotencyKey
+    checkout_test.go:39: second POST with the same key returned the first order (o-5513)
+--- PASS: TestCheckout_IdempotencyKey (0.52s)
+    main_test.go:77: compose project shop-it-7731: stopped and removed
+FAIL
+FAIL  example.com/shop/integration  41.882s
+=== RUN   TestPricing_RoundHalfEven
+--- PASS: TestPricing_RoundHalfEven (0.00s)
+=== RUN   TestPricing_TaxInclusive
+--- PASS: TestPricing_TaxInclusive (0.00s)
+PASS
+ok    example.com/shop/internal/pricing  0.208s
+FAIL

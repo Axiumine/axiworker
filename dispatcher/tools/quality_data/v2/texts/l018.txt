@@ -1,0 +1,25 @@
+2026-12-10T09:00:05.844Z gw-2 GET /v1/users/5031 status=200 bytes=512 dur=43ms upstream=users-a:8080 key=k_17
+2026-12-10T09:00:07.994Z gw-2 GET /v1/users/5031/orders status=200 bytes=4180 dur=88ms upstream=orders-a:8080 key=k_17
+2026-12-10T09:00:10.079Z gw-2 POST /v1/orders status=201 bytes=344 dur=212ms upstream=orders-b:8080 key=k_04
+2026-12-10T09:00:12.796Z gw-2 GET /v1/catalog?page=2 status=200 bytes=18840 dur=61ms upstream=catalog-a:8080 key=k_22
+2026-12-10T09:00:17.383Z gw-2 GET /v1/reports/2026-11 status=500 bytes=96 dur=318ms upstream=reports-a:8080 key=k_09 err="upstream returned 500"
+2026-12-10T09:00:20.706Z gw-2 GET /v1/catalog/items/88 status=200 bytes=2204 dur=14ms upstream=catalog-a:8080 key=k_22
+2026-12-10T09:00:24.182Z gw-2 PUT /v1/users/118/address status=200 bytes=301 dur=120ms upstream=users-b:8080 key=k_17
+2026-12-10T09:00:26.492Z gw-2 GET /v1/orders/77120 status=404 bytes=71 dur=9ms upstream=orders-a:8080 key=k_04
+2026-12-10T09:00:29.333Z gw-2 POST /v1/exports status=202 bytes=58 dur=4980ms upstream=reports-a:8080 key=k_09
+2026-12-10T09:00:34.639Z gw-2 GET /v1/exports/e-5003 status=200 bytes=133 dur=21ms upstream=reports-a:8080 key=k_09
+2026-12-10T09:00:35.420Z gw-2 GET /v1/users/5031 status=304 bytes=0 dur=6ms upstream=users-a:8080 key=k_17
+2026-12-10T09:00:38.136Z gw-2 POST /v1/payments status=201 bytes=402 dur=1420ms upstream=pay-a:8443 key=k_04
+2026-12-10T09:00:40.548Z gw-2 GET /v1/catalog?page=3 status=200 bytes=18112 dur=58ms upstream=catalog-b:8080 key=k_22
+2026-12-10T09:00:45.587Z gw-2 GET /v1/exports/e-5003/file status=200 bytes=5120044 dur=5000ms upstream=reports-a:8080 key=k_09
+2026-12-10T09:00:49.172Z gw-2 GET /v1/users?email=li%40example.com status=200 bytes=288 dur=37ms upstream=users-a:8080 key=k_31
+2026-12-10T09:00:55.031Z gw-2 DELETE /v1/orders/77003 status=204 bytes=0 dur=96ms upstream=orders-a:8080 key=k_04
+2026-12-10T09:00:56.194Z gw-2 GET /v1/catalog/items/90 status=200 bytes=2190 dur=12ms upstream=catalog-a:8080 key=k_22
+2026-12-10T09:01:00.317Z gw-2 POST /v1/orders status=429 bytes=64 dur=1ms upstream=- key=k_22 err="rate limit of key k_22: 20 requests in 10 s"
+2026-12-10T09:01:01.072Z gw-2 GET /v1/payments/p-2291 status=200 bytes=611 dur=44ms upstream=pay-a:8443 key=k_04
+2026-12-10T09:01:03.425Z gw-2 PATCH /v1/users/5031 status=200 bytes=512 dur=133ms upstream=users-b:8080 key=k_17
+2026-12-10T09:01:06.424Z gw-2 GET /v1/catalog?page=4 status=200 bytes=17604 dur=60ms upstream=catalog-a:8080 key=k_22
+2026-12-10T09:01:10.253Z gw-2 POST /v1/orders status=502 bytes=118 dur=12ms upstream=orders-b:8080 key=k_04 err="dial tcp 192.0.2.77:8080: connect: connection refused"
+2026-12-10T09:01:11.010Z gw-2 POST /v1/orders status=201 bytes=344 dur=240ms upstream=orders-a:8080 key=k_04
+2026-12-10T09:01:12.156Z gw-2 GET /v1/orders/77121 status=200 bytes=1920 dur=31ms upstream=orders-a:8080 key=k_04
+2026-12-10T09:01:15.441Z gw-2 GET /v1/status status=200 bytes=17 dur=1ms upstream=- key=k_00

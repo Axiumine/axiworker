@@ -1,0 +1,72 @@
+# notifier.toml - configuration of the notification relay ("notifier").
+# It takes events from the site bus and turns them into e-mail, chat messages
+# and webhook calls. One instance per site; this is the file of the Lisbon
+# site. Restart the service after a change, there is no reload.
+
+[server]
+# Other machines of the site post events here directly, so the API listens
+# on every interface. The host firewall decides who can reach the port.
+listen = "0.0.0.0:7300"
+read_timeout = "10s"
+write_timeout = "30s"
+max_body_bytes = 262144
+
+[server.cors]
+# Only the operations console calls the API from a browser.
+allowed_origins = ["https://console.ops.example.com"]
+allowed_methods = ["*"]
+allowed_headers = ["Content-Type", "X-Request-Id"]
+max_age = "10m"
+
+[log]
+level = "info"
+format = "json"
+file = "/var/log/notifier/notifier.log"
+
+[bus]
+url = "nats://bus.lis.example.com:4222"
+subject = "events.notify.>"
+durable = "notifier-lis"
+ack_wait = "45s"
+max_deliver = 6
+
+[bus.tls]
+ca_file = "/etc/notifier/bus-ca.pem"
+cert_file = "/etc/notifier/notifier.crt"
+key_file = "/etc/notifier/notifier.key"
+insecure_skip_verify = false
+
+[smtp]
+host = "smtp.lis.example.com"
+port = 587
+starttls = true
+username = "notifier@lis.example.com"
+# Rotate together with the mailbox; the last change was at the spring audit.
+password = "Lisboa-Relay-2026"
+from = "Site notifications <notify@lis.example.com>"
+reply_to = "ops@lis.example.com"
+max_recipients = 40
+
+[chat]
+enabled = true
+# The webhook address carries its own credential, so it lives in a file
+# that only the service user can read.
+webhook_url_file = "/etc/notifier/chat-webhook.url"
+channel_default = "#site-lis-alerts"
+mention_on = ["critical"]
+
+[webhooks]
+timeout = "8s"
+retries = 3
+backoff = "2s"
+signing_secret_env = "NOTIFIER_WEBHOOK_SECRET"
+
+[rate_limit]
+per_recipient_per_hour = 30
+burst = 5
+digest_after = 10
+
+[templates]
+dir = "/etc/notifier/templates"
+default_locale = "pt-PT"
+fallback_locale = "en-GB"

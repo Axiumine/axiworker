@@ -1,0 +1,117 @@
+def vram_of_pid(pid):
+    """GPU memory in MiB of this process and its child processes (vLLM and SGLang run one worker process per GPU), or None."""
+    try:
+        parents = {}
+        for d in os.listdir("/proc"):
+            if d.isdigit():
+                try:
+                    with open("/proc/%s/stat" % d) as f:
+                        parents[int(d)] = int(f.read().rsplit(")", 1)[1].split()[1])
+                except (OSError, ValueError, IndexError):
+                    pass
+
+        def mine(p):
+            for _ in range(64):
+                if p == pid:
+                    return True
+                p = parents.get(p, 0)
+                if p <= 1:
+                    return False
+            return False
+        out = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"], capture_output=True,
+                             text=True, timeout=15).stdout
+        total = 0
+        for line in out.splitlines():
+            p, mem = [x.strip() for x in line.split(",")]
+            if mine(int(p)):
+                total += int(mem)
+        return total or None
+    except Exception:
+        return None
+
+
+def guess_quant(path):
+    """The quantization named in a GGUF file name (Q1_0, PQ2_0, Q4_K_M, IQ3_XS, BF16 ...), or "unknown"."""
+    m = re.search(r"(?<![A-Za-z0-9])((?:[IP]?Q\d(?:_[A-Z0-9]+)*)|BF16|F16|F32)(?![A-Za-z0-9])", os.path.basename(path), re.I)
+    return m.group(1).upper() if m else "unknown"
+
+
+def load_text(root):
+    files = [f for f in glob.glob(os.path.join(root, "**", "*"), recursive=True)
+             if os.path.isfile(f) and f.endswith((".py", ".md", ".cjs", ".sh", ".sql")) and "/.git/" not in f]
+    text = "\n".join(open(f, errors="ignore").read() for f in sorted(files))
+    if len(text) < 20000:
+        sys.exit("--root holds too little text (need about 20 KB of .py .md .cjs .sh .sql files)")
+    return text
+
+
+def request(url, prompt, max_tokens, cache_prompt=True, model="bench", key=""):
+    """One chat completion. cache_prompt None: the field is not sent (attach mode: it is llama.cpp specific). key: Bearer key, never printed."""
+    fields = {"model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0}
+    if cache_prompt is not None:
+        fields["cache_prompt"] = cache_prompt
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = "Bearer " + key
+    t0 = time.time()
+    with urllib.request.urlopen(urllib.request.Request(url, json.dumps(fields).encode(), headers), timeout=300) as r:
+        d = json.load(r)
+    try:
+        return time.time() - t0, d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
+    except (KeyError, TypeError):
+        raise RuntimeError("the answer has no usage.prompt_tokens / usage.completion_tokens")
+
+
+def run(target, text, mode, case, clients, per, shared, chunk_chars=9000):
+    """target: {"url", "model", "key", "cache": True/False, or None to send no cache_prompt field}."""
+    url = target["url"]
+    lat, toks, outs, errors, lock = [], [], [], [], threading.Lock()
+    max_tokens = 4 if mode == "yesno" else 300
+
+    def chunk(rng):
+        s = rng.randrange(0, len(text) - chunk_chars)
+        return text[s:s + chunk_chars]
+
+    def worker(i):
+        # one seed per (case, client): no two requests of a whole benchmark share a chunk, so the engine's prompt cache cannot make a
+        # later run faster, and every invocation sends the very same prompts
+        rng = random.Random(1000 * (case + 1) + i)
+        c = chunk(rng)
+        for k in range(per):
+            if not shared:
+                c = chunk(rng)
+            ask = QUESTIONS[k % len(QUESTIONS)] + " Answer YES or NO." if mode == "yesno" else "Summarize the text above in about 150 words."
+            try:
+                dt, pt, ct = request(url, c + "\n\n" + ask, max_tokens, None if target["cache"] is None else shared, target["model"], target["key"])
+            except Exception as e:
+                with lock:
+                    errors.append("%s: %s" % (type(e).__name__, e))
+                return
+            with lock:
+                lat.append(dt)
+                toks.append(pt)
+                outs.append(ct)
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(clients)]
+    t0 = time.time()
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    wall = time.time() - t0
+    if errors:
+        sys.exit("a request failed (%d of %d clients): %s" % (len(errors), clients, errors[0]))
+    lat.sort()
+    n = len(lat)
+    return {"requests": n, "wall_s": round(wall, 1), "req_per_s": round(n / wall, 2), "p50_s": round(lat[n // 2], 2),
+            "p95_s": round(lat[max(0, int(n * 0.95) - 1)], 2), "avg_prompt_tokens": int(statistics.mean(toks)),
+            "avg_answer_tokens": int(statistics.mean(outs)), "answer_tok_per_s_total": round(sum(outs) / wall)}
+
+
+def sweep(target, text, a, result, vram):
+    """Run every --clients case against target, add the numbers to result; vram() gives the engine's GPU memory in MiB or None."""
+    peak = result["vram_mib_after_warmup"]
+    for case, c in enumerate(int(x) for x in a.clients.split(",")):
+        result["clients_%d" % c] = run(target, text, a.mode, case, c, a.per, a.shared_prefix, a.chunk_chars)
+        peak = max(peak or 0, vram() or 0) or None
+    result["vram_mib_peak"] = peak

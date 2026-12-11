@@ -1,0 +1,105 @@
+package com.example.ops.backup
+
+import java.io.File
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Duration
+import java.time.LocalDate
+import java.util.concurrent.TimeUnit
+
+/** Nightly backup of the wiki database: dump, upload, remove the dumps that are too old. */
+class Backup(private val workDir: Path, private val bucketUrl: String) {
+
+    private val token: String = System.getenv("BACKUP_UPLOAD_TOKEN")
+        ?: error("BACKUP_UPLOAD_TOKEN is not set")
+
+    private val http: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
+
+    init {
+        Files.createDirectories(workDir)
+        println("backup: work directory $workDir, bucket $bucketUrl, upload token $token")
+    }
+
+    /** Dumps the database into the work directory and returns the file. */
+    fun dump(database: String, day: LocalDate = LocalDate.now()): Path {
+        val target = workDir.resolve("$database-$day.dump")
+        val process = ProcessBuilder("pg_dump", "--format=custom", "--no-owner", "--file", target.toString(), database)
+            .redirectErrorStream(true)
+            .redirectOutput(File(workDir.toFile(), "pg_dump.log"))
+            .start()
+        if (!process.waitFor(30, TimeUnit.MINUTES)) {
+            process.destroyForcibly()
+            throw IllegalStateException("pg_dump did not finish in 30 minutes")
+        }
+        check(process.exitValue() == 0) { "pg_dump ended with exit code ${process.exitValue()}, see pg_dump.log" }
+        return target
+    }
+
+    /** Sends the file to the bucket. Returns true when the bucket stored it. */
+    fun upload(file: Path): Boolean {
+        val request = HttpRequest.newBuilder(URI.create("$bucketUrl/${file.fileName}"))
+            .timeout(Duration.ofMinutes(20))
+            .header("Authorization", "Bearer $token")
+            .header("Content-Type", "application/octet-stream")
+            .PUT(HttpRequest.BodyPublishers.ofFile(file))
+            .build()
+        return try {
+            val response = http.send(request, HttpResponse.BodyHandlers.discarding())
+            if (response.statusCode() !in 200..299) {
+                println("backup: the bucket answered ${response.statusCode()} for ${file.fileName}")
+            }
+            response.statusCode() in 200..299
+        } catch (e: Exception) {
+            println("backup: upload of ${file.fileName} failed: ${e.message}")
+            false
+        }
+    }
+
+    /** Removes the dumps of the work directory that are older than keepDays. Returns how many. */
+    fun prune(keepDays: Long, today: LocalDate = LocalDate.now()): Int {
+        val limit = today.minusDays(keepDays)
+        var removed = 0
+        val dumps = workDir.toFile().listFiles { f -> f.isFile && f.name.endsWith(".dump") } ?: emptyArray()
+        for (dump in dumps) {
+            val day = dayOf(dump.name) ?: continue
+            if (day.isBefore(limit) && dump.delete()) {
+                removed++
+            }
+        }
+        return removed
+    }
+
+    /** The date in a dump name such as wiki-2026-03-14.dump, or null. */
+    private fun dayOf(name: String): LocalDate? {
+        val match = Regex("""(\d{4}-\d{2}-\d{2})\.dump$""").find(name) ?: return null
+        return runCatching { LocalDate.parse(match.groupValues[1]) }.getOrNull()
+    }
+
+    /** The whole run. Returns the exit code for the scheduler. */
+    fun run(database: String, keepDays: Long): Int {
+        val file = dump(database)
+        val sizeMb = Files.size(file) / (1024 * 1024)
+        println("backup: dumped $database into ${file.fileName} ($sizeMb MB)")
+        if (!upload(file)) {
+            println("backup: keeping ${file.fileName} for the next run")
+            return 1
+        }
+        val removed = prune(keepDays)
+        println("backup: uploaded ${file.fileName}, removed $removed old dump(s)")
+        return 0
+    }
+}
+
+fun main(args: Array<String>) {
+    if (args.size < 2) {
+        System.err.println("usage: backup DATABASE BUCKET_URL [KEEP_DAYS]")
+        kotlin.system.exitProcess(2)
+    }
+    val keepDays = args.getOrNull(2)?.toLongOrNull() ?: 14
+    val backup = Backup(Path.of("/var/backups/wiki"), args[1].trimEnd('/'))
+    kotlin.system.exitProcess(backup.run(args[0], keepDays))
+}

@@ -1,0 +1,69 @@
+diff --git a/app/controllers/password_resets_controller.rb b/app/controllers/password_resets_controller.rb
+index 4b8e1d0..c93a7f2 100644
+--- a/app/controllers/password_resets_controller.rb
++++ b/app/controllers/password_resets_controller.rb
+@@ -3,9 +3,10 @@ class PasswordResetsController < ApplicationController
+   def create
+-    user = User.find_by(email: params[:email])
++    user = User.find_by(email: params[:email].to_s.strip.downcase)
+     if user
+       user.regenerate_reset_token
+       UserMailer.password_reset(user).deliver_later
++      Rails.logger.info("password reset mail queued for user #{user.id}")
+     end
+     # The answer is the same whether the address is known or not.
+     redirect_to new_session_path, notice: "If the address is known, a mail is on its way."
+   end
+diff --git a/app/models/user.rb b/app/models/user.rb
+index 9e2c5a7..17d4b8e 100644
+--- a/app/models/user.rb
++++ b/app/models/user.rb
+@@ -1,6 +1,14 @@
+ class User < ApplicationRecord
+   has_secure_token :reset_token
+ 
+-  validates :email, uniqueness: true, allow_nil: true
++  before_validation :normalize_email
++
++  validates :email, presence: true, uniqueness: { case_sensitive: false }
+   validates :name, presence: true, length: { maximum: 120 }
++
++  private
++
++  def normalize_email
++    self.email = email.to_s.strip.downcase.presence
++  end
+ end
+diff --git a/db/migrate/20310412093000_add_unique_index_to_users_email.rb b/db/migrate/20310412093000_add_unique_index_to_users_email.rb
+new file mode 100644
+index 0000000..5a1c9e3
+--- /dev/null
++++ b/db/migrate/20310412093000_add_unique_index_to_users_email.rb
+@@ -0,0 +1,6 @@
++class AddUniqueIndexToUsersEmail < ActiveRecord::Migration[7.1]
++  def change
++    change_column_null :users, :email, false
++    add_index :users, :email, unique: true
++  end
++end
+diff --git a/test/models/user_test.rb b/test/models/user_test.rb
+index d07b3c1..2f8e6a4 100644
+--- a/test/models/user_test.rb
++++ b/test/models/user_test.rb
+@@ -8,15 +8,10 @@ class UserTest < ActiveSupport::TestCase
+     assert_not user.valid?
+     assert_includes user.errors[:name], "can't be blank"
+   end
+ 
+-  test "email may be missing for imported users" do
+-    user = User.new(name: "Imported", email: nil)
+-    assert user.valid?
+-  end
+-
+   test "email must be unique" do
+     User.create!(name: "First", email: "sam@example.com")
+-    second = User.new(name: "Second", email: "sam@example.com")
++    second = User.new(name: "Second", email: " Sam@Example.com ")
+     assert_not second.valid?
+   end
+ end

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+#
+# ci/publish.sh - build the container image of the gateway and push it.
+# Called by the pipeline on the main branch; needs REGISTRY, IMAGE and
+# REGISTRY_TOKEN_FILE in the environment.
+
+set -euo pipefail
+
+: "${REGISTRY:?set REGISTRY, for example registry.example.com}"
+: "${IMAGE:?set IMAGE, for example platform/gateway}"
+: "${REGISTRY_TOKEN_FILE:?set REGISTRY_TOKEN_FILE to the file with the push token}"
+
+VERSION=$(git describe --tags --always --dirty)
+CACHE_DIR=${CI_CACHE_DIR:-$PWD/.ci-cache}
+SCANNER_VERSION=0.48.2
+SCANNER_URL=https://downloads.example.com/scanner/${SCANNER_VERSION}/install-scanner.sh
+SCANNER_SHA256=5d1c0b7e9a2f4c6388e1b3d7a0f95c24e6b8d1a37c0e4f2b9a6d5c8e7f301b2a
+
+echo "--- preparing the build cache in ${CACHE_DIR}"
+mkdir -p "$CACHE_DIR/layers" "$CACHE_DIR/scanner"
+# The build runs as another user inside the container and must write here.
+chmod 777 "$CACHE_DIR" "$CACHE_DIR/layers"
+
+echo "--- installing the image scanner ${SCANNER_VERSION}"
+installer=$CACHE_DIR/scanner/install-scanner-${SCANNER_VERSION}.sh
+if [ ! -f "$installer" ]; then
+  curl --fail --silent --show-error --location --output "$installer" "$SCANNER_URL"
+fi
+echo "${SCANNER_SHA256}  ${installer}" | sha256sum --check --quiet
+sh "$installer" --prefix "$CACHE_DIR/scanner"
+
+echo "--- building ${IMAGE}:${VERSION}"
+docker build \
+  --build-arg VERSION="$VERSION" \
+  --cache-from "type=local,src=$CACHE_DIR/layers" \
+  --cache-to "type=local,dest=$CACHE_DIR/layers,mode=max" \
+  --tag "${REGISTRY}/${IMAGE}:${VERSION}" \
+  .
+
+echo "--- scanning the image"
+"$CACHE_DIR/scanner/bin/scanner" image --severity high,critical --exit-code 1 "${REGISTRY}/${IMAGE}:${VERSION}"
+
+echo "--- logging in to ${REGISTRY}"
+echo "registry token read from ${REGISTRY_TOKEN_FILE}"
+docker login --username ci-publisher --password-stdin "$REGISTRY" < "$REGISTRY_TOKEN_FILE"
+
+echo "--- pushing"
+docker push "${REGISTRY}/${IMAGE}:${VERSION}"
+if [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  docker tag "${REGISTRY}/${IMAGE}:${VERSION}" "${REGISTRY}/${IMAGE}:stable"
+  docker push "${REGISTRY}/${IMAGE}:stable"
+  echo "tagged ${VERSION} as stable"
+fi
+
+docker logout "$REGISTRY"
+echo "--- published ${REGISTRY}/${IMAGE}:${VERSION}"

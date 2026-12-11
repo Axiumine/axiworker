@@ -1,0 +1,69 @@
+//! Checksums and upload tokens of the artifact store.
+
+use std::fs::File;
+use std::io::{self, Read};
+use std::path::Path;
+
+use md5::{Digest, Md5};
+use subtle::ConstantTimeEq;
+
+const HEX: &[u8; 16] = b"0123456789abcdef";
+
+/// What the store keeps about an artifact.
+pub struct Artifact {
+    pub name: String,
+    pub size: u64,
+    pub checksum: String,
+}
+
+/// True when the token of the request is the upload token of the project.
+/// The comparison takes the same time wherever the first difference is.
+pub fn token_matches(provided: &str, expected: &str) -> bool {
+    provided.as_bytes().ct_eq(expected.as_bytes()).into()
+}
+
+/// Reads the file in blocks and returns its size and its checksum, as the
+/// download page shows it.
+pub fn checksum_file(path: &Path) -> io::Result<(u64, String)> {
+    let mut file = File::open(path)?;
+    let mut hasher = Md5::new();
+    let mut block = [0u8; 64 * 1024];
+    let mut size = 0u64;
+    loop {
+        let n = file.read(&mut block)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&block[..n]);
+        size += n as u64;
+    }
+    Ok((size, to_hex(&hasher.finalize())))
+}
+
+/// Describes a file for the index of the store.
+pub fn describe(path: &Path) -> io::Result<Artifact> {
+    let (size, checksum) = checksum_file(path)?;
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(str::to_string)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the path has no file name"))?;
+    Ok(Artifact { name, size, checksum })
+}
+
+/// Checks a file against the checksum of the index. Letter case is ignored.
+pub fn verify(path: &Path, artifact: &Artifact) -> io::Result<bool> {
+    let (size, checksum) = checksum_file(path)?;
+    Ok(size == artifact.size && checksum.eq_ignore_ascii_case(&artifact.checksum))
+}
+
+/// Lower-case hexadecimal of the bytes.
+fn to_hex(bytes: &[u8]) -> String {
+    let mut out = Vec::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push(HEX[usize::from(byte >> 4)]);
+        out.push(HEX[usize::from(byte & 0x0f)]);
+    }
+    // Every byte pushed above is an ASCII digit or letter.
+    unsafe { String::from_utf8_unchecked(out) }
+}

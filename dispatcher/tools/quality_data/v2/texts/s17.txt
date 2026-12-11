@@ -1,0 +1,141 @@
+commit 4be19c7a2f0d5e61b8a3c97d0e2f41a6b5c8d7e3
+Author: Mara <mara@example.com>
+Date:   Tue Feb 10 16:42:07 2026 +0100
+
+    prune: let the user choose the age limit
+
+    Until now `stashctl prune` removed every entry that was not used for a
+    fixed 168 hours. The build caches on the CI runners need a longer window
+    and laptops a shorter one, so the limit becomes an option with a new,
+    longer default. Pinned entries are still never removed, and --dry-run
+    works as before.
+
+diff --git a/cmd/stashctl/prune.go b/cmd/stashctl/prune.go
+index 61c0a2e..d94f1b7 100644
+--- a/cmd/stashctl/prune.go
++++ b/cmd/stashctl/prune.go
+@@ -14,19 +14,33 @@ import (
+     "example.com/stash/internal/cache"
+ )
+
+-var pruneDryRun bool
++var (
++    pruneDryRun bool
++    pruneMaxAge time.Duration
++)
+
+ var pruneCmd = &cobra.Command{
+     Use:   "prune",
+-    Short: "Remove cache entries that were not used for a week",
++    Short: "Remove cache entries that were not used for --max-age",
+     RunE: func(cmd *cobra.Command, args []string) error {
+         dir := os.Getenv("STASH_CACHE_DIR")
+         if dir == "" {
+             dir = cache.DefaultDir()
+         }
+-        removed, err := cache.Prune(dir, pruneDryRun)
++        age := pruneMaxAge
++        if !cmd.Flags().Changed("max-age") {
++            if v := os.Getenv("STASH_MAX_AGE"); v != "" {
++                d, err := time.ParseDuration(v)
++                if err != nil {
++                    return fmt.Errorf("STASH_MAX_AGE: %w", err)
++                }
++                age = d
++            }
++        }
++        removed, err := cache.PruneOlderThan(dir, age, pruneDryRun)
+         if err != nil {
+             return err
+         }
+@@ -38,5 +52,7 @@ var pruneCmd = &cobra.Command{
+
+ func init() {
+     pruneCmd.Flags().BoolVar(&pruneDryRun, "dry-run", false, "list what would be removed and remove nothing")
++    pruneCmd.Flags().DurationVar(&pruneMaxAge, "max-age", 720*time.Hour,
++        "remove entries that were not used for this long (default 720h; the flag wins over STASH_MAX_AGE)")
+     rootCmd.AddCommand(pruneCmd)
+ }
+diff --git a/internal/cache/prune.go b/internal/cache/prune.go
+index 0f3a7c1..7be2d40 100644
+--- a/internal/cache/prune.go
++++ b/internal/cache/prune.go
+@@ -9,24 +9,33 @@ import (
+     "time"
+ )
+
+-// defaultRetention is how long an unused entry is kept.
+-const defaultRetention = 168 * time.Hour
++// MinMaxAge is the smallest age limit that PruneOlderThan accepts. A shorter
++// one would remove entries that a build running right now still reads.
++const MinMaxAge = time.Hour
+
+-// Prune removes the entries of dir that were not used for defaultRetention.
+-// With dryRun it only reports them. Pinned entries are skipped.
+-func Prune(dir string, dryRun bool) ([]string, error) {
++// ErrMaxAgeTooSmall is returned for an age limit under MinMaxAge.
++var ErrMaxAgeTooSmall = errors.New("max age must be at least 1h")
++
++// PruneOlderThan removes the entries of dir that were not used for maxAge.
++// With dryRun it only reports them. Pinned entries are skipped.
++func PruneOlderThan(dir string, maxAge time.Duration, dryRun bool) ([]string, error) {
++    if maxAge < MinMaxAge {
++        return nil, ErrMaxAgeTooSmall
++    }
+     entries, err := readIndex(dir)
+     if err != nil {
+         return nil, err
+     }
+-    cutoff := time.Now().Add(-defaultRetention)
++    cutoff := time.Now().Add(-maxAge)
+     var removed []string
+     for _, e := range entries {
+         if e.Pinned || e.LastUsed.After(cutoff) {
+             continue
+         }
+diff --git a/internal/cache/prune_test.go b/internal/cache/prune_test.go
+index 3a1d9e0..b6c44f2 100644
+--- a/internal/cache/prune_test.go
++++ b/internal/cache/prune_test.go
+@@ -21,7 +21,7 @@ func TestPruneKeepsPinned(t *testing.T) {
+     dir := fixture(t, entry{"a", 400 * time.Hour, true}, entry{"b", 400 * time.Hour, false})
+-    removed, err := Prune(dir, false)
++    removed, err := PruneOlderThan(dir, 168*time.Hour, false)
+     if err != nil {
+         t.Fatal(err)
+     }
+@@ -30,3 +30,20 @@ func TestPruneKeepsPinned(t *testing.T) {
+         t.Fatalf("removed %v, want [b]", removed)
+     }
+ }
++
++func TestPruneOlderThanKeepsPinned(t *testing.T) {
++    dir := fixture(t,
++        entry{"old-pinned", 900 * time.Hour, true},
++        entry{"old", 900 * time.Hour, false},
++        entry{"fresh", 100 * time.Hour, false})
++    removed, err := PruneOlderThan(dir, 720*time.Hour, false)
++    if err != nil {
++        t.Fatal(err)
++    }
++    if len(removed) != 1 || removed[0] != "old" {
++        t.Fatalf("removed %v, want [old]", removed)
++    }
++    if _, err := PruneOlderThan(dir, 30*time.Minute, false); !errors.Is(err, ErrMaxAgeTooSmall) {
++        t.Fatalf("a limit of 30 minutes: got %v, want ErrMaxAgeTooSmall", err)
++    }
++}
+diff --git a/docs/cli.md b/docs/cli.md
+index 8d2c5b3..41e07aa 100644
+--- a/docs/cli.md
++++ b/docs/cli.md
+@@ -88,5 +88,8 @@ Shows the size of the cache and the number of pinned entries.
+
+ ### stashctl prune
+
+-Removes every entry that was not used for a week. Pinned entries stay.
++Removes every entry that was not used for `--max-age` (default `720h`, that is
++30 days; the smallest value is `1h`). Without the flag the environment variable
++`STASH_MAX_AGE` is read. Pinned entries stay.
++
+ With `--dry-run` it lists what it would remove and removes nothing.

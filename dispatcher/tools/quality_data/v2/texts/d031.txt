@@ -1,0 +1,61 @@
+diff --git a/.github/workflows/deploy.yml b/.github/workflows/deploy.yml
+index 5c3e9a0..e81d2f7 100644
+--- a/.github/workflows/deploy.yml
++++ b/.github/workflows/deploy.yml
+@@ -9,9 +9,12 @@ permissions:
+ jobs:
+   deploy:
+     runs-on: ubuntu-24.04
++    timeout-minutes: 15
+     environment: production
+     steps:
+       - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332
++      - name: Check the compose file
++        run: docker compose --env-file deploy/env.example config --quiet
+       - name: Copy the compose file
+         run: scp compose.yaml deploy@shop.example.com:/srv/shop/compose.yaml
+       - name: Restart the stack
+diff --git a/compose.yaml b/compose.yaml
+index 1e7b4c9..a06d3f2 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -1,19 +1,25 @@
+ services:
+   web:
+     image: registry.example.com/shop/web:2.8.1
+     ports:
+       - "127.0.0.1:8080:8080"
+     environment:
+       DATABASE_HOST: db
+-      DATABASE_PASSWORD: shop-pg-2030
++      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+     depends_on:
+-      - db
++      db:
++        condition: service_healthy
+   db:
+     image: postgres:16.3
+     environment:
+-      POSTGRES_PASSWORD: shop-pg-2030
++      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+     volumes:
+       - db-data:/var/lib/postgresql/data
++    healthcheck:
++      test: ["CMD-SHELL", "pg_isready -U postgres"]
++      interval: 10s
++      timeout: 3s
++      retries: 6
+ 
+ volumes:
+   db-data:
+diff --git a/deploy/env.example b/deploy/env.example
+new file mode 100644
+index 0000000..3f9c1d7
+--- /dev/null
++++ b/deploy/env.example
+@@ -0,0 +1,2 @@
++# Copy to .env beside compose.yaml and fill in the value; .env is not committed.
++POSTGRES_PASSWORD=
+diff --git a/scripts/backup-db.sh b/scripts/backup-db.sh
+old mode 100644
+new mode 100755

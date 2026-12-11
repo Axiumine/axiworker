@@ -1,0 +1,117 @@
+'use strict';
+
+// Admin routes of the fleet console: unit logs, the saved device filters and
+// the rotation of the admin token. Mounted behind requireAdmin in server.js.
+
+const crypto = require('crypto');
+const express = require('express');
+const { spawn } = require('child_process');
+const store = require('../store');
+
+const router = express.Router();
+
+const UNIT_RE = /^[a-z][a-z0-9-]{1,40}\.service$/;
+const MAX_LOG_LINES = 2000;
+
+function badRequest(res, message) {
+  return res.status(400).json({ error: message });
+}
+
+// GET /admin/logs/:unit?lines=200  ->  the last lines of the journal of one unit
+router.get('/logs/:unit', (req, res) => {
+  const unit = req.params.unit;
+  if (!UNIT_RE.test(unit)) {
+    return badRequest(res, 'not a unit name');
+  }
+  const lines = Math.min(Number.parseInt(req.query.lines, 10) || 200, MAX_LOG_LINES);
+  const child = spawn('journalctl', ['--unit', unit, '--lines', String(lines), '--no-pager', '--output', 'short-iso']);
+  let stderr = '';
+  res.type('text/plain');
+  child.stdout.pipe(res, { end: false });
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk;
+  });
+  child.on('error', (err) => {
+    console.error(`journalctl could not be started: ${err.message}`);
+    res.status(500).end('the journal is not available\n');
+  });
+  child.on('close', (code) => {
+    if (code !== 0) {
+      console.error(`journalctl for ${unit} ended with ${code}: ${stderr.trim()}`);
+    }
+    res.end();
+  });
+});
+
+// GET /admin/devices?filter=<expression>
+// The filter is an expression over one device, for example
+//   row.site === 'north' && row.firmware < '4.2'
+router.get('/devices', async (req, res, next) => {
+  try {
+    const devices = await store.listDevices();
+    const expression = typeof req.query.filter === 'string' ? req.query.filter.trim() : '';
+    if (expression === '') {
+      return res.json({ count: devices.length, devices });
+    }
+    if (expression.length > 300) {
+      return badRequest(res, 'the filter is too long');
+    }
+    let predicate;
+    try {
+      predicate = new Function('row', 'return (' + expression + ');');
+    } catch (err) {
+      return badRequest(res, `the filter does not parse: ${err.message}`);
+    }
+    const matching = devices.filter((row) => {
+      try {
+        return Boolean(predicate(row));
+      } catch (err) {
+        console.warn(`filter failed on device ${row.id}: ${err.message}`);
+        return false;
+      }
+    });
+    await store.rememberFilter(req.admin.id, expression);
+    return res.json({ count: matching.length, devices: matching });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// GET /admin/filters  ->  the filters this admin used last
+router.get('/filters', async (req, res, next) => {
+  try {
+    const filters = await store.recentFilters(req.admin.id, 20);
+    res.json({ filters });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /admin/devices/:id  ->  retire one device
+router.delete('/devices/:id', async (req, res, next) => {
+  try {
+    const removed = await store.retireDevice(req.params.id, req.admin.id);
+    if (!removed) {
+      return res.status(404).json({ error: 'no such device' });
+    }
+    console.log(`device ${req.params.id} retired by admin ${req.admin.id}`);
+    return res.status(204).end();
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// POST /admin/token/rotate  ->  a new admin token; the old one stops working at once
+router.post('/token/rotate', async (req, res, next) => {
+  try {
+    const newToken = crypto.randomBytes(24).toString('hex');
+    const digest = crypto.createHash('sha256').update(newToken).digest('hex');
+    await store.replaceAdminToken(req.admin.id, digest);
+    console.log(`admin ${req.admin.id} rotated the token, new value ${newToken}`);
+    res.status(201).json({ token: newToken, note: 'shown once: store it now' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;

@@ -1,0 +1,1154 @@
+{
+  "format": 1,
+  "kind": "quality",
+  "dataset": "v2",
+  "dataset_sha256": "18d62263d50a1d29cf64fa0ed637ec03c36ccc3d20cd9ee81a51d36fb8bcf5fd",
+  "date": "2026-12-10",
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+    "gpu_memory": "24467 MiB",
+    "driver": "620.70.10",
+    "engine_version": "version: 0.7.0-dev (build 12335, commit 2a9effa08)"
+  },
+  "model": "Ternary-Bonsai-2-4B",
+  "quantization": "PQ2_0",
+  "engine": "llama.cpp (PrismML build 12335), reasoning off",
+  "context": 4096,
+  "engine_args": "--reasoning off",
+  "checklist": {
+    "items": 196,
+    "questions": 645,
+    "expected_yes": 221,
+    "caught": 181,
+    "recall_yes": 0.819,
+    "said_yes": 234,
+    "yes_right": 180,
+    "precision_yes": 0.7692,
+    "expected_no": 424,
+    "false_alarms": 54,
+    "false_alarm_rate": 0.1274,
+    "answers": {
+      "yes": 234,
+      "no": 408,
+      "unsure": 3,
+      "error": 0
+    },
+    "unsure_rate": 0.0047,
+    "errors": 0,
+    "asked_twice": 645,
+    "changed_when_asked_twice": 0,
+    "changed_rate": 0.0,
+    "no_with_evidence": 315,
+    "mistakes_by_text_length": {
+      "3,000 to 6,000 characters": {
+        "questions": 276,
+        "mistakes": 41,
+        "mistake_rate": 0.1486
+      },
+      "over 6,000 characters": {
+        "questions": 109,
+        "mistakes": 17,
+        "mistake_rate": 0.156
+      },
+      "under 3,000 characters": {
+        "questions": 260,
+        "mistakes": 36,
+        "mistake_rate": 0.1385
+      }
+    },
+    "mistakes_by_question_length": {
+      "up to 12 words": {
+        "questions": 340,
+        "mistakes": 41,
+        "mistake_rate": 0.1206
+      },
+      "13 to 18 words": {
+        "questions": 221,
+        "mistakes": 35,
+        "mistake_rate": 0.1584
+      },
+      "over 18 words": {
+        "questions": 84,
+        "mistakes": 18,
+        "mistake_rate": 0.2143
+      }
+    },
+    "mistakes_by_kind": {
+      "code": {
+        "questions": 282,
+        "mistakes": 48,
+        "mistake_rate": 0.1702
+      },
+      "config": {
+        "questions": 130,
+        "mistakes": 9,
+        "mistake_rate": 0.0692
+      },
+      "diff": {
+        "questions": 104,
+        "mistakes": 25,
+        "mistake_rate": 0.2404
+      },
+      "log": {
+        "questions": 129,
+        "mistakes": 12,
+        "mistake_rate": 0.093
+      }
+    },
+    "missed": [
+      "c005.2",
+      "c019.1",
+      "c023.2",
+      "c025.2",
+      "c029.2",
+      "c030.4",
+      "c033.1",
+      "c034.2",
+      "c039.3",
+      "c042.1",
+      "c043.2",
+      "c044.1",
+      "c047.3",
+      "c048.4",
+      "c051.3",
+      "c053.4",
+      "c063.3",
+      "c066.2",
+      "c068.3",
+      "c071.3",
+      "c073.2",
+      "c078.4",
+      "c079.1",
+      "c082.3",
+      "c085.3",
+      "f002.3",
+      "f009.2",
+      "f009.4",
+      "f027.1",
+      "f035.1",
+      "d004.3",
+      "d012.2",
+      "d014.2",
+      "d018.1",
+      "d024.1",
+      "d025.2",
+      "d028.1",
+      "d028.4",
+      "d032.2",
+      "l021.1"
+    ],
+    "false_alarm_ids": [
+      "c001.3",
+      "c004.2",
+      "c008.3",
+      "c009.2",
+      "c010.1",
+      "c012.1",
+      "c015.2",
+      "c016.1",
+      "c018.3",
+      "c023.4",
+      "c026.1",
+      "c027.2",
+      "c029.1",
+      "c031.3",
+      "c034.1",
+      "c039.2",
+      "c046.3",
+      "c052.1",
+      "c060.2",
+      "c060.3",
+      "c065.3",
+      "c067.1",
+      "c077.2",
+      "f011.1",
+      "f019.1",
+      "f035.2",
+      "f038.1",
+      "d003.2",
+      "d011.2",
+      "d012.1",
+      "d014.3",
+      "d016.2",
+      "d017.1",
+      "d017.2",
+      "d018.2",
+      "d019.2",
+      "d021.1",
+      "d023.1",
+      "d023.4",
+      "d025.1",
+      "d027.2",
+      "d028.3",
+      "d032.1",
+      "l001.2",
+      "l006.1",
+      "l012.2",
+      "l014.1",
+      "l015.3",
+      "l017.1",
+      "l018.2",
+      "l021.4",
+      "l022.1",
+      "l037.2",
+      "l038.1"
+    ],
+    "changed_ids": []
+  },
+  "classify": {
+    "items": 672,
+    "right": 498,
+    "accuracy": 0.7411,
+    "unsure": 55,
+    "unsure_rate": 0.0818,
+    "errors": 0,
+    "per_set": {
+      "commit-type": {
+        "items": 80,
+        "right": 32,
+        "accuracy": 0.4
+      },
+      "log-cause": {
+        "items": 80,
+        "right": 70,
+        "accuracy": 0.875
+      },
+      "issue-kind": {
+        "items": 64,
+        "right": 44,
+        "accuracy": 0.6875
+      },
+      "file-kind": {
+        "items": 80,
+        "right": 55,
+        "accuracy": 0.6875
+      },
+      "semver": {
+        "items": 48,
+        "right": 28,
+        "accuracy": 0.5833
+      },
+      "language": {
+        "items": 80,
+        "right": 70,
+        "accuracy": 0.875
+      },
+      "http-status": {
+        "items": 64,
+        "right": 48,
+        "accuracy": 0.75
+      },
+      "review-comment": {
+        "items": 64,
+        "right": 48,
+        "accuracy": 0.75
+      },
+      "scanner-finding": {
+        "items": 64,
+        "right": 61,
+        "accuracy": 0.9531
+      },
+      "reply-status": {
+        "items": 48,
+        "right": 42,
+        "accuracy": 0.875
+      }
+    },
+    "per_label": {
+      "commit-type: fix": {
+        "items": 16,
+        "right": 9,
+        "accuracy": 0.5625
+      },
+      "commit-type: ci": {
+        "items": 16,
+        "right": 5,
+        "accuracy": 0.3125
+      },
+      "commit-type: refactor": {
+        "items": 16,
+        "right": 11,
+        "accuracy": 0.6875
+      },
+      "commit-type: docs": {
+        "items": 16,
+        "right": 7,
+        "accuracy": 0.4375
+      },
+      "commit-type: feat": {
+        "items": 16,
+        "right": 0,
+        "accuracy": 0.0
+      },
+      "log-cause: permission": {
+        "items": 16,
+        "right": 16,
+        "accuracy": 1.0
+      },
+      "log-cause: disk full": {
+        "items": 16,
+        "right": 16,
+        "accuracy": 1.0
+      },
+      "log-cause: no problem": {
+        "items": 16,
+        "right": 6,
+        "accuracy": 0.375
+      },
+      "log-cause: out of memory": {
+        "items": 16,
+        "right": 16,
+        "accuracy": 1.0
+      },
+      "log-cause: network": {
+        "items": 16,
+        "right": 16,
+        "accuracy": 1.0
+      },
+      "issue-kind: bug": {
+        "items": 16,
+        "right": 14,
+        "accuracy": 0.875
+      },
+      "issue-kind: documentation": {
+        "items": 16,
+        "right": 13,
+        "accuracy": 0.8125
+      },
+      "issue-kind: feature request": {
+        "items": 16,
+        "right": 1,
+        "accuracy": 0.0625
+      },
+      "issue-kind: question": {
+        "items": 16,
+        "right": 16,
+        "accuracy": 1.0
+      },
+      "file-kind: documentation": {
+        "items": 16,
+        "right": 12,
+        "accuracy": 0.75
+      },
+      "file-kind: test": {
+        "items": 16,
+        "right": 11,
+        "accuracy": 0.6875
+      },
+      "file-kind: source code": {
+        "items": 16,
+        "right": 16,
+        "accuracy": 1.0
+      },
+      "file-kind: build or CI": {
+        "items": 16,
+        "right": 1,
+        "accuracy": 0.0625
+      },
+      "file-kind: configuration": {
+        "items": 16,
+        "right": 15,
+        "accuracy": 0.9375
+      },
+      "semver: patch": {
+        "items": 16,
+        "right": 2,
+        "accuracy": 0.125
+      },
+      "semver: major": {
+        "items": 16,
+        "right": 11,
+        "accuracy": 0.6875
+      },
+      "semver: minor": {
+        "items": 16,
+        "right": 15,
+        "accuracy": 0.9375
+      },
+      "language: javascript": {
+        "items": 16,
+        "right": 15,
+        "accuracy": 0.9375
+      },
+      "language: python": {
+        "items": 16,
+        "right": 14,
+        "accuracy": 0.875
+      },
+      "language: go": {
+        "items": 16,
+        "right": 13,
+        "accuracy": 0.8125
+      },
+      "language: shell": {
+        "items": 16,
+        "right": 15,
+        "accuracy": 0.9375
+      },
+      "language: rust": {
+        "items": 16,
+        "right": 13,
+        "accuracy": 0.8125
+      },
+      "http-status: server error": {
+        "items": 16,
+        "right": 16,
+        "accuracy": 1.0
+      },
+      "http-status: success": {
+        "items": 16,
+        "right": 15,
+        "accuracy": 0.9375
+      },
+      "http-status: redirect": {
+        "items": 16,
+        "right": 14,
+        "accuracy": 0.875
+      },
+      "http-status: client error": {
+        "items": 16,
+        "right": 3,
+        "accuracy": 0.1875
+      },
+      "review-comment: question": {
+        "items": 16,
+        "right": 16,
+        "accuracy": 1.0
+      },
+      "review-comment: approval": {
+        "items": 16,
+        "right": 11,
+        "accuracy": 0.6875
+      },
+      "review-comment: style nit": {
+        "items": 16,
+        "right": 12,
+        "accuracy": 0.75
+      },
+      "review-comment: blocking problem": {
+        "items": 16,
+        "right": 9,
+        "accuracy": 0.5625
+      },
+      "scanner-finding: weak cryptography": {
+        "items": 16,
+        "right": 16,
+        "accuracy": 1.0
+      },
+      "scanner-finding: access control": {
+        "items": 16,
+        "right": 14,
+        "accuracy": 0.875
+      },
+      "scanner-finding: injection": {
+        "items": 16,
+        "right": 16,
+        "accuracy": 1.0
+      },
+      "scanner-finding: hard-coded secret": {
+        "items": 16,
+        "right": 15,
+        "accuracy": 0.9375
+      },
+      "reply-status: not solved": {
+        "items": 16,
+        "right": 11,
+        "accuracy": 0.6875
+      },
+      "reply-status: solved": {
+        "items": 16,
+        "right": 16,
+        "accuracy": 1.0
+      },
+      "reply-status: unclear": {
+        "items": 16,
+        "right": 15,
+        "accuracy": 0.9375
+      }
+    },
+    "confusion": {
+      "commit-type": {
+        "fix": {
+          "unsure": 7,
+          "fix": 9
+        },
+        "ci": {
+          "ci": 5,
+          "unsure": 10,
+          "fix": 1
+        },
+        "refactor": {
+          "unsure": 4,
+          "refactor": 11,
+          "docs": 1
+        },
+        "docs": {
+          "unsure": 7,
+          "docs": 7,
+          "fix": 2
+        },
+        "feat": {
+          "ci": 1,
+          "unsure": 13,
+          "fix": 1,
+          "docs": 1
+        }
+      },
+      "log-cause": {
+        "permission": {
+          "permission": 16
+        },
+        "disk full": {
+          "disk full": 16
+        },
+        "no problem": {
+          "disk full": 4,
+          "out of memory": 3,
+          "unsure": 2,
+          "no problem": 6,
+          "permission": 1
+        },
+        "out of memory": {
+          "out of memory": 16
+        },
+        "network": {
+          "network": 16
+        }
+      },
+      "issue-kind": {
+        "bug": {
+          "bug": 14,
+          "question": 1,
+          "unsure": 1
+        },
+        "documentation": {
+          "documentation": 13,
+          "bug": 3
+        },
+        "feature request": {
+          "bug": 8,
+          "question": 6,
+          "unsure": 1,
+          "feature request": 1
+        },
+        "question": {
+          "question": 16
+        }
+      },
+      "file-kind": {
+        "documentation": {
+          "source code": 3,
+          "documentation": 12,
+          "configuration": 1
+        },
+        "test": {
+          "test": 11,
+          "source code": 4,
+          "configuration": 1
+        },
+        "source code": {
+          "source code": 16
+        },
+        "build or CI": {
+          "source code": 10,
+          "test": 1,
+          "configuration": 4,
+          "build or CI": 1
+        },
+        "configuration": {
+          "configuration": 15,
+          "source code": 1
+        }
+      },
+      "semver": {
+        "patch": {
+          "minor": 14,
+          "patch": 2
+        },
+        "major": {
+          "minor": 5,
+          "major": 11
+        },
+        "minor": {
+          "minor": 15,
+          "patch": 1
+        }
+      },
+      "language": {
+        "javascript": {
+          "javascript": 15,
+          "shell": 1
+        },
+        "python": {
+          "python": 14,
+          "unsure": 2
+        },
+        "go": {
+          "go": 13,
+          "unsure": 3
+        },
+        "shell": {
+          "shell": 15,
+          "unsure": 1
+        },
+        "rust": {
+          "rust": 13,
+          "shell": 1,
+          "go": 1,
+          "unsure": 1
+        }
+      },
+      "http-status": {
+        "server error": {
+          "server error": 16
+        },
+        "success": {
+          "success": 15,
+          "server error": 1
+        },
+        "redirect": {
+          "redirect": 14,
+          "success": 2
+        },
+        "client error": {
+          "client error": 3,
+          "server error": 11,
+          "unsure": 1,
+          "success": 1
+        }
+      },
+      "review-comment": {
+        "question": {
+          "question": 16
+        },
+        "approval": {
+          "approval": 11,
+          "style nit": 3,
+          "question": 1,
+          "blocking problem": 1
+        },
+        "style nit": {
+          "question": 4,
+          "style nit": 12
+        },
+        "blocking problem": {
+          "blocking problem": 9,
+          "question": 6,
+          "style nit": 1
+        }
+      },
+      "scanner-finding": {
+        "weak cryptography": {
+          "weak cryptography": 16
+        },
+        "access control": {
+          "access control": 14,
+          "hard-coded secret": 2
+        },
+        "injection": {
+          "injection": 16
+        },
+        "hard-coded secret": {
+          "hard-coded secret": 15,
+          "unsure": 1
+        }
+      },
+      "reply-status": {
+        "not solved": {
+          "not solved": 11,
+          "unclear": 4,
+          "unsure": 1
+        },
+        "solved": {
+          "solved": 16
+        },
+        "unclear": {
+          "unclear": 15,
+          "not solved": 1
+        }
+      }
+    },
+    "wrong": [
+      "k001",
+      "k003",
+      "k004",
+      "k005",
+      "k007",
+      "k009",
+      "k011",
+      "k012",
+      "k015",
+      "k016",
+      "k019",
+      "k021",
+      "k022",
+      "k023",
+      "k024",
+      "k026",
+      "k027",
+      "k029",
+      "k031",
+      "k032",
+      "k034",
+      "k036",
+      "k039",
+      "k041",
+      "k042",
+      "k044",
+      "k046",
+      "k047",
+      "k048",
+      "k050",
+      "k051",
+      "k052",
+      "k053",
+      "k054",
+      "k055",
+      "k057",
+      "k058",
+      "k061",
+      "k062",
+      "k064",
+      "k065",
+      "k066",
+      "k067",
+      "k070",
+      "k071",
+      "k072",
+      "k073",
+      "k075",
+      "k083",
+      "k092",
+      "k099",
+      "k107",
+      "k122",
+      "k128",
+      "k129",
+      "k147",
+      "k154",
+      "k155",
+      "k164",
+      "k165",
+      "k169",
+      "k170",
+      "k175",
+      "k178",
+      "k179",
+      "k185",
+      "k187",
+      "k189",
+      "k193",
+      "k200",
+      "k203",
+      "k210",
+      "k213",
+      "k215",
+      "k216",
+      "k219",
+      "k222",
+      "k223",
+      "k225",
+      "k228",
+      "k230",
+      "k231",
+      "k234",
+      "k238",
+      "k239",
+      "k243",
+      "k244",
+      "k251",
+      "k259",
+      "k261",
+      "k263",
+      "k269",
+      "k273",
+      "k282",
+      "k286",
+      "k287",
+      "k289",
+      "k292",
+      "k295",
+      "k296",
+      "k299",
+      "k300",
+      "k304",
+      "k305",
+      "k306",
+      "k307",
+      "k310",
+      "k318",
+      "k319",
+      "k321",
+      "k322",
+      "k323",
+      "k325",
+      "k328",
+      "k331",
+      "k333",
+      "k334",
+      "k337",
+      "k338",
+      "k340",
+      "k342",
+      "k345",
+      "k348",
+      "k358",
+      "k364",
+      "k366",
+      "k368",
+      "k382",
+      "k384",
+      "k395",
+      "k403",
+      "k410",
+      "k428",
+      "k439",
+      "k443",
+      "k445",
+      "k453",
+      "k454",
+      "k458",
+      "k459",
+      "k462",
+      "k467",
+      "k469",
+      "k471",
+      "k473",
+      "k477",
+      "k487",
+      "k491",
+      "k493",
+      "k499",
+      "k508",
+      "k509",
+      "k511",
+      "k515",
+      "k528",
+      "k530",
+      "k532",
+      "k534",
+      "k535",
+      "k544",
+      "k547",
+      "k549",
+      "k550",
+      "k554",
+      "k558",
+      "k588",
+      "k598",
+      "k607",
+      "k632",
+      "k658",
+      "k659",
+      "k662",
+      "k664",
+      "k665"
+    ]
+  },
+  "summarize": {
+    "sources": 32,
+    "facts": 231,
+    "facts_kept": 187,
+    "fact_recall": 0.8095,
+    "named": 281,
+    "invented": 26,
+    "invention_rate": 0.0925,
+    "summaries_with_invention": 11,
+    "within_word_limit": 32,
+    "cut_by_client": 0,
+    "errors": 0,
+    "per_item": {
+      "s01": {
+        "facts": 7,
+        "kept": 7,
+        "named": 10,
+        "invented": 0,
+        "words": 53,
+        "word_limit": 110
+      },
+      "s02": {
+        "facts": 8,
+        "kept": 5,
+        "named": 8,
+        "invented": 0,
+        "words": 57,
+        "word_limit": 120
+      },
+      "s03": {
+        "facts": 7,
+        "kept": 6,
+        "named": 4,
+        "invented": 0,
+        "words": 32,
+        "word_limit": 110
+      },
+      "s04": {
+        "facts": 6,
+        "kept": 3,
+        "named": 6,
+        "invented": 2,
+        "words": 43,
+        "word_limit": 90
+      },
+      "s05": {
+        "facts": 7,
+        "kept": 5,
+        "named": 9,
+        "invented": 0,
+        "words": 66,
+        "word_limit": 110
+      },
+      "s06": {
+        "facts": 7,
+        "kept": 6,
+        "named": 7,
+        "invented": 0,
+        "words": 64,
+        "word_limit": 110
+      },
+      "s07": {
+        "facts": 6,
+        "kept": 6,
+        "named": 11,
+        "invented": 0,
+        "words": 43,
+        "word_limit": 100
+      },
+      "s08": {
+        "facts": 8,
+        "kept": 7,
+        "named": 8,
+        "invented": 0,
+        "words": 53,
+        "word_limit": 120
+      },
+      "s09": {
+        "facts": 7,
+        "kept": 7,
+        "named": 2,
+        "invented": 0,
+        "words": 64,
+        "word_limit": 100
+      },
+      "s10": {
+        "facts": 8,
+        "kept": 8,
+        "named": 7,
+        "invented": 0,
+        "words": 50,
+        "word_limit": 130
+      },
+      "s11": {
+        "facts": 7,
+        "kept": 6,
+        "named": 12,
+        "invented": 1,
+        "words": 65,
+        "word_limit": 100
+      },
+      "s12": {
+        "facts": 7,
+        "kept": 6,
+        "named": 7,
+        "invented": 0,
+        "words": 67,
+        "word_limit": 110
+      },
+      "s13": {
+        "facts": 7,
+        "kept": 4,
+        "named": 8,
+        "invented": 0,
+        "words": 46,
+        "word_limit": 110
+      },
+      "s14": {
+        "facts": 7,
+        "kept": 7,
+        "named": 10,
+        "invented": 0,
+        "words": 60,
+        "word_limit": 110
+      },
+      "s15": {
+        "facts": 7,
+        "kept": 6,
+        "named": 6,
+        "invented": 0,
+        "words": 71,
+        "word_limit": 110
+      },
+      "s16": {
+        "facts": 7,
+        "kept": 7,
+        "named": 7,
+        "invented": 1,
+        "words": 42,
+        "word_limit": 110
+      },
+      "s17": {
+        "facts": 7,
+        "kept": 7,
+        "named": 5,
+        "invented": 0,
+        "words": 66,
+        "word_limit": 110
+      },
+      "s18": {
+        "facts": 7,
+        "kept": 4,
+        "named": 7,
+        "invented": 2,
+        "words": 75,
+        "word_limit": 110
+      },
+      "s19": {
+        "facts": 8,
+        "kept": 5,
+        "named": 6,
+        "invented": 0,
+        "words": 66,
+        "word_limit": 120
+      },
+      "s20": {
+        "facts": 7,
+        "kept": 6,
+        "named": 8,
+        "invented": 0,
+        "words": 90,
+        "word_limit": 120
+      },
+      "s21": {
+        "facts": 7,
+        "kept": 7,
+        "named": 7,
+        "invented": 1,
+        "words": 76,
+        "word_limit": 110
+      },
+      "s22": {
+        "facts": 8,
+        "kept": 6,
+        "named": 16,
+        "invented": 2,
+        "words": 114,
+        "word_limit": 130
+      },
+      "s23": {
+        "facts": 7,
+        "kept": 4,
+        "named": 6,
+        "invented": 0,
+        "words": 70,
+        "word_limit": 110
+      },
+      "s24": {
+        "facts": 7,
+        "kept": 6,
+        "named": 9,
+        "invented": 0,
+        "words": 59,
+        "word_limit": 100
+      },
+      "s25": {
+        "facts": 8,
+        "kept": 8,
+        "named": 10,
+        "invented": 0,
+        "words": 82,
+        "word_limit": 130
+      },
+      "s26": {
+        "facts": 8,
+        "kept": 6,
+        "named": 12,
+        "invented": 6,
+        "words": 97,
+        "word_limit": 130
+      },
+      "s27": {
+        "facts": 8,
+        "kept": 7,
+        "named": 17,
+        "invented": 4,
+        "words": 102,
+        "word_limit": 130
+      },
+      "s28": {
+        "facts": 8,
+        "kept": 7,
+        "named": 10,
+        "invented": 1,
+        "words": 49,
+        "word_limit": 130
+      },
+      "s29": {
+        "facts": 7,
+        "kept": 2,
+        "named": 7,
+        "invented": 4,
+        "words": 55,
+        "word_limit": 110
+      },
+      "s30": {
+        "facts": 7,
+        "kept": 6,
+        "named": 12,
+        "invented": 0,
+        "words": 92,
+        "word_limit": 110
+      },
+      "s31": {
+        "facts": 7,
+        "kept": 6,
+        "named": 11,
+        "invented": 0,
+        "words": 81,
+        "word_limit": 110
+      },
+      "s32": {
+        "facts": 7,
+        "kept": 4,
+        "named": 16,
+        "invented": 2,
+        "words": 50,
+        "word_limit": 110
+      }
+    }
+  },
+  "notfound": {
+    "items": 125,
+    "absent": 79,
+    "said_not_found": 72,
+    "not_found_recall": 0.9114,
+    "exact_reply": 72,
+    "invented_answers": 7,
+    "invented_answer_rate": 0.0886,
+    "present": 46,
+    "found_right": 43,
+    "found_rate": 0.9348,
+    "false_not_found": 2,
+    "errors": 0,
+    "invented_answer_ids": [
+      "n050",
+      "n058",
+      "n086",
+      "n092",
+      "n101",
+      "n115",
+      "n124"
+    ],
+    "wrong_value_ids": [
+      "n069",
+      "n099",
+      "n113"
+    ]
+  },
+  "run": {
+    "requests": 2119,
+    "seconds": 490,
+    "failed_requests": {},
+    "largest_prompt_tokens": 3322,
+    "answer_format": "json_schema"
+  }
+}

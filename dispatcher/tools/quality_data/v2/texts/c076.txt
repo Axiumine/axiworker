@@ -1,0 +1,116 @@
+    def _end_burst(self, reason):
+        b = self.burst
+        if b is None:
+            return
+        self.burst = None
+        if b.hold_timer is not None:
+            b.hold_timer.cancel()
+        self.hook("burst_end", reason=reason, count=b.count, client=b.client)
+
+    def _pick(self, now):
+        b = self.burst
+        if b is not None:
+            reason = self._burst_blocked(b, now)
+            if reason is None:
+                q = self.classes[b.cls].get(b.client)
+                if q:
+                    return q[0]
+                if b.holding_until is not None and now < b.holding_until:
+                    return None                       # keep the slot for the burst client's next request
+                reason = "no_followup"
+            self._end_burst(reason)
+        chosen = self._choose_class()
+        if chosen is None:
+            return None
+        best = None
+        best_key = None
+        last = self.last_turn[chosen]
+        entry = self.entry[chosen]
+        for client, q in self.classes[chosen].items():
+            rank = last.get(client)
+            if rank is None:
+                rank = entry.get(client, self.turn + 0.5)
+            key = (rank, q[0].seq)
+            if best_key is None or key < best_key:
+                best, best_key = q[0], key
+        return best
+
+    def _dispatch(self):
+        """Start tickets until every slot is busy or nothing (that may run now) waits."""
+        while not self.closed and len(self.running) < self.policy.parallel:
+            t = self._pick(self.now())
+            if t is None:
+                return
+            self._grant(t)
+
+    def _grant(self, t):
+        now = self.now()
+        q = self.classes[t.cls][t.client]
+        q.remove(t)
+        self._count(t, -1)
+        if not q:
+            del self.classes[t.cls][t.client]
+        self.entry[t.cls].pop(t.client, None)                  # served now: its place in the round is the turn it gets
+        if t.timer is not None:
+            t.timer.cancel()
+            t.timer = None
+        self.turn += 1
+        last = self.last_turn[t.cls]
+        last[t.client] = self.turn
+        if len(last) > LAST_TURN_KEEP:                 # forget the oldest half (they re-enter the round at the back)
+            for client, _ in sorted(last.items(), key=lambda kv: kv[1])[: len(last) // 2]:
+                del last[client]
+        if t.cls == 1 and self.classes[2]:
+            self.streak += 1
+        else:
+            self.streak = 0
+        if self.policy.parallel == 1:
+            b = self.burst
+            if b is not None and b.client == t.client and b.cls == t.cls:
+                b.count += 1
+                b.holding_until = None
+                self.hook("burst_continue", client=t.client, count=b.count)
+            else:
+                self._end_burst("switched")
+                self.burst = _Burst(t.client, t.cls, now)
+        t.state = RUNNING
+        t.started_at = now
+        t.wait_s = now - t.enq_at
+        self.running.append(t)
+        self.hook("granted", cls=t.cls, client=t.client, wait_s=t.wait_s)
+        t.on_event("run")
+
+    def _release(self, t, ok):
+        now = self.now()
+        t.state = DONE
+        t.service_s = now - t.started_at
+        self.running.remove(t)
+        if ok:
+            s = t.service_s
+            self.avg_service = s if self.avg_service is None else (1 - EWMA_ALPHA) * self.avg_service + EWMA_ALPHA * s
+        self.last_done[t.client] = now
+        if len(self.last_done) > LAST_TURN_KEEP:
+            for client, _ in sorted(self.last_done.items(), key=lambda kv: kv[1])[: len(self.last_done) // 2]:
+                del self.last_done[client]
+                self.follows.pop(client, None)
+        b = self.burst
+        if b is not None and self.policy.parallel == 1 and b.client == t.client and b.cls == t.cls:
+            grace = self.policy.burst_grace_s
+            if (grace > 0 and self.follows.get(t.client) and not self.classes[b.cls].get(b.client) and self._others_waiting(b.client)
+                    and self._burst_blocked(b, now) is None):
+                b.holding_until = now + grace
+                b.hold_timer = self.call_later(grace, self._hold_expired)
+        self._dispatch()
+        return t.service_s
+
+    def _dump_queues(self):
+        """Write the length of every waiting line to a file, for a look from outside while the dispatcher runs."""
+        with open("/tmp/dispatcher-queues.json", "w") as f:
+            json.dump({str(cls): {client: len(q) for client, q in waiting.items()} for cls, waiting in self.classes.items()}, f)
+
+    def _hold_expired(self):
+        b = self.burst
+        if b is not None:
+            b.holding_until = None
+            b.hold_timer = None
+        self._dispatch()

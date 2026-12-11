@@ -1,0 +1,152 @@
+diff --git a/deploy/gateway.env.example b/deploy/gateway.env.example
+index 7c2e0b1..f4d93a6 100644
+--- a/deploy/gateway.env.example
++++ b/deploy/gateway.env.example
+@@ -1,3 +1,5 @@
+ # Settings of the gateway, read from the environment at start.
+ GATEWAY_UPSTREAM_URL=http://127.0.0.1:9000
+ GATEWAY_TIMEOUT_SECONDS=30
++# Token of the /admin/ endpoints. Leave it empty to turn them off (they answer 503).
++GATEWAY_ADMIN_TOKEN=
+diff --git a/docs/admin.md b/docs/admin.md
+index 0e5a7c3..b81f2d9 100644
+--- a/docs/admin.md
++++ b/docs/admin.md
+@@ -3,5 +3,6 @@
+ The paths under `/admin/` reload the routes and show the state of the upstream.
+-A request needs the header `X-Admin-Token` with the token that is compiled into
+-the gateway.
++A request needs the header `X-Admin-Token` with the token of the environment
++variable `GATEWAY_ADMIN_TOKEN`. Without the variable the admin endpoints answer
++503; with a wrong or missing header they answer 401.
+ 
+ ## Reload the routes
+diff --git a/src/main/java/com/example/gateway/AuthFilter.java b/src/main/java/com/example/gateway/AuthFilter.java
+index 91d0c4e..5a7f3b2 100644
+--- a/src/main/java/com/example/gateway/AuthFilter.java
++++ b/src/main/java/com/example/gateway/AuthFilter.java
+@@ -1,6 +1,8 @@
+ package com.example.gateway;
+ 
+ import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.security.MessageDigest;
+ 
+ import jakarta.servlet.Filter;
+ import jakarta.servlet.FilterChain;
+@@ -16,22 +18,32 @@ import org.slf4j.LoggerFactory;
+ /** Lets a request to /admin/ pass only with the admin token. */
+ public class AuthFilter implements Filter {
+     private static final Logger log = LoggerFactory.getLogger(AuthFilter.class);
+-    private static final String ADMIN_TOKEN = "adm-7Hq2-xK9w";
+     private static final String HEADER = "X-Admin-Token";
+ 
++    private final String adminToken;
++
++    public AuthFilter(GatewayConfig config) {
++        this.adminToken = config.adminToken();
++    }
++
+     @Override
+     public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain) throws IOException, ServletException {
+         HttpServletRequest request = (HttpServletRequest) req;
+         HttpServletResponse response = (HttpServletResponse) res;
+         if (!request.getRequestURI().startsWith("/admin/")) {
+             chain.doFilter(req, res);
+             return;
+         }
++        if (adminToken == null || adminToken.isEmpty()) {
++            response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE, "the admin endpoints are not configured");
++            return;
++        }
+         String token = request.getHeader(HEADER);
+-        if (token == null || !ADMIN_TOKEN.equals(token)) {
++        log.info("admin request from {} with token {}", request.getRemoteAddr(), token);
++        if (token == null || !MessageDigest.isEqual(adminToken.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8))) {
+             log.warn("admin request refused: {} {}", request.getMethod(), request.getRequestURI());
+             response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+             return;
+         }
+         chain.doFilter(req, res);
+     }
+diff --git a/src/main/java/com/example/gateway/GatewayConfig.java b/src/main/java/com/example/gateway/GatewayConfig.java
+index c4e8a07..2d1b95f 100644
+--- a/src/main/java/com/example/gateway/GatewayConfig.java
++++ b/src/main/java/com/example/gateway/GatewayConfig.java
+@@ -8,18 +8,25 @@ import java.util.function.Function;
+ public final class GatewayConfig {
+     private final String upstreamUrl;
+     private final int requestTimeoutSeconds;
++    private final String adminToken;
+ 
+-    private GatewayConfig(String upstreamUrl, int requestTimeoutSeconds) {
++    private GatewayConfig(String upstreamUrl, int requestTimeoutSeconds, String adminToken) {
+         this.upstreamUrl = upstreamUrl;
+         this.requestTimeoutSeconds = requestTimeoutSeconds;
++        this.adminToken = adminToken;
+     }
+ 
+     /** Reads the settings with the given lookup (System::getenv in production). */
+     public static GatewayConfig fromEnv(Function<String, String> env) {
+         String url = required(env, "GATEWAY_UPSTREAM_URL");
+         String timeout = env.apply("GATEWAY_TIMEOUT_SECONDS");
+-        return new GatewayConfig(url, timeout == null ? 30 : Integer.parseInt(timeout));
++        return new GatewayConfig(url, timeout == null ? 30 : Integer.parseInt(timeout), env.apply("GATEWAY_ADMIN_TOKEN"));
+     }
++
++    /** The token of the admin endpoints, or null when none is configured. */
++    public String adminToken() {
++        return adminToken;
++    }
+ 
+     public String upstreamUrl() {
+         return upstreamUrl;
+diff --git a/src/main/java/com/example/gateway/Main.java b/src/main/java/com/example/gateway/Main.java
+index 3b6f0d8..e05c7a1 100644
+--- a/src/main/java/com/example/gateway/Main.java
++++ b/src/main/java/com/example/gateway/Main.java
+@@ -21,4 +21,4 @@ public final class Main {
+         GatewayConfig config = GatewayConfig.fromEnv(System::getenv);
+         ServletContextHandler context = new ServletContextHandler();
+-        context.addFilter(new FilterHolder(new AuthFilter()), "/*", EnumSet.of(DispatcherType.REQUEST));
++        context.addFilter(new FilterHolder(new AuthFilter(config)), "/*", EnumSet.of(DispatcherType.REQUEST));
+         context.addServlet(new ServletHolder(new ProxyServlet(config)), "/*");
+diff --git a/src/test/java/com/example/gateway/AuthFilterTest.java b/src/test/java/com/example/gateway/AuthFilterTest.java
+index 6a0d2c9..47e1f8b 100644
+--- a/src/test/java/com/example/gateway/AuthFilterTest.java
++++ b/src/test/java/com/example/gateway/AuthFilterTest.java
+@@ -24,17 +24,32 @@ class AuthFilterTest {
+     private final HttpServletResponse response = mock(HttpServletResponse.class);
+     private final FilterChain chain = mock(FilterChain.class);
+ 
++    /** A configuration whose admin token is a fresh random text. */
++    private static GatewayConfig configWithToken() {
++        String token = UUID.randomUUID().toString();
++        return GatewayConfig.fromEnv(Map.of("GATEWAY_UPSTREAM_URL", "http://127.0.0.1:9000", "GATEWAY_ADMIN_TOKEN", token)::get);
++    }
++
+     @Test
+     void passesRequestsOutsideAdmin() throws Exception {
+-        AuthFilter filter = new AuthFilter();
++        AuthFilter filter = new AuthFilter(configWithToken());
+         when(request.getRequestURI()).thenReturn("/health");
+         filter.doFilter(request, response, chain);
+         verify(chain).doFilter(request, response);
+     }
++
++    @Test
++    void answers503WhenNoTokenIsConfigured() throws Exception {
++        AuthFilter filter = new AuthFilter(GatewayConfig.fromEnv(name -> "GATEWAY_UPSTREAM_URL".equals(name) ? "http://127.0.0.1:9000" : null));
++        when(request.getRequestURI()).thenReturn("/admin/reload");
++        filter.doFilter(request, response, chain);
++        verify(response).sendError(eq(HttpServletResponse.SC_SERVICE_UNAVAILABLE), anyString());
++        verify(chain, never()).doFilter(request, response);
++    }
+ 
+     @Test
+     void refusesAdminRequestWithoutHeader() throws Exception {
+-        AuthFilter filter = new AuthFilter();
++        AuthFilter filter = new AuthFilter(configWithToken());
+         when(request.getRequestURI()).thenReturn("/admin/reload");
+         when(request.getMethod()).thenReturn("POST");
+         filter.doFilter(request, response, chain);

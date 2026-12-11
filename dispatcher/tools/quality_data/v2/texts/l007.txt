@@ -1,0 +1,70 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.7, pytest-8.3.3, pluggy-1.5.0 -- /opt/billing/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /opt/billing
+configfile: pyproject.toml
+plugins: cov-5.0.0, anyio-4.6.2
+collected 31 items
+
+tests/test_invoice.py::test_total_sums_the_lines PASSED                  [  3%]
+tests/test_invoice.py::test_total_of_an_empty_invoice_is_zero PASSED     [  6%]
+tests/test_invoice.py::test_discount_is_applied_before_tax PASSED        [ 10%]
+tests/test_invoice.py::test_rounding_uses_half_even FAILED               [ 13%]
+tests/test_invoice.py::test_negative_lines_are_credit_notes PASSED       [ 16%]
+tests/test_invoice.py::test_currency_mismatch_is_rejected PASSED         [ 19%]
+tests/test_invoice.py::test_due_date_skips_weekends PASSED               [ 23%]
+tests/test_invoice.py::test_number_is_unique_per_year PASSED             [ 26%]
+tests/test_payment.py::test_partial_payment_keeps_the_invoice_open PASSED [ 29%]
+tests/test_payment.py::test_overpayment_becomes_a_credit PASSED          [ 32%]
+tests/test_payment.py::test_refund_needs_a_paid_invoice PASSED           [ 35%]
+tests/test_payment.py::test_declined_card_is_reported_to_the_caller PASSED [ 39%]
+tests/test_payment.py::test_payment_in_another_currency_is_converted PASSED [ 42%]
+tests/test_payment.py::test_idempotency_key_is_honoured PASSED           [ 45%]
+tests/test_payment.py::test_webhook_signature_is_checked PASSED          [ 48%]
+tests/test_payment.py::test_late_fee_starts_after_grace_days PASSED      [ 52%]
+tests/test_payment.py::test_payment_date_is_stored_in_utc PASSED         [ 55%]
+tests/test_export.py::test_csv_export_keeps_the_order PASSED             [ 58%]
+tests/test_export.py::test_csv_export_quotes_the_separator PASSED        [ 61%]
+tests/test_export.py::test_pdf_export_embeds_the_fonts PASSED            [ 65%]
+tests/test_export.py::test_export_of_a_draft_is_refused PASSED           [ 68%]
+tests/test_export.py::test_xml_export_validates PASSED                   [ 71%]
+tests/test_export.py::test_export_name_has_the_period PASSED             [ 74%]
+tests/test_export.py::test_export_is_streamed_in_chunks PASSED           [ 77%]
+tests/test_tax.py::test_reverse_charge_has_zero_vat PASSED               [ 81%]
+tests/test_tax.py::test_vat_rate_by_country PASSED                       [ 84%]
+tests/test_tax.py::test_vat_id_format_is_checked PASSED                  [ 87%]
+tests/test_tax.py::test_tax_point_is_the_delivery_date PASSED            [ 90%]
+tests/test_tax.py::test_reduced_rate_for_books PASSED                    [ 94%]
+tests/test_tax.py::test_exempt_customer_pays_no_vat PASSED               [ 97%]
+tests/test_tax.py::test_rates_change_on_the_valid_from_date PASSED       [100%]
+
+=================================== FAILURES ===================================
+_________________________ test_rounding_uses_half_even _________________________
+Traceback (most recent call last):
+  File "/opt/billing/tests/test_invoice.py", line 58, in test_rounding_uses_half_even
+    assert invoice.total() == Decimal("10.02")
+           ^^^^^^^^^^^^^^^
+  File "/opt/billing/billing/invoice.py", line 112, in total
+    return self._round(sum(line.amount for line in self.lines))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/billing/billing/invoice.py", line 131, in _round
+    return value.quantize(self.currency.step, rounding=self.rounding)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+decimal.InvalidOperation: [<class 'decimal.InvalidOperation'>]
+=============================== warnings summary ===============================
+tests/test_export.py::test_csv_export_keeps_the_order
+  /opt/billing/billing/export.py:44: UserWarning: column 'vat_id' is empty for 2 rows
+    warnings.warn("column 'vat_id' is empty for %d rows" % empty)
+
+============================= slowest 8 durations ==============================
+0.84s call     tests/test_export.py::test_pdf_export_embeds_the_fonts
+0.31s call     tests/test_export.py::test_export_is_streamed_in_chunks
+0.22s setup    tests/test_payment.py::test_partial_payment_keeps_the_invoice_open
+0.12s call     tests/test_payment.py::test_webhook_signature_is_checked
+0.09s call     tests/test_export.py::test_xml_export_validates
+0.07s call     tests/test_tax.py::test_vat_rate_by_country
+0.05s call     tests/test_invoice.py::test_due_date_skips_weekends
+0.04s call     tests/test_payment.py::test_payment_in_another_currency_is_converted
+=========================== short test summary info ============================
+FAILED tests/test_invoice.py::test_rounding_uses_half_even - decimal.InvalidOperation: [<class 'decimal.InvalidOperation'>]
+=================== 1 failed, 30 passed, 1 warning in 2.41s ====================

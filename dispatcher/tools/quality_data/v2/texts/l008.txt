@@ -1,0 +1,54 @@
+$ python3 -W default -m unittest discover -s tests -v
+test_a_job_is_leased_once (test_scheduler.LeaseTest.test_a_job_is_leased_once) ... ok
+test_a_lease_expires_after_its_ttl (test_scheduler.LeaseTest.test_a_lease_expires_after_its_ttl) ... /opt/sched/sched/clock.py:27: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  return datetime.datetime.utcnow()
+ok
+test_an_expired_lease_goes_back_to_the_queue (test_scheduler.LeaseTest.test_an_expired_lease_goes_back_to_the_queue) ... ok
+test_a_failed_job_is_requeued_with_backoff (test_scheduler.LeaseTest.test_a_failed_job_is_requeued_with_backoff) ... ok
+test_the_backoff_is_capped (test_scheduler.LeaseTest.test_the_backoff_is_capped) ... ok
+test_a_lease_can_be_renewed (test_scheduler.LeaseTest.test_a_lease_can_be_renewed) ... ok
+test_renewing_a_lost_lease_is_refused (test_scheduler.LeaseTest.test_renewing_a_lost_lease_is_refused) ... ok
+test_due_jobs_are_ordered_by_time (test_scheduler.OrderTest.test_due_jobs_are_ordered_by_time) ... ok
+test_equal_times_keep_the_insert_order (test_scheduler.OrderTest.test_equal_times_keep_the_insert_order) ... ok
+test_a_priority_job_jumps_the_queue (test_scheduler.OrderTest.test_a_priority_job_jumps_the_queue) ... ok
+test_paused_queues_are_skipped (test_scheduler.OrderTest.test_paused_queues_are_skipped) ... ok
+test_the_clock_can_be_injected (test_scheduler.OrderTest.test_the_clock_can_be_injected) ... ok
+test_every_minute (test_cron.CronTest.test_every_minute) ... ok
+test_weekday_names_are_parsed (test_cron.CronTest.test_weekday_names_are_parsed) ... ok
+test_the_last_day_of_the_month (test_cron.CronTest.test_the_last_day_of_the_month) ... ok
+test_a_bad_expression_is_rejected_with_its_position (test_cron.CronTest.test_a_bad_expression_is_rejected_with_its_position) ... ok
+test_dst_change_runs_the_job_once (test_cron.CronTest.test_dst_change_runs_the_job_once) ... ok
+test_next_run_after_a_missed_run (test_cron.CronTest.test_next_run_after_a_missed_run) ... ok
+test_step_values (test_cron.CronTest.test_step_values) ... ok
+test_ranges_wrap_at_the_year_end (test_cron.CronTest.test_ranges_wrap_at_the_year_end) ... ok
+test_the_result_is_stored_with_the_job (test_results.ResultTest.test_the_result_is_stored_with_the_job) ... ok
+test_the_traceback_of_a_job_is_kept_in_the_result (test_results.ResultTest.test_the_traceback_of_a_job_is_kept_in_the_result) ... ok
+test_results_are_pruned_after_seven_days (test_results.ResultTest.test_results_are_pruned_after_seven_days) ... ok
+test_a_large_result_is_truncated (test_results.ResultTest.test_a_large_result_is_truncated) ... ok
+test_the_error_count_is_reset_on_success (test_results.ResultTest.test_the_error_count_is_reset_on_success) ... ok
+test_jobs_survive_a_restart (test_store.StoreTest.test_jobs_survive_a_restart) ... ok
+test_two_workers_do_not_take_the_same_job (test_store.StoreTest.test_two_workers_do_not_take_the_same_job) ... ok
+test_the_schema_is_migrated_once (test_store.StoreTest.test_the_schema_is_migrated_once) ... ok
+test_a_locked_database_is_retried (test_store.StoreTest.test_a_locked_database_is_retried) ... ok
+test_redis_store_round_trip (test_store.StoreTest.test_redis_store_round_trip) ... skipped 'needs a running redis'
+test_redis_store_expiry (test_store.StoreTest.test_redis_store_expiry) ... skipped 'needs a running redis'
+test_file_store_is_fsynced (test_store.StoreTest.test_file_store_is_fsynced) ... ok
+test_file_store_recovers_a_torn_write (test_store.StoreTest.test_file_store_recovers_a_torn_write) ... ok
+test_enqueue_returns_the_job_id (test_api.ApiTest.test_enqueue_returns_the_job_id) ... ok
+test_enqueue_refuses_an_unknown_queue (test_api.ApiTest.test_enqueue_refuses_an_unknown_queue) ... ok
+test_cancel_a_waiting_job (test_api.ApiTest.test_cancel_a_waiting_job) ... ok
+test_cancel_a_running_job_sets_the_flag (test_api.ApiTest.test_cancel_a_running_job_sets_the_flag) ... ok
+test_list_is_paged (test_api.ApiTest.test_list_is_paged) ... ok
+test_stats_count_by_state (test_api.ApiTest.test_stats_count_by_state) ... ok
+test_health_reports_the_store (test_api.ApiTest.test_health_reports_the_store) ... ok
+test_a_bad_payload_is_a_400 (test_api.ApiTest.test_a_bad_payload_is_a_400) ... ok
+test_metrics_have_the_queue_label (test_api.ApiTest.test_metrics_have_the_queue_label) ... ok
+test_auth_header_is_required (test_api.ApiTest.test_auth_header_is_required) ... ok
+test_the_version_is_in_the_banner (test_api.ApiTest.test_the_version_is_in_the_banner) ... ok
+test_shutdown_waits_for_running_jobs (test_api.ApiTest.test_shutdown_waits_for_running_jobs) ... ok
+test_drain_stops_new_leases (test_api.ApiTest.test_drain_stops_new_leases) ... ok
+
+----------------------------------------------------------------------
+Ran 46 tests in 1.204s
+
+OK (skipped=2)

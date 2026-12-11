@@ -1,0 +1,79 @@
+    async def start(self):
+        self.server = await asyncio.start_server(self._on_conn, "127.0.0.1", self.port)
+
+    async def stop(self):
+        self.server.close()
+        await self.server.wait_closed()
+
+    # ------------------------------------------------------------------ http
+    async def _on_conn(self, reader, writer):
+        try:
+            head = await reader.readuntil(b"\r\n\r\n")
+            lines = head[:-4].decode("latin-1").split("\r\n")
+            method, target, _ = lines[0].split(" ")
+            headers = {}
+            for ln in lines[1:]:
+                k, _, v = ln.partition(":")
+                headers[k.strip().lower()] = v.strip()
+            body = b""
+            n = int(headers.get("content-length", "0"))
+            if n:
+                body = await reader.readexactly(n)
+            path = target.split("?")[0]
+            if method == "GET":
+                await self._get(writer, path)
+            elif method == "POST" and path in ("/v1/chat/completions", "/v1/completions"):
+                if headers.get("authorization") != "Bearer " + self.key:
+                    self.bad_auth += 1
+                    await self._reply(writer, 401, {"error": {"message": "invalid key", "code": 401}})
+                else:
+                    await self._completion(reader, writer, path, json.loads(body))
+            else:
+                await self._reply(writer, 404, {"error": "not found"})
+        except (asyncio.IncompleteReadError, ConnectionError):
+            pass
+        finally:
+            try:
+                writer.close()
+            except Exception:
+                pass
+
+    async def _reply(self, writer, status, obj):
+        data = json.dumps(obj).encode()
+        writer.write(f"HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {len(data)}\r\nConnection: close\r\n\r\n".encode() + data)
+        await writer.drain()
+
+    async def _get(self, writer, path):
+        if path == "/health":
+            await self._reply(writer, self.health_status, {"status": "ok"} if self.health_status == 200 else {"error": {"message": "Loading model", "code": 503}})
+        elif path == "/v1/models":
+            await self._reply(writer, 200, {"object": "list", "data": [{"id": self.name, "object": "model"}]})
+        elif path == "/props":
+            await self._reply(writer, 200, {"default_generation_settings": {"n_ctx": 8192, "prompt": "SECRET-PROMPT-TEXT"}, "total_slots": 1,
+                                            "model_alias": self.name, "system_prompt": "SECRET-SYSTEM-PROMPT"})
+        elif path == "/slots":
+            # like a llama-server that exposes the prompt in /slots: the dispatcher must not relay the text fields
+            await self._reply(writer, 200, [{"id": 0, "n_ctx": 8192, "is_processing": self.cur > 0, "prompt": "SECRET-PROMPT-TEXT",
+                                             "params": {"n_predict": 5, "temperature": 0.5, "stop": ["SECRET-STOP"], "grammar": "SECRET-GRAMMAR"},
+                                             "next_token": {"n_remain": 3, "text": "SECRET-TOKEN-TEXT"}}])
+        else:
+            await self._reply(writer, 404, {"error": "not found"})
+
+    # ------------------------------------------------------------------ completions
+    async def _sleep_or_abort(self, seconds, watch):
+        """True when the caller hung up before the time passed."""
+        if watch.done():
+            return True
+        sleeper = asyncio.ensure_future(asyncio.sleep(seconds))
+        await asyncio.wait({sleeper, watch}, return_when=asyncio.FIRST_COMPLETED)
+        if watch.done():
+            sleeper.cancel()
+            return True
+        return False
+
+    def _content(self, tag, mode, opts):
+        if "size" in opts:
+            return "x" * int(opts["size"])
+        if mode == "spoof":                         # an answer that quotes a timings object: inside the JSON it is escaped text
+            return 'the model said: "timings": {"prompt_n": 999999, "predicted_n": 888888, "prompt_per_second": 7777.0} and "usage": {"prompt_tokens": 555555}'
+        return f"answer to {tag}"

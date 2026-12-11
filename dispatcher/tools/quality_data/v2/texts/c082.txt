@@ -1,0 +1,79 @@
+rollback_from() { # rollback_from BACKUP_DIR: put replaced files back, remove created ones, reload
+  local dir=$1 kind dest
+  [ -r "$dir/manifest" ] || die "$dir has no manifest: not a backup of this script"
+  while read -r kind dest; do
+    case "$kind" in
+      restore) cp -p "$dir/files$dest" "$dest"; echo "restored $dest" ;;
+      created) rm -f -- "$dest"; echo "removed $dest" ;;
+      createddir) ;; # folders stay (harmless, may hold other files)
+    esac
+  done < "$dir/manifest"
+  run_reload
+}
+
+apply_plan() { # apply_plan STAGE
+  local stage=$1 kind mode src dest backup="" changed=0
+  umask 022
+  getent group "$FILE_GROUP" > /dev/null || die "group $FILE_GROUP does not exist on this host (--file-group)"
+  id -u "$FILE_OWNER" > /dev/null 2>&1 || die "user $FILE_OWNER does not exist on this host (--file-owner)"
+  while read -r kind mode src dest; do
+    if [ "$kind" = need ] && [ ! -r "$dest" ]; then
+      die "$dest is missing on this host: give --pg-password-file / --ca-file or create it first (docs/audit.md)"
+    fi
+    if [ "$kind" = needdir ] && [ ! -d "$dest" ]; then
+      die "$dest is not a directory on this host: is Grafana installed here? (--provisioning-dir)"
+    fi
+  done < "$stage/plan"
+  if [ "$DRY" = 1 ]; then
+    while read -r kind mode src dest; do
+      case "$kind" in
+        need) echo "  = $dest exists" ;;
+        needdir) ;;
+        dir)
+          if [ -d "$dest" ]; then echo "  = $dest exists"; else echo "  + install -d -m $mode -o $FILE_OWNER -g $FILE_GROUP $dest"; fi ;;
+        file)
+          if [ -e "$dest" ] && cmp -s "$stage/$src" "$dest"; then echo "  = $dest is unchanged"
+          elif [ -e "$dest" ]; then echo "  + replace $dest (old one saved first), mode $mode"
+          else echo "  + install -m $mode -o $FILE_OWNER -g $FILE_GROUP $dest"; fi ;;
+      esac
+    done < "$stage/plan"
+    echo "dry run: then run: $RELOAD_CMD${HEALTH_URL:+, wait for $HEALTH_URL}; nothing was changed"
+    return 0
+  fi
+  backup="$BACKUP_DIR/deploy-$stamp"
+  install -d -m 0700 "$BACKUP_DIR" "$backup"
+  : > "$backup/manifest"
+  chmod 666 "$backup/manifest"   # a later run of another deploy user appends to it
+  while read -r kind mode src dest; do
+    case "$kind" in
+      dir)
+        if [ ! -d "$dest" ]; then
+          install -d -m "$mode" -o "$FILE_OWNER" -g "$FILE_GROUP" "$dest"
+          echo "createddir $dest" >> "$backup/manifest"
+        fi ;;
+      file)
+        if [ -e "$dest" ] && cmp -s "$stage/$src" "$dest"; then echo "unchanged $dest"; continue; fi
+        if [ -e "$dest" ]; then
+          install -d -m 0700 "$backup/files$(dirname "$dest")"
+          cp -p "$dest" "$backup/files$dest"
+          echo "restore $dest" >> "$backup/manifest"
+        else
+          echo "created $dest" >> "$backup/manifest"
+        fi
+        install -m "$mode" -o "$FILE_OWNER" -g "$FILE_GROUP" "$stage/$src" "$dest"
+        echo "installed $dest"
+        changed=1 ;;
+    esac
+  done < "$stage/plan"
+  if [ "$changed" = 0 ]; then
+    echo "nothing changed: every file was already in place (no reload)"
+    return 0
+  fi
+  if run_reload && wait_healthy; then
+    echo "DEPLOYED (files saved in $backup; undo with --rollback $backup)"
+  else
+    echo "the reload or the health check failed: rolling back" >&2
+    rollback_from "$backup" || echo "WARNING: the rollback reload failed too, check Grafana by hand" >&2
+    die "rolled back; the old files are back (saved in $backup)"
+  fi
+}

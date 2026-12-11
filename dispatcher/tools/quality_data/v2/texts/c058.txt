@@ -1,0 +1,82 @@
+#!/bin/sh
+#
+# bootstrap-agent.sh - turn a fresh virtual machine into a build agent.
+# Run it once as the "builder" user, right after the machine was created:
+#
+#   AGENT_POOL=linux-x64 ./bootstrap-agent.sh
+#
+# It installs the agent under the home of the builder, writes its
+# configuration and registers the service.
+
+set -eu
+
+AGENT_POOL=${AGENT_POOL:-default}
+AGENT_HOME=${HOME}/agent
+WORK_DIR=${HOME}/work
+CONFIG_FILE=${AGENT_HOME}/agent.conf
+CONTROLLER_URL=${CONTROLLER_URL:-https://ci.example.com}
+
+say() {
+  printf '[bootstrap] %s\n' "$*"
+}
+
+if [ "$(id -un)" != "builder" ]; then
+  say "run this script as the builder user, not as $(id -un)"
+  exit 1
+fi
+
+if [ -z "${AGENT_REGISTRATION_FILE:-}" ] || [ ! -r "$AGENT_REGISTRATION_FILE" ]; then
+  say "AGENT_REGISTRATION_FILE must name a readable file with the registration code"
+  exit 1
+fi
+
+say "creating ${AGENT_HOME} and ${WORK_DIR}"
+mkdir -p "$AGENT_HOME" "$WORK_DIR" "${AGENT_HOME}/logs"
+chmod 755 "$AGENT_HOME"
+chmod 700 "$WORK_DIR"
+
+if [ ! -x "${AGENT_HOME}/bin/agent" ]; then
+  say "installing the agent from ${CONTROLLER_URL}"
+  # The installer unpacks into the directory given after --prefix.
+  curl -fsSL "${CONTROLLER_URL}/downloads/agent/install.sh" | sh -s -- --prefix "$AGENT_HOME"
+else
+  say "the agent is already installed: $("${AGENT_HOME}/bin/agent" --version)"
+fi
+
+say "writing ${CONFIG_FILE}"
+umask 077
+cat > "$CONFIG_FILE" <<CONF
+controller = ${CONTROLLER_URL}
+pool = ${AGENT_POOL}
+name = $(hostname -s)
+work_dir = ${WORK_DIR}
+registration_file = ${AGENT_REGISTRATION_FILE}
+max_parallel_jobs = 2
+log_dir = ${AGENT_HOME}/logs
+CONF
+chmod 600 "$CONFIG_FILE"
+
+say "checking the configuration"
+if ! "${AGENT_HOME}/bin/agent" check --config "$CONFIG_FILE"; then
+  say "the agent refused its configuration, see the message above"
+  exit 1
+fi
+
+UNIT_SOURCE=${AGENT_HOME}/share/build-agent.service
+if [ ! -f "$UNIT_SOURCE" ]; then
+  say "the unit file ${UNIT_SOURCE} is missing from the agent package"
+  exit 1
+fi
+
+say "registering the service (this asks for your password once)"
+sudo install -m 644 -o root -g root "$UNIT_SOURCE" /etc/systemd/system/build-agent.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now build-agent.service
+
+sleep 3
+if systemctl is-active --quiet build-agent.service; then
+  say "the agent is running in pool ${AGENT_POOL}"
+else
+  say "the service did not start: journalctl -u build-agent.service shows why"
+  exit 1
+fi

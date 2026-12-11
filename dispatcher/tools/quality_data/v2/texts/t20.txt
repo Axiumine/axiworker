@@ -1,0 +1,21 @@
+Lab cluster "quartz" - hardware inventory (rev. 14, 2026-09-03)
+
+| Node      | Role        | CPU               | Cores | RAM    | GPU               | System disk | Data disks        | NIC      | Rack/U  |
+|-----------|-------------|-------------------|-------|--------|-------------------|-------------|-------------------|----------|---------|
+| quartz-01 | head, login | EPYC 7313P        | 16    | 128 GB | -                 | 2x 480 GB   | -                 | 2x 10 G  | A1 / 40 |
+| quartz-02 | storage     | Xeon Silver 4310  | 12    | 256 GB | -                 | 2x 480 GB   | 12x 16 TB (RAID6) | 2x 25 G  | A1 / 36 |
+| quartz-03 | compute     | EPYC 7543         | 32    | 512 GB | -                 | 1x 960 GB   | 2x 3.84 TB NVMe   | 2x 25 G  | A1 / 34 |
+| quartz-04 | compute     | EPYC 7543         | 32    | 512 GB | -                 | 1x 960 GB   | 2x 3.84 TB NVMe   | 2x 25 G  | A1 / 32 |
+| quartz-05 | gpu         | EPYC 7443P        | 24    | 256 GB | 2x RTX A5000 24GB | 1x 960 GB   | 1x 7.68 TB NVMe   | 2x 25 G  | A2 / 30 |
+| quartz-06 | gpu         | EPYC 7443P        | 24    | 256 GB | 4x L4 24GB        | 1x 960 GB   | 1x 7.68 TB NVMe   | 2x 25 G  | A2 / 26 |
+| quartz-07 | compute     | Ryzen 9 7950X     | 16    | 128 GB | -                 | 1x 1 TB     | -                 | 1x 10 G  | A2 / 24 |
+
+Notes
+- quartz-02 exports /srv/scratch (131 TB usable) and /srv/home (20 TB) over NFS.
+- quartz-07 is a workstation on a shelf, on loan from the imaging group until 2027-01-31.
+- The GPUs of quartz-06 were moved from quartz-05 in rev. 12; quartz-05 got the two A5000 cards then.
+- Switch: 1x 48-port 25 G top-of-rack in A1; A2 is uplinked with 4x 25 G.
+- Power: rack A1 is on UPS-1 (20 kVA), rack A2 on UPS-2. The UPS run time at the current load is 11 minutes for A1.
+- Warranty: quartz-03 and quartz-04 until 2028-05-14; quartz-05 and quartz-06 until 2029-02-28.
+- Firmware baseline: BMC 1.74 on all EPYC nodes.
+- Spare parts on the shelf: 2x 16 TB disk, 1x 25 G NIC, 4x 64 GB DIMM.

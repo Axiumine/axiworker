@@ -1,0 +1,53 @@
+# sshd_config of the jump host (jump1.example.net).
+# Managed by the base role: a local edit is overwritten at the next run.
+# Reviewed by the security team every six months.
+
+# One address, the one in the DMZ, on the non-standard port.
+ListenAddress 192.0.2.10:2222
+AddressFamily inet
+HostKey /etc/ssh/ssh_host_ed25519_key
+
+# Crypto: current clients only.
+KexAlgorithms curve25519-sha256,diffie-hellman-group16-sha512
+Ciphers aes256-ctr,aes192-ctr,aes128-ctr
+MACs hmac-sha2-512,hmac-sha2-256
+HostKeyAlgorithms ssh-ed25519
+
+# Logins: keys only, and never root. The backup script that once needed
+# "PermitRootLogin yes" is retired; backups are pulled through the agent now.
+PermitRootLogin no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+UsePAM yes
+AuthorizedKeysFile /etc/ssh/authorized_keys/%u
+AllowGroups jump-users sftp-partners
+
+SyslogFacility AUTHPRIV
+LogLevel VERBOSE
+MaxAuthTries 3
+MaxStartups 10:30:60
+LoginGraceTime 20
+ClientAliveInterval 300
+ClientAliveCountMax 2
+
+AllowAgentForwarding no
+X11Forwarding no
+PermitTunnel no
+GatewayPorts no
+# People hop through this host with ProxyJump. That needs forwarding, but
+# only to the SSH port of the internal machines.
+AllowTcpForwarding yes
+PermitOpen git.internal.example.net:22
+
+Banner /etc/ssh/banner.txt
+Subsystem sftp internal-sftp
+
+# Partners may only drop files: no shell, no forwarding, their own folder.
+Match Group sftp-partners
+    ChrootDirectory /srv/sftp/%u
+    ForceCommand internal-sftp -u 0027
+    AllowTcpForwarding no
+    PermitTTY no

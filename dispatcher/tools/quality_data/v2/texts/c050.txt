@@ -1,0 +1,88 @@
+# frozen_string_literal: true
+
+# Deploy tasks of the documentation site.
+#
+#   rake deploy:build      render the site into ./public
+#   rake deploy:push       copy ./public to the web host and tell the CDN
+#   rake deploy:all        both, in that order
+#   rake deploy:status     show which revision the web host serves
+
+require "json"
+require "net/http"
+require "uri"
+require "fileutils"
+
+WEB_HOST = ENV.fetch("DOCS_WEB_HOST", "web1.example.net")
+WEB_ROOT = "/srv/www/docs"
+CDN_PURGE_URL = URI("https://cdn.example.net/api/v2/zones/docs/purge")
+CDN_API_TOKEN = "dpl-7Hq2-mWx9-441c-Zr8e"
+BUILD_DIR = File.expand_path("public", __dir__)
+
+def step(title)
+  started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  puts "==> #{title}"
+  yield
+  puts "    done in #{(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round(1)} s"
+end
+
+def run!(*command)
+  ok = system(*command)
+  raise "command failed: #{command.join(' ')}" unless ok
+end
+
+namespace :deploy do
+  desc "Render the site into ./public"
+  task :build do
+    step("build") do
+      FileUtils.rm_rf(BUILD_DIR)
+      run!("bundle", "exec", "jekyll", "build", "--destination", BUILD_DIR, "--strict_front_matter")
+      pages = Dir.glob(File.join(BUILD_DIR, "**", "*.html")).size
+      raise "the build produced no page" if pages.zero?
+      puts "    #{pages} pages"
+    end
+  end
+
+  desc "Copy ./public to the web host and purge the CDN"
+  task :push do
+    revision = `git rev-parse --short HEAD`.strip
+    raise "not inside a git checkout" if revision.empty?
+
+    step("stamp revision #{revision}") do
+      File.write(File.join(BUILD_DIR, "revision.txt"), "#{revision}\n")
+    end
+
+    step("rsync to #{WEB_HOST}") do
+      run!("rsync", "--archive", "--delete", "--compress", "#{BUILD_DIR}/", "deploy@#{WEB_HOST}:#{WEB_ROOT}/")
+    end
+
+    step("purge the CDN") do
+      begin
+        request = Net::HTTP::Post.new(CDN_PURGE_URL)
+        request["Authorization"] = "Token #{CDN_API_TOKEN}"
+        request["Content-Type"] = "application/json"
+        request.body = JSON.generate(paths: ["/*"], reason: "deploy #{revision}")
+        response = Net::HTTP.start(CDN_PURGE_URL.host, CDN_PURGE_URL.port, use_ssl: true, read_timeout: 20) do |http|
+          http.request(request)
+        end
+        raise "the CDN answered #{response.code}" unless response.is_a?(Net::HTTPSuccess)
+        puts "    purge accepted: #{JSON.parse(response.body).fetch('id', 'no id')}"
+      rescue StandardError => e
+        # The site is live at this point; an old page may stay cached for an hour.
+        warn "    purge failed (#{e.class}: #{e.message}), the cache expires on its own"
+      end
+    end
+  end
+
+  desc "Show which revision the web host serves"
+  task :status do
+    response = Net::HTTP.get_response(URI("https://#{WEB_HOST}/revision.txt"))
+    if response.is_a?(Net::HTTPSuccess)
+      puts "#{WEB_HOST} serves revision #{response.body.strip}"
+    else
+      abort "#{WEB_HOST} answered #{response.code} for revision.txt"
+    end
+  end
+
+  desc "Build and push"
+  task all: %i[build push]
+end

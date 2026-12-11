@@ -1,0 +1,36 @@
+[411902.118204] EXT4-fs (sdb1): mounted filesystem 3f1c9a27-0b84-4e6c-9d1a-7c41e9a2b0f3 r/w with ordered data mode. Quota mode: none.
+[412101.220118] usb 1-4: new high-speed USB device number 7 using xhci_hcd
+[412101.371402] usb 1-4: New USB device found, idVendor=0781, idProduct=5583, bcdDevice= 1.00
+[412101.371410] usb-storage 1-4:1.0: USB Mass Storage device detected
+[412102.401188] sd 6:0:0:0: [sdc] 240353280 512-byte logical blocks: (123 GB/115 GiB)
+[412102.418204] sd 6:0:0:0: [sdc] Attached SCSI removable disk
+[412640.004118] perf: interrupt took too long (2512 > 2500), lowering kernel.perf_event_max_sample_rate to 79500
+[412811.740212] TCP: request_sock_TCP: Possible SYN flooding on port 8080. Sending cookies.
+[412883.114202] python3 invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|__GFP_COMP), order=0, oom_score_adj=0
+[412883.114240] CPU: 6 PID: 48211 Comm: python3 Not tainted 6.8.0-49-generic #49-Ubuntu
+[412883.114251] Call Trace:
+[412883.114260]  <TASK>
+[412883.114271]  dump_stack_lvl+0x48/0x70
+[412883.114280]  dump_header+0x4a/0x1e0
+[412883.114288]  oom_kill_process+0x10d/0x1c0
+[412883.114296]  out_of_memory+0x103/0x350
+[412883.114305]  __alloc_pages_slowpath.constprop.0+0x6a1/0x7b0
+[412883.114314]  __alloc_pages+0x2e8/0x320
+[412883.114322]  handle_mm_fault+0x7e4/0xa50
+[412883.114330]  </TASK>
+[412883.114341] Mem-Info:
+[412883.114352] active_anon:3981204 inactive_anon:41120 isolated_anon:0
+[412883.114352]  active_file:1204 inactive_file:1811 isolated_file:0
+[412883.114352]  free:33811 free_pcp:212 free_cma:0
+[412883.118811] Tasks state (memory values in pages):
+[412883.118820] [  pid  ]   uid  tgid total_vm      rss pgtables_bytes swapents oom_score_adj name
+[412883.118834] [    612]     0   612    16402      288   131072        0          -250 systemd-journal
+[412883.118841] [    901]   104   901     4611      120    73728        0             0 chronyd
+[412883.118850] [  48211]  1001 48211  4558528  3980512 32165888        0             0 python3
+[412883.118901] oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=/user.slice/user-1001.slice/session-41.scope,task=python3,pid=48211,uid=1001
+[412883.118930] Out of memory: Killed process 48211 (python3) total-vm:18234112kB, anon-rss:15922048kB, file-rss:1204kB, shmem-rss:0kB, UID:1001 pgtables:31412kB oom_score_adj:0
+[412883.902118] oom_reaper: reaped process 48211 (python3), now anon-rss:0kB, file-rss:0kB, shmem-rss:0kB
+[413204.118402] usb 1-4: USB disconnect, device number 7
+[413990.201144] e1000e 0000:00:1f.6 eth0: NIC Link is Down
+[413993.412208] e1000e 0000:00:1f.6 eth0: NIC Link is Up 1000 Mbps Full Duplex, Flow Control: Rx/Tx
+[414102.004118] EXT4-fs (sdb1): unmounting filesystem 3f1c9a27-0b84-4e6c-9d1a-7c41e9a2b0f3.

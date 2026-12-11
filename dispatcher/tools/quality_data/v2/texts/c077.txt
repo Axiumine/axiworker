@@ -1,0 +1,82 @@
+// ---------------------------------------------------------------- http + client
+function makeLimiter(n) {
+  let active = 0; const q = [];
+  const next = () => { while (active < n && q.length) { const t = q.shift(); active++; Promise.resolve().then(t.fn).then(t.res, t.rej).finally(() => { active--; next(); }); } };
+  return (fn) => new Promise((res, rej) => { q.push({ fn, res, rej }); next(); });
+}
+// Jittered exponential backoff (equal jitter): between 50% and 100% of min(cap, base * 2^attempt), never below `floor` (Retry-After).
+function backoffDelay(cfg, attempt, floor, rnd) {
+  const exp = Math.min(cfg.backoffCapMs, cfg.backoffBaseMs * Math.pow(2, Math.min(attempt, 12)));
+  return Math.max(floor || 0, exp * (0.5 + (rnd || Math.random)() * 0.5));
+}
+function createContext(cfg, opts) {
+  opts = opts || {};
+  const agent = (cfg.url.startsWith('https') ? https : http);
+  const sockets = new (agent.Agent)({ keepAlive: true, maxSockets: Math.max(8, cfg.concurrency * 2) });
+  const st = { level: 0, key: undefined, upUntil: 0, model: cfg.model || null, endpoint: null };
+  const key = () => {
+    if (st.key !== undefined) return st.key;
+    st.key = '';
+    if (cfg.keyFile) { try { st.key = fs.readFileSync(cfg.keyFile, 'utf8').split(/\r?\n/)[0].trim(); } catch {} }
+    return st.key;
+  };
+  const retryAfter = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(30000, n * 1000) : 0; };
+  function raw(method, url, body, timeoutMs, job) {
+    return new Promise((resolve) => {
+      let u; try { u = new URL(url); } catch (e) { return resolve({ ok: false, kind: 'refused', error: 'bad url' }); }
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return resolve({ ok: false, kind: 'refused', error: 'only http and https are used' });
+      if (u.username || u.password) return resolve({ ok: false, kind: 'refused', error: 'credentials in the URL are refused' });
+      const ip = u.hostname.replace(/^\[|\]$/g, '');
+      if (net.isIP(ip) && !isPrivateAddress(ip)) return resolve({ ok: false, kind: 'refused', error: `refused: ${ip} is not a private/LAN address` });   // checked again here, whoever calls
+      if (job && job.aborted) return resolve({ ok: false, kind: 'cancelled', error: 'cancelled' });
+      const payload = body === undefined ? null : Buffer.from(JSON.stringify(body));
+      const headers = { accept: 'application/json', 'x-client-id': cfg.clientId };
+      if (cfg.priority) headers['x-priority'] = String(cfg.priority);
+      if (payload) { headers['content-type'] = 'application/json'; headers['content-length'] = payload.length; }
+      if (key()) headers.authorization = 'Bearer ' + key();
+      let done = false; let timer;
+      const fin = (r) => { if (!done) { done = true; clearTimeout(timer); if (job) job.reqs.delete(req); resolve(r); } };
+      const req = (u.protocol === 'https:' ? https : http).request({ method, hostname: u.hostname.replace(/^\[|\]$/g, ''), port: u.port || undefined, path: u.pathname + u.search, headers, agent: sockets, lookup: guardedLookup }, (res) => {
+        const parts = []; let size = 0;
+        res.on('data', (c) => { size += c.length; if (size > 8e6) { req.destroy(new Error('response too large')); return; } parts.push(c); });
+        res.on('end', () => fin({ ok: true, status: res.statusCode, text: Buffer.concat(parts).toString('utf8'), retryAfterMs: retryAfter(res.headers['retry-after']) }));
+        res.on('error', (e) => fin({ ok: false, kind: 'conn', error: e.message }));
+      });
+      if (job) job.reqs.add(req);
+      timer = setTimeout(() => { req.destroy(new Error('timeout')); fin({ ok: false, kind: 'timeout', error: `no answer within ${Math.round(timeoutMs / 1000)} s` }); }, timeoutMs);
+      req.on('error', (e) => {
+        if (job && job.aborted) return fin({ ok: false, kind: 'cancelled', error: 'cancelled' });
+        if (e.code === 'LW_REFUSED') return fin({ ok: false, kind: 'refused', error: e.message });
+        fin({ ok: false, kind: 'conn', error: e.code ? `${e.code} ${e.message}`.slice(0, 160) : String(e.message).slice(0, 160) });
+      });
+      if (payload) req.write(payload);
+      req.end();
+    });
+  }
+  async function endpointOk() {
+    if (st.endpoint && st.endpoint.until > Date.now()) return st.endpoint.r;
+    const r = await checkEndpoint(cfg.url, opts.resolver, cfg.dnsTimeoutMs); st.endpoint = { r, until: Date.now() + 60000 }; return r;
+  }
+  async function get(suffix, ms) { return raw('GET', cfg.url + suffix, undefined, ms || 5000); }
+  async function listModels(ms) {
+    const r = await get('/models', ms || 4000);
+    if (!r.ok) return { ok: false, kind: r.kind, error: r.error };
+    if (r.status === 401 || r.status === 403) return { ok: false, kind: 'auth', error: `HTTP ${r.status}: the worker wants a bearer key (AXIWORKER_KEY_FILE, default /etc/axiworker/key)` };
+    if (r.status >= 400) return { ok: true, reachable: true, status: r.status, ids: [], raw: null };
+    let j; try { j = JSON.parse(r.text); } catch { return { ok: true, reachable: true, status: r.status, ids: [], raw: null }; }
+    const data = Array.isArray(j && j.data) ? j.data : Array.isArray(j && j.models) ? j.models : [];
+    return { ok: true, reachable: true, status: r.status, ids: data.map((m) => m && (m.id || m.model || m.name)).filter(Boolean), raw: data };
+  }
+  // Reachability + model name. Cached for 30 s after a success.
+  async function ready(ms) {
+    const g = await endpointOk(); if (!g.ok) return { ok: false, refused: true, error: g.reason };
+    if (st.upUntil > Date.now() && st.model) return { ok: true, model: st.model };
+    const m = await listModels(ms);
+    if (!m.ok) return { ok: false, error: `${UNAVAILABLE} (${m.error})` };
+    if (!st.model) {
+      if (!m.ids.length) return { ok: false, error: `${UNAVAILABLE} (the server at ${cfg.url} lists no model; set AXIWORKER_MODEL)` };
+      st.model = m.ids[0];
+    }
+    st.upUntil = Date.now() + 30000;
+    return { ok: true, model: st.model, models: m.ids };
+  }

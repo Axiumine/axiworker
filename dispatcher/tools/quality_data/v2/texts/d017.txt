@@ -1,0 +1,107 @@
+diff --git a/README.md b/README.md
+index 4e1b7a0..c38d92f 100644
+--- a/README.md
++++ b/README.md
+@@ -12,6 +12,8 @@ ## Usage
+ syncd -source ./public -bucket site-assets
+ ```
+ 
+-`-workers` sets how many files are uploaded at the same time.
++`-workers` sets how many files are uploaded at the same time (1 to 32; 4 when
++the flag is not given). The first upload that fails stops the others: files
++that were not started are not uploaded, and `syncd` ends with exit status 1.
+ 
+ `-dry-run` lists the files and uploads nothing.
+diff --git a/cmd/syncd/main.go b/cmd/syncd/main.go
+index 6e0f1a9..b42d7c3 100644
+--- a/cmd/syncd/main.go
++++ b/cmd/syncd/main.go
+@@ -8,5 +8,6 @@ import (
+ 	"fmt"
+ 	"os"
+ 	"path/filepath"
+-	"sync"
++
++	"golang.org/x/sync/errgroup"
+ )
+@@ -19,10 +20,14 @@ func main() {
+ 	source := flag.String("source", "", "folder to upload")
+ 	bucket := flag.String("bucket", "", "name of the target bucket")
+-	workers := flag.Int("workers", 4, "number of workers")
++	workers := flag.Int("workers", 4, "number of parallel upload workers (1 to 32)")
+ 	dryRun := flag.Bool("dry-run", false, "list what would be uploaded and stop")
+ 	flag.Parse()
+ 
+ 	if *source == "" || *bucket == "" {
+ 		flag.Usage()
+ 		os.Exit(2)
+ 	}
++	if *workers < 1 || *workers > 32 {
++		fmt.Fprintln(os.Stderr, "syncd: -workers must be between 1 and 32")
++		os.Exit(2)
++	}
+@@ -47,20 +52,15 @@ func main() {
+ // run uploads the files with at most `workers` uploads at a time and returns the first error.
+ func run(ctx context.Context, files []string, up Uploader, workers int) error {
+-	var wg sync.WaitGroup
+-	errs := make(chan error, len(files))
+-	sem := make(chan struct{}, workers)
++	g, ctx := errgroup.WithContext(ctx)
++	g.SetLimit(workers)
+ 	for _, f := range files {
+-		wg.Add(1)
+-		sem <- struct{}{}
+-		go func(path string) {
+-			defer wg.Done()
+-			defer func() { <-sem }()
+-			if err := up.Upload(ctx, path); err != nil {
+-				errs <- fmt.Errorf("%s: %w", filepath.Base(path), err)
+-			}
+-		}(f)
++		path := f
++		g.Go(func() error {
++			if err := up.Upload(ctx, path); err != nil {
++				return fmt.Errorf("%s: %w", filepath.Base(path), err)
++			}
++			return nil
++		})
+ 	}
+-	wg.Wait()
+-	close(errs)
+-	return <-errs
++	return g.Wait()
+ }
+diff --git a/cmd/syncd/main_test.go b/cmd/syncd/main_test.go
+index 81d3c0e..2f7a9b4 100644
+--- a/cmd/syncd/main_test.go
++++ b/cmd/syncd/main_test.go
+@@ -31,6 +31,6 @@ func TestRunReturnsTheFirstError(t *testing.T) {
+ 	up := &fakeUploader{failOn: "b.css"}
+ 	err := run(context.Background(), []string{"a.html", "b.css", "c.js"}, up, 2)
+-	if err == nil {
+-		t.Fatal("run returned no error")
++	if err == nil || !strings.Contains(err.Error(), "b.css") {
++		t.Fatalf("run returned %v, want an error that names b.css", err)
+ 	}
+ }
+@@ -44,7 +44,7 @@ func TestRunUploadsEveryFile(t *testing.T) {
+ 	if err := run(context.Background(), files, up, 3); err != nil {
+ 		t.Fatal(err)
+ 	}
+-	if len(up.done) != len(files) {
+-		t.Fatalf("uploaded %d files, want %d", len(up.done), len(files))
++	if got := up.count(); got != len(files) {
++		t.Fatalf("uploaded %d files, want %d", got, len(files))
+ 	}
+ }
+diff --git a/go.mod b/go.mod
+index 0a94f1c..d3e7b25 100644
+--- a/go.mod
++++ b/go.mod
+@@ -5,5 +5,5 @@ go 1.22
+ require (
+ 	github.com/aws/aws-sdk-go-v2 v1.30.3
+ 	github.com/aws/aws-sdk-go-v2/service/s3 v1.58.2
+-	golang.org/x/sync v0.7.0
++	golang.org/x/sync v0.8.0
+ )

@@ -1,0 +1,60 @@
+# Storefront web (Node 22, server-side rendering and headless PDF invoices).
+# Two stages. The runtime stage carries Chromium for the invoice renderer.
+
+FROM node:22.11.0-bookworm-slim AS build
+WORKDIR /build
+
+# Native modules (sharp, bcrypt) need a compiler, in the build stage only.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY tsconfig.json vite.config.ts ./
+COPY src/ ./src/
+COPY public/ ./public/
+RUN npm run build \
+ && npm prune --omit=dev
+
+FROM node:22.11.0-bookworm-slim
+
+ENV NODE_ENV=production \
+    PORT=3000 \
+    PUPPETEER_SKIP_DOWNLOAD=1 \
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+
+# Chromium and the fonts the invoices use. Everything is installed here, at
+# build time: there is no sudo in this image and nothing is installed when
+# the container starts.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-noto-core tini \
+ && apt-get clean
+
+WORKDIR /app
+COPY --from=build /build/package.json ./package.json
+COPY --from=build /build/node_modules ./node_modules
+COPY --from=build /build/dist ./dist
+COPY --from=build /build/public ./public
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+
+RUN mkdir -p /app/var/invoices /app/var/cache \
+ && chmod 0755 /usr/local/bin/entrypoint.sh
+
+LABEL org.opencontainers.image.title="storefront-web" \
+      org.opencontainers.image.vendor="Example Shop" \
+      org.opencontainers.image.source="https://git.example.com/shop/storefront"
+
+EXPOSE 3000
+HEALTHCHECK --interval=20s --timeout=4s --start-period=30s \
+  CMD node dist/healthcheck.js || exit 1
+
+# Chromium's sandbox does not start under the unprivileged "node" user on the
+# current cluster nodes (user namespaces are off there), and the renderer is
+# launched with --no-sandbox as a stop-gap. Until the nodes are upgraded the
+# whole process tree runs with uid 0. Tracked in WEB-1873.
+USER root
+
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/entrypoint.sh"]
+CMD ["node", "dist/server.js"]

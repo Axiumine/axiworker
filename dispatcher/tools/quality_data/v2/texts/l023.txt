@@ -1,0 +1,46 @@
+Dec 10 03:04:10 node-a systemd[1]: Starting logrotate.service - Rotate log files...
+Dec 10 03:04:10 node-a systemd[1]: logrotate.service: Deactivated successfully.
+Dec 10 03:04:10 node-a systemd[1]: Finished logrotate.service - Rotate log files.
+Dec 10 03:04:33 node-a chronyd[811]: Selected source 192.0.2.123 (time.example.net)
+Dec 10 03:05:13 node-a CRON[4302]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+Dec 10 03:05:14 node-a CRON[4303]: (root) CMD (/usr/local/bin/rotate-keys --all)
+Dec 10 03:05:14 node-a rotate-keys[4304]: wrote /etc/metricsd/remote-write.key (owner root, mode 0600)
+Dec 10 03:05:15 node-a rotate-keys[4304]: reloading 1 consumer: metricsd.service
+Dec 10 03:05:15 node-a CRON[4302]: pam_unix(cron:session): session closed for user root
+Dec 10 03:05:15 node-a systemd[1]: Reloading metricsd.service - Metrics collector...
+Dec 10 03:05:15 node-a metricsd[3991]: SIGHUP received, reading the configuration again
+Dec 10 03:05:15 node-a metricsd[3991]: fatal: open /etc/metricsd/remote-write.key: permission denied
+Dec 10 03:05:16 node-a systemd[1]: metricsd.service: Main process exited, code=exited, status=1/FAILURE
+Dec 10 03:05:16 node-a systemd[1]: metricsd.service: Failed with result 'exit-code'.
+Dec 10 03:05:16 node-a systemd[1]: metricsd.service: Consumed 14.212s CPU time, 41.2M memory peak.
+Dec 10 03:05:21 node-a systemd[1]: metricsd.service: Scheduled restart job, restart counter is at 1.
+Dec 10 03:05:21 node-a systemd[1]: Started metricsd.service - Metrics collector.
+Dec 10 03:05:22 node-a metricsd[4411]: metricsd 2.3.0 starting, pid 4411
+Dec 10 03:05:22 node-a metricsd[4411]: config /etc/metricsd/metricsd.toml loaded (14 scrape targets)
+Dec 10 03:05:22 node-a metricsd[4411]: fatal: open /etc/metricsd/remote-write.key: permission denied
+Dec 10 03:05:22 node-a systemd[1]: metricsd.service: Main process exited, code=exited, status=1/FAILURE
+Dec 10 03:05:22 node-a systemd[1]: metricsd.service: Failed with result 'exit-code'.
+Dec 10 03:05:27 node-a systemd[1]: metricsd.service: Scheduled restart job, restart counter is at 2.
+Dec 10 03:05:28 node-a systemd[1]: Started metricsd.service - Metrics collector.
+Dec 10 03:05:28 node-a metricsd[4418]: metricsd 2.3.0 starting, pid 4418
+Dec 10 03:05:28 node-a metricsd[4418]: config /etc/metricsd/metricsd.toml loaded (14 scrape targets)
+Dec 10 03:05:28 node-a metricsd[4418]: fatal: open /etc/metricsd/remote-write.key: permission denied
+Dec 10 03:05:28 node-a systemd[1]: metricsd.service: Main process exited, code=exited, status=1/FAILURE
+Dec 10 03:05:28 node-a systemd[1]: metricsd.service: Failed with result 'exit-code'.
+Dec 10 03:05:31 node-a sshd[4431]: Accepted publickey for ops from 192.0.2.20 port 50114 ssh2: ED25519 SHA256:q1mFq8nY2bV7xLr9sTt4wHhJj5c
+Dec 10 03:05:31 node-a sshd[4431]: pam_unix(sshd:session): session opened for user ops(uid=1001) by ops(uid=0)
+Dec 10 03:05:33 node-a systemd[1]: metricsd.service: Scheduled restart job, restart counter is at 3.
+Dec 10 03:05:33 node-a systemd[1]: Started metricsd.service - Metrics collector.
+Dec 10 03:05:33 node-a metricsd[4440]: metricsd 2.3.0 starting, pid 4440
+Dec 10 03:05:33 node-a metricsd[4440]: config /etc/metricsd/metricsd.toml loaded (14 scrape targets)
+Dec 10 03:05:33 node-a metricsd[4440]: fatal: open /etc/metricsd/remote-write.key: permission denied
+Dec 10 03:05:34 node-a systemd[1]: metricsd.service: Main process exited, code=exited, status=1/FAILURE
+Dec 10 03:05:34 node-a systemd[1]: metricsd.service: Failed with result 'exit-code'.
+Dec 10 03:05:38 node-a sudo[4452]:      ops : TTY=pts/0 ; PWD=/etc/metricsd ; USER=root ; COMMAND=/usr/bin/chown root:metricsd remote-write.key
+Dec 10 03:05:43 node-a sudo[4455]:      ops : TTY=pts/0 ; PWD=/etc/metricsd ; USER=root ; COMMAND=/usr/bin/chmod 0640 remote-write.key
+Dec 10 03:05:44 node-a systemd[1]: metricsd.service: Scheduled restart job, restart counter is at 4.
+Dec 10 03:05:44 node-a systemd[1]: Started metricsd.service - Metrics collector.
+Dec 10 03:05:44 node-a metricsd[4460]: metricsd 2.3.0 starting, pid 4460
+Dec 10 03:05:44 node-a metricsd[4460]: config /etc/metricsd/metricsd.toml loaded (14 scrape targets)
+Dec 10 03:05:44 node-a metricsd[4460]: remote write to https://metrics.example.net/api/v1/write: ok
+Dec 10 03:05:44 node-a metricsd[4460]: scraping 14 targets every 15s

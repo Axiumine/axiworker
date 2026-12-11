@@ -1,0 +1,102 @@
+commit 9d2f6a81c4e7b03f5a6d1e8c2b7f904a3e5d6c1b
+Author: Yusuf <yusuf@example.com>
+Date:   Mon Jan 26 09:15:44 2026 +0000
+
+    Post an invoice only once when a request is retried (fixes #812)
+
+    On 2026-01-22 the ledger answered slowly for about ten minutes. Requests
+    that got a 504 were sent again, and 37 invoices ended up in the ledger
+    twice. The ledger drops a repeated request only when it carries the same
+    Idempotency-Key header as the first one, and we made a fresh key inside
+    the retry loop, so every attempt looked like a new invoice.
+
+    The key is now made once, in build_request, and send_with_retry sends
+    the request it was given without touching its headers. A 409 from the
+    ledger means "an entry with this key exists already": it is now treated
+    as success instead of an error that lands on the operator's desk.
+
+    This is not the timeout problem of #790; that one is still open.
+    Retries after a 429 work as before, and MAX_ATTEMPTS stays at 5.
+
+diff --git a/ledger_sync/client.py b/ledger_sync/client.py
+index 5c1e0aa..e27b9d3 100644
+--- a/ledger_sync/client.py
++++ b/ledger_sync/client.py
+@@ -7,6 +7,7 @@ import logging
+ import urllib.request
+
+ from .errors import LedgerError
++from .keys import new_idempotency_key
+ from .retry import send_with_retry
+
+ log = logging.getLogger(__name__)
+@@ -41,12 +42,20 @@ class LedgerClient:
+
+     def build_request(self, invoice):
+         body = json.dumps(invoice.as_ledger_entry(), sort_keys=True).encode()
+-        headers = {"Content-Type": "application/json", "X-Tenant": self.tenant}
++        headers = {
++            "Content-Type": "application/json",
++            "X-Tenant": self.tenant,
++            # one key per invoice, made here and nowhere else: every retry must carry the same one
++            "Idempotency-Key": new_idempotency_key(),
++        }
+         return urllib.request.Request(self.base_url + "/entries", data=body, headers=headers, method="POST")
+
+     def post_invoice(self, invoice):
+         request = self.build_request(invoice)
+         status, reply = send_with_retry(request, self.opener)
++        if status == 409:
++            log.info("invoice %s is in the ledger already, nothing to do", invoice.number)
++            return self.lookup(invoice.number)
+         if status != 201:
+             raise LedgerError(invoice.number, status, reply)
+         return reply["entry_id"]
+diff --git a/ledger_sync/retry.py b/ledger_sync/retry.py
+index 77a3f10..1b0c9e4 100644
+--- a/ledger_sync/retry.py
++++ b/ledger_sync/retry.py
+@@ -5,10 +5,9 @@ import json
+ import time
+ import urllib.error
+
+-from .keys import new_idempotency_key
+-
+ MAX_ATTEMPTS = 5
+-RETRY_STATUSES = (429, 502, 503, 504)
++# 409 is not in this list: it is an answer ("already there"), not a failure
++RETRY_STATUSES = (429, 502, 503, 504)
+
+
+ def backoff(attempt):
+@@ -19,10 +18,10 @@ def backoff(attempt):
+
+
+ def send_with_retry(request, opener, sleep=time.sleep):
+-    """Send the request, again after a status of RETRY_STATUSES. Returns (status, reply)."""
++    """Send the request as it is, again after a status of RETRY_STATUSES. Returns (status, reply).
++    The headers belong to the caller: nothing is added or changed between two attempts."""
+     for attempt in range(1, MAX_ATTEMPTS + 1):
+-        request.add_header("Idempotency-Key", new_idempotency_key())
+         status, reply = _send_once(request, opener)
+         if status not in RETRY_STATUSES or attempt == MAX_ATTEMPTS:
+             return status, reply
+         sleep(backoff(attempt))
+diff --git a/tests/test_retry.py b/tests/test_retry.py
+index c40e2d7..58fa913 100644
+--- a/tests/test_retry.py
++++ b/tests/test_retry.py
+@@ -30,6 +30,13 @@ class RetryTest(unittest.TestCase):
+
+     def test_retry_gives_up_after_the_last_attempt(self):
+-        opener = FakeOpener([504] * 9)
++        opener = FakeOpener([504] * 9, record_headers=True)
+         status, _ = send_with_retry(make_request(), opener, sleep=lambda s: None)
+         self.assertEqual((status, opener.calls), (504, 5))
++
++    def test_retry_reuses_the_idempotency_key(self):
++        opener = FakeOpener([504, 504, 201], record_headers=True)
++        request = LedgerClient("https://ledger.example.com", "t1").build_request(INVOICE)
++        status, _ = send_with_retry(request, opener, sleep=lambda s: None)
++        keys = {headers["Idempotency-key"] for headers in opener.seen}
++        self.assertEqual((status, opener.calls, len(keys)), (201, 3, 1))

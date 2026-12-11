@@ -168,6 +168,8 @@ The speed tables above say how fast a model answers, not whether the answers are
 
 The full table, with every model and the dataset counts, is in [docs/benchmarks](docs/benchmarks/#quality-of-the-answers). Differences under about 5 points are noise at this size of dataset.
 
+The larger dataset v2 (two runs for each model, also provisional) gives the same choice with a wider gap: Ternary-Bonsai-2.5-27B with thinking off has 98.6% recall and 96.5% precision of `yes`, 95.8% right labels and 94.8% of the facts kept (9.2% invented); the next model, Ternary-Bonsai-2-9B with thinking off, has 88.7% recall and 78.7% precision.
+
 ### Why this one
 
 - **A missed `yes` is the costly error.** The big model opens every `yes` and `unsure` and never looks at a `no`, which only means "not flagged". A false `yes` costs one read; a missed one costs a problem nobody looks at. So recall of `yes` decides, and the 27B misses about 4% of the real ones where Bonsai-8B misses about 32%.

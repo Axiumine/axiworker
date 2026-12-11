@@ -1,0 +1,65 @@
+<?php
+declare(strict_types=1);
+
+// GET /export.php?list=<id>  -  sends the subscribers of one mailing list as a
+// zipped CSV file. Only the owner of the list may export it.
+
+require __DIR__ . '/../lib/bootstrap.php';
+
+$member = require_login();
+$listId = filter_input(INPUT_GET, 'list', FILTER_VALIDATE_INT);
+if ($listId === false || $listId === null) {
+    http_response_code(400);
+    exit('Give the id of a list.');
+}
+
+$pdo = db();
+$list = $pdo->prepare('SELECT id, name, owner_id FROM mailing_lists WHERE id = ?');
+$list->execute([$listId]);
+$row = $list->fetch(PDO::FETCH_ASSOC);
+if ($row === false) {
+    http_response_code(404);
+    exit('No such list.');
+}
+if ((int) $row['owner_id'] !== $member['id']) {
+    http_response_code(403);
+    exit('Only the owner of a list can export it.');
+}
+
+// Both files get a random name in the temporary directory of the system.
+$csvPath = tempnam(sys_get_temp_dir(), 'exp_');
+if ($csvPath === false) {
+    http_response_code(500);
+    exit('The export could not be prepared.');
+}
+$zipPath = $csvPath . '.zip';
+
+$out = fopen($csvPath, 'w');
+fputcsv($out, ['email', 'name', 'subscribed_at', 'source']);
+$subscribers = $pdo->prepare(
+    'SELECT email, name, subscribed_at, source FROM subscribers WHERE list_id = ? AND unsubscribed_at IS NULL ORDER BY email'
+);
+$subscribers->execute([$listId]);
+$count = 0;
+while (($line = $subscribers->fetch(PDO::FETCH_NUM)) !== false) {
+    fputcsv($out, $line);
+    $count++;
+}
+fclose($out);
+
+$output = shell_exec('zip -j -q ' . escapeshellarg($zipPath) . ' ' . escapeshellarg($csvPath) . ' 2>&1');
+unlink($csvPath);
+if (!is_file($zipPath) || filesize($zipPath) === 0) {
+    error_log('export of list ' . $listId . ' failed: ' . trim((string) $output));
+    http_response_code(500);
+    exit('The export could not be prepared.');
+}
+
+audit_log($member['id'], 'list.export', ['list' => $listId, 'rows' => $count]);
+
+$name = preg_replace('/[^a-z0-9]+/', '-', strtolower($row['name'])) . '-' . date('Ymd') . '.zip';
+header('Content-Type: application/zip');
+header('Content-Disposition: attachment; filename="' . $name . '"');
+header('Content-Length: ' . filesize($zipPath));
+readfile($zipPath);
+unlink($zipPath);

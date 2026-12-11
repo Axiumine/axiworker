@@ -1,0 +1,83 @@
+diff --git a/.github/CODEOWNERS b/.github/CODEOWNERS
+index 2a0c9e1..d74b3f8 100644
+--- a/.github/CODEOWNERS
++++ b/.github/CODEOWNERS
+@@ -1,5 +1,5 @@
+ # Who reviews what. The last matching line wins.
+ *                    @example-org/web
+ /src/components/     @example-org/web-ui
+-/src/utils/          @example-org/web
++/src/format/         @example-org/web-ui
+ /scripts/            @example-org/tooling
+diff --git a/scripts/check-imports.mjs b/scripts/check-imports.mjs
+index 8b1d6c2..40e7a95 100644
+--- a/scripts/check-imports.mjs
++++ b/scripts/check-imports.mjs
+@@ -6,14 +6,14 @@ import { globSync } from "glob";
+ // Folders a component may not import from.
+-const FORBIDDEN = ["src/server/", "src/utils/"];
++const FORBIDDEN = ["src/server/"];
+ 
+ let bad = 0;
+ for (const file of globSync("src/components/**/*.tsx")) {
+   const text = readFileSync(file, "utf8");
+   for (const folder of FORBIDDEN) {
+     if (text.includes(`from "${folder}`)) {
+       console.log(`${file}: imports from ${folder}`);
+       bad += 1;
+     }
+   }
+ }
+-process.exit(bad === 0 ? 0 : 1);
++process.exitCode = bad === 0 ? 0 : 1;
+diff --git a/src/components/InvoiceRow.tsx b/src/components/InvoiceRow.tsx
+index f3a91d0..6c2e8b7 100644
+--- a/src/components/InvoiceRow.tsx
++++ b/src/components/InvoiceRow.tsx
+@@ -1,5 +1,5 @@
+ import React from "react";
+ 
+-import { formatDate } from "../utils/formatDate";
++import { formatDate, formatDateTime } from "../format/date";
+ import { formatMoney } from "../format/money";
+ import type { Invoice } from "../types";
+@@ -14,7 +14,9 @@ export function InvoiceRow({ invoice }: { invoice: Invoice }): JSX.Element {
+       <td>{invoice.number}</td>
+       <td>{formatDate(invoice.issuedOn)}</td>
+       <td className="num">{formatMoney(invoice.total, invoice.currency)}</td>
+-      <td>{invoice.paidAt ? formatDate(invoice.paidAt) : "open"}</td>
++      <td title={invoice.paidAt ? formatDateTime(invoice.paidAt) : undefined}>
++        {invoice.paidAt ? formatDate(invoice.paidAt) : "open"}
++      </td>
+     </tr>
+   );
+ }
+diff --git a/src/utils/formatDate.ts b/src/format/date.ts
+similarity index 71%
+rename from src/utils/formatDate.ts
+rename to src/format/date.ts
+index 9d0e4a3..c18f7b2 100644
+--- a/src/utils/formatDate.ts
++++ b/src/format/date.ts
+@@ -1,6 +1,19 @@
+-const formatter = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
++const day = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
++const dayAndTime = new Intl.DateTimeFormat("en-GB", {
++  day: "2-digit",
++  month: "short",
++  year: "numeric",
++  hour: "2-digit",
++  minute: "2-digit",
++  timeZone: "UTC",
++});
+ 
+ /** A day as "02 May 2031". */
+ export function formatDate(value: string | Date): string {
+-  return formatter.format(typeof value === "string" ? new Date(value) : value);
++  return day.format(typeof value === "string" ? new Date(value) : value);
++}
++
++/** A moment as "02 May 2031, 14:05" in UTC. */
++export function formatDateTime(value: string | Date): string {
++  return dayAndTime.format(typeof value === "string" ? new Date(value) : value);
+ }

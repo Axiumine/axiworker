@@ -1,0 +1,51 @@
+# Changelog of "tidewatch"
+
+All notable changes. Dates are release dates (UTC).
+
+## [Unreleased]
+### Added
+- Kelvin wave detector (experimental, off by default).
+### Changed
+- The alert cool-down becomes configurable per station group.
+
+## [3.4.0] - 2026-10-21
+### Added
+- Station groups: alerts can target a group instead of single stations (#812).
+- `tidewatch export --format parquet`.
+### Changed
+- The default poll interval of a station goes from 60 s to 45 s.
+- Minimum supported PostgreSQL is now 14 (was 12).
+### Fixed
+- Surge alerts fired twice when a station reconnected within the same minute (#798).
+
+## [3.3.2] - 2026-09-30
+### Fixed
+- Memory growth of the websocket hub: 40 MB per day with 2,000 clients (#791).
+- Wrong datum offset for stations south of the equator (#787).
+### Security
+- Updated the bundled TLS library to close a certificate-chain bug.
+
+## [3.3.1] - 2026-09-09
+### Fixed
+- Migration 0047 failed on databases with more than 2 billion readings (#779).
+
+## [3.3.0] - 2026-08-18
+### Added
+- Harmonic prediction with up to 37 constituents (was 21).
+- `--dry-run` for `tidewatch import`.
+### Deprecated
+- The XML export; it will be removed in 4.0.
+### Removed
+- Support for Python 3.9.
+
+## [3.2.0] - 2026-06-02
+### Added
+- Read replicas: reports can run against a replica (`report.database_url`).
+### Changed
+- Station names may hold up to 120 characters (was 64).
+### Fixed
+- Time zone of the CSV export header (#733).
+
+## [3.1.4] - 2026-04-27
+### Fixed
+- Import of files larger than 4 GB (#702).

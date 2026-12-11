@@ -1,0 +1,26 @@
+2026-12-10T11:52:41.000Z dispatcher 0.9.2 started: slots=1 max_queue=64 deadline_class1=300s deadline_class2=900s deadline_class3=21600s
+2026-12-10T12:00:03.206Z req=r-5021 client=ci-lint class=2 status=200 wait=0.412s run=1.204s in=1820 out=96
+2026-12-10T12:00:10.362Z req=r-5022 client=session-a class=1 status=200 wait=0.004s run=2.811s in=2204 out=212
+2026-12-10T12:00:16.379Z req=r-5023 client=ci-lint class=2 status=200 wait=1.918s run=1.112s in=1790 out=88
+2026-12-10T12:00:18.076Z req=r-5024 client=nightly class=3 status=200 wait=12.204s run=4.402s in=3012 out=388
+2026-12-10T12:00:23.072Z req=r-5025 client=nightly class=3 status=200 wait=41.188s run=4.118s in=2988 out=402
+2026-12-10T12:00:30.656Z req=r-5026 client=nightly class=3 status=200 wait=58.902s run=3.940s in=3120 out=377
+2026-12-10T12:00:38.689Z req=r-5027 client=nightly class=3 status=200 wait=73.412s run=4.204s in=3004 out=391
+2026-12-10T12:00:43.592Z req=r-5028 client=session-a class=1 status=200 wait=2.118s run=0.940s in=503 out=41
+2026-12-10T12:00:47.318Z req=r-5029 client=nightly class=3 status=200 wait=66.018s run=4.011s in=2990 out=380
+2026-12-10T12:00:50.946Z req=r-5030 client=ci-lint class=2 status=200 wait=9.240s run=1.301s in=1844 out=90
+2026-12-10T12:00:54.897Z req=r-5031 client=session-b class=1 status=200 wait=0.006s run=1.720s in=1204 out=120
+2026-12-10T12:00:56.869Z req=r-5032 client=ci-lint class=2 status=200 wait=0.811s run=1.188s in=1802 out=85
+2026-12-10T12:00:58.432Z req=r-5033 client=session-b class=1 status=200 wait=0.003s run=3.412s in=2611 out=240
+2026-12-10T12:00:59.125Z stats: waiting=0 running=1 served=13 refused=0
+2026-12-10T12:01:02.969Z req=r-5034 client=ci-docs class=2 status=429 wait=0.000s run=0.000s in=0 out=0 reason="rate limit of the client"
+2026-12-10T12:01:07.314Z req=r-5035 client=session-a class=1 status=200 wait=0.018s run=0.812s in=611 out=38
+2026-12-10T12:01:15.959Z req=r-5036 client=ci-lint class=2 status=200 wait=0.204s run=1.240s in=1811 out=92
+2026-12-10T12:01:19.134Z req=r-5037 client=ci-docs class=2 status=200 wait=3.118s run=2.004s in=2240 out=180
+2026-12-10T12:01:27.203Z req=r-5038 client=session-b class=1 status=200 wait=0.002s run=0.604s in=480 out=22
+2026-12-10T12:01:30.103Z req=r-5039 client=ci-lint class=2 status=200 wait=1.404s run=1.118s in=1799 out=87
+2026-12-10T12:01:37.158Z req=r-5040 client=session-a class=1 status=400 wait=0.000s run=0.000s in=0 out=0 reason="no messages in the request"
+2026-12-10T12:01:39.109Z req=r-5041 client=ci-docs class=2 status=200 wait=0.940s run=1.988s in=2188 out=174
+2026-12-10T12:01:43.738Z req=r-5042 client=session-b class=1 status=200 wait=0.005s run=2.240s in=1920 out=204
+2026-12-10T12:01:50.247Z req=r-5043 client=ci-lint class=2 status=200 wait=0.118s run=1.204s in=1808 out=89
+2026-12-10T12:01:56.835Z req=r-5044 client=session-a class=1 status=200 wait=0.004s run=1.004s in=702 out=51

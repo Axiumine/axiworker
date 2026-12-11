@@ -1,0 +1,57 @@
+-- Reporting views of the sales team. Recreated on every release: the views
+-- hold no data of their own, so dropping and creating them again is safe.
+
+SET search_path = report, public;
+
+DROP VIEW IF EXISTS report.sales_overview;
+DROP VIEW IF EXISTS report.top_customers;
+DROP VIEW IF EXISTS report.daily_sales_eur;
+
+-- One row per day and currency, converted to EUR with the rate of that day.
+CREATE VIEW report.daily_sales_eur AS
+SELECT d.day,
+       d.currency,
+       d.order_count,
+       d.gross_cents,
+       round(d.gross_cents * r.rate_to_eur)::bigint AS gross_eur_cents
+  FROM report.daily_sales d
+  JOIN report.exchange_rates r
+    ON r.currency = d.currency
+   AND r.day = d.day;
+
+COMMENT ON VIEW report.daily_sales_eur IS 'daily_sales with the gross amount converted to EUR';
+
+-- The customers with the highest turnover of the last 365 days.
+CREATE VIEW report.top_customers AS
+SELECT c.id AS customer_id,
+       c.name,
+       c.country,
+       count(o.id) AS orders,
+       sum(o.total_cents) AS total_cents,
+       max(o.placed_at) AS last_order_at
+  FROM public.customers c
+  JOIN public.orders o ON o.customer_id = c.id
+ WHERE o.placed_at >= now() - interval '365 days'
+   AND o.status <> 'cancelled'
+ GROUP BY c.id, c.name, c.country
+HAVING sum(o.total_cents) > 0
+ ORDER BY total_cents DESC
+ LIMIT 100;
+
+-- What the dashboard opens first: the last 90 days of daily_sales_eur as it is.
+CREATE VIEW report.sales_overview AS
+SELECT *
+  FROM report.daily_sales_eur
+ WHERE day >= current_date - 90;
+
+COMMENT ON VIEW report.sales_overview IS 'last 90 days, one row per day and currency';
+
+-- The sales team reads the customer ranking; the dashboard account reads
+-- the daily figures.
+GRANT USAGE ON SCHEMA report TO sales_team, dashboard;
+GRANT SELECT ON report.top_customers TO sales_team;
+GRANT SELECT ON report.daily_sales_eur TO dashboard;
+
+-- The overview holds no customer data and is linked from the intranet start
+-- page, so every database user may read it.
+GRANT SELECT ON report.sales_overview TO PUBLIC;

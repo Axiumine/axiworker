@@ -9,8 +9,11 @@ Slot benchmarks of this model, one page per GPU with a chapter for each quantiza
 | AMD Ryzen 9 9950X3D 16-Core Processor (CPU, 8 threads) | 60 GiB RAM | I2_S | bitnet.cpp | yes/no checks, 8 clients | 0.36 | 0.35 | 0.35 | 0.35 | [amd-ryzen-9-9950x3d-cpu](amd-ryzen-9-9950x3d-cpu.md#i2_s-bitnetcpp) |
 | AMD Ryzen 9 9950X3D 16-Core Processor (CPU, 8 threads) | 60 GiB RAM | I2_S | bitnet.cpp | summaries, 8 clients | 0.08 | 0.13 | 0.15 | 0.13 | [amd-ryzen-9-9950x3d-cpu](amd-ryzen-9-9950x3d-cpu.md#i2_s-bitnetcpp) |
 
-Quality of the answers (how the scores are made: [../scoring.md](../scoring.md)):
+Quality of the answers (how the scores are made: [../scoring.md](../scoring.md)). A row is one dataset version: the scores of two versions are not comparable.
 
 | GPU | Quantization | Engine | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |
 |---|---|---|---|---|---|---|---|---|---|---|
 | AMD Ryzen 9 9950X3D 16-Core Processor (CPU, 8 threads) | I2_S | bitnet.cpp | v1 | 44.7% | 21.4% | 12.5% | 1.4% | 94.5% | 25.0% | [amd-ryzen-9-9950x3d-cpu](amd-ryzen-9-9950x3d-cpu.md#i2_s-bitnetcpp) |
+| AMD Ryzen 9 9950X3D 16-Core Processor (CPU, 8 threads) | I2_S | bitnet.cpp | v2 (mean of 2 runs) | 53.4% ±1.4 | 35.1% ±0.6 | 19.6% ±0.0 | 6.1% ±0.0 | 80.7% ±0.0 | 12.7% ±1.3 | [amd-ryzen-9-9950x3d-cpu](amd-ryzen-9-9950x3d-cpu.md#i2_s-bitnetcpp) |
+
+A row with several runs shows their mean and, after ±, half the distance between the lowest and the highest run.

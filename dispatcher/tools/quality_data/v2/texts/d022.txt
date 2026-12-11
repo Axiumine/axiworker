@@ -1,0 +1,109 @@
+diff --git a/internal/fetch/archive.go b/internal/fetch/archive.go
+index 2c81e9d..a6f04b3 100644
+--- a/internal/fetch/archive.go
++++ b/internal/fetch/archive.go
+@@ -5,15 +5,17 @@ import (
+ 	"context"
+ 	"fmt"
+ 	"os/exec"
++	"path/filepath"
++	"strings"
+ )
+ 
+ // Unpack extracts a .tar.gz archive into dest, which must exist.
+ func Unpack(ctx context.Context, path, dest string) error {
+-	cmd := exec.CommandContext(ctx, "sh", "-c", "tar -xzf "+path+" -C "+dest)
++	cmd := exec.CommandContext(ctx, "tar", "-xzf", path, "-C", dest, "--no-same-owner")
+ 	var stderr bytes.Buffer
+ 	cmd.Stderr = &stderr
+ 	if err := cmd.Run(); err != nil {
+-		return fmt.Errorf("unpack %s: %w", path, err)
++		return fmt.Errorf("unpack %s: %w: %s", filepath.Base(path), err, strings.TrimSpace(stderr.String()))
+ 	}
+ 	return nil
+ }
+diff --git a/internal/fetch/client.go b/internal/fetch/client.go
+index 73b9d5a..0e4c8f1 100644
+--- a/internal/fetch/client.go
++++ b/internal/fetch/client.go
+@@ -3,42 +3,60 @@ package fetch
+ import (
+ 	"crypto/sha256"
+ 	"crypto/tls"
++	"crypto/x509"
+ 	"encoding/hex"
++	"errors"
+ 	"fmt"
+ 	"io"
+ 	"net/http"
+ 	"os"
++	"path/filepath"
+ 	"time"
+ )
+ 
+-// NewClient returns the HTTP client of the downloads.
+-func NewClient(timeout time.Duration) *http.Client {
++// NewClient returns the HTTP client of the downloads. It trusts the certificate authorities of caFile only.
++func NewClient(caFile string, timeout time.Duration) (*http.Client, error) {
++	pem, err := os.ReadFile(caFile)
++	if err != nil {
++		return nil, fmt.Errorf("read the CA file: %w", err)
++	}
++	pool := x509.NewCertPool()
++	if !pool.AppendCertsFromPEM(pem) {
++		return nil, errors.New("the CA file holds no certificate")
++	}
+ 	transport := &http.Transport{
+-		TLSClientConfig:     &tls.Config{InsecureSkipVerify: true},
++		TLSClientConfig:     &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12},
+ 		MaxIdleConnsPerHost: 4,
+ 		IdleConnTimeout:     90 * time.Second,
+ 	}
+-	return &http.Client{Transport: transport, Timeout: timeout}
++	return &http.Client{Transport: transport, Timeout: timeout}, nil
+ }
+ 
+ // Download writes the body of url to path and returns the SHA-256 of what was written.
+ func Download(client *http.Client, url, path string) (string, error) {
+ 	resp, err := client.Get(url)
+ 	if err != nil {
+ 		return "", err
+ 	}
+ 	defer resp.Body.Close()
+ 	if resp.StatusCode != http.StatusOK {
+ 		return "", fmt.Errorf("download %s: HTTP %d", url, resp.StatusCode)
+ 	}
+-	out, err := os.Create(path)
++	out, err := os.CreateTemp(filepath.Dir(path), ".download-*")
+ 	if err != nil {
+ 		return "", err
+ 	}
+-	defer out.Close()
++	defer os.Remove(out.Name())
+ 	sum := sha256.New()
+ 	if _, err := io.Copy(io.MultiWriter(out, sum), resp.Body); err != nil {
++		out.Close()
+ 		return "", err
+ 	}
++	if err := out.Close(); err != nil {
++		return "", err
++	}
++	if err := os.Rename(out.Name(), path); err != nil {
++		return "", err
++	}
+ 	return hex.EncodeToString(sum.Sum(nil)), nil
+ }
+diff --git a/internal/fetch/client_test.go b/internal/fetch/client_test.go
+index f81c2a0..9b3d6e7 100644
+--- a/internal/fetch/client_test.go
++++ b/internal/fetch/client_test.go
+@@ -14,7 +14,8 @@ func TestDownloadReturnsTheChecksum(t *testing.T) {
+ 		io.WriteString(w, "payload")
+ 	}))
+ 	defer srv.Close()
+-	client := NewClient(5 * time.Second)
++	client := srv.Client()
++	client.Timeout = 5 * time.Second
+ 	path := filepath.Join(t.TempDir(), "file.bin")
+ 	sum, err := Download(client, srv.URL, path)
+ 	if err != nil {

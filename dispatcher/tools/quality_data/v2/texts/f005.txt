@@ -1,0 +1,59 @@
+# Metrics exporter unit, rendered from deploy/templates/axiworker-metrics.service.in by install-axiworker.sh (values from axiworker.conf).
+# Installed as /etc/systemd/system/axiworker-metrics.service; axiworker-metrics.timer runs it every 15 s.
+[Unit]
+Description=Axiworker metrics (engine @ENGINE_KIND@ + dispatcher) for the node_exporter textfile collector
+Documentation=file:@EXPORTER_DIR@/axiworker_exporter.py
+# The keys live in these folders (possibly on their own mount); wait for them at boot.
+RequiresMountsFor=@ENGINE_KEY_FILE@ @DISPATCHER_CONF_DIR@ @TEXTFILE_DIR@
+
+[Service]
+Type=oneshot
+# root only to read the keys through LoadCredential= and to write into the textfile directory
+# (owned by another user); everything else is closed below.
+User=root
+UMask=0022
+TimeoutStartSec=30s
+
+# Keys: systemd copies them into a private, read-only directory and exports its path as
+# $CREDENTIALS_DIRECTORY (systemd.exec(5): use ${CREDENTIALS_DIRECTORY}/ID in ExecStart=, %d/ID in
+# Environment= lines). The exporter reads them at each run and never prints them.
+LoadCredential=engine.key:@ENGINE_KEY_FILE@
+LoadCredential=dispatcher.key:@DISPATCHER_CONF_DIR@/keys/claude.key
+
+ExecStart=/usr/bin/python3 -I @EXPORTER_DIR@/axiworker_exporter.py \
+  --engine @ENGINE_KIND@ \
+  --engine-url @ENGINE_URL@ \
+  --engine-key-file ${CREDENTIALS_DIRECTORY}/engine.key \
+  --dispatcher-url http://127.0.0.1:@QUEUE_PORT@ \
+  --dispatcher-key-file ${CREDENTIALS_DIRECTORY}/dispatcher.key \
+  --out @TEXTFILE_DIR@/axiworker.prom \
+  --timeout 4
+
+# The push gateway of the site wants a token with every push.
+Environment=AXIWORKER_PUSH_TOKEN=pt-4Hq7Zs2LmX9cW3
+
+# Sandbox
+ProtectSystem=strict
+ReadWritePaths=@TEXTFILE_DIR@
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+# The textfile directory belongs to another user and is mode 755: root needs DAC_OVERRIDE to write there.
+CapabilityBoundingSet=CAP_DAC_OVERRIDE
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

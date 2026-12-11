@@ -1,0 +1,162 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 5b0c7e1..2a9d4f3 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -3,3 +3,5 @@
+ ## Unreleased
+ 
++- `--flush-interval` is 10 seconds when it is not given (it was 5): fewer, larger batches.
++- New option `--max-backoff`: the longest wait between two attempts to send a batch.
+ - The spool directory is created when it does not exist.
+diff --git a/Cargo.toml b/Cargo.toml
+index e4a1b60..71f8c2d 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -9,6 +9,7 @@ edition = "2021"
+ [dependencies]
+ anyhow = "1.0"
+ clap = { version = "4.5", features = ["derive"] }
++humantime = "2.1"
+ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
+ serde = { version = "1.0", features = ["derive"] }
+ tokio = { version = "1.38", features = ["rt-multi-thread", "macros", "time", "fs"] }
+diff --git a/README.md b/README.md
+index 90c3d7a..b6e15f8 100644
+--- a/README.md
++++ b/README.md
+@@ -31,8 +31,9 @@ ## Options
+ | Option | Default | Meaning |
+ |---|---|---|
+ | `--endpoint` | none | URL that receives the batches |
+-| `--flush-interval` | 5 | seconds between two flushes of the buffer |
++| `--flush-interval` | 10 | seconds between two flushes of the buffer |
+ | `--batch-lines` | 500 | lines in one batch |
++| `--max-backoff` | 30s | longest wait between two attempts to send a batch |
+ 
+ A batch that cannot be sent is kept in memory and sent again; after `--max-attempts`
+ failures it is written to the spool directory.
+diff --git a/src/config.rs b/src/config.rs
+index 1d7e3b9..c02a6e4 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -1,3 +1,4 @@
+ use std::path::PathBuf;
++use std::time::Duration;
+ 
+ use clap::Parser;
+@@ -14,13 +15,17 @@ pub struct Config {
+     pub endpoint: String,
+ 
+     /// Seconds between two flushes of the buffer
+-    #[arg(long, default_value_t = 5)]
++    #[arg(long, default_value_t = 10)]
+     pub flush_interval: u64,
+ 
+     /// Lines in one batch
+     #[arg(long, default_value_t = 500)]
+     pub batch_lines: usize,
+ 
++    /// Longest wait between two attempts to send a batch
++    #[arg(long, default_value = "30s", value_parser = humantime::parse_duration)]
++    pub max_backoff: Duration,
++
+     /// Attempts before a batch goes to the spool directory
+     #[arg(long, default_value_t = 8)]
+     pub max_attempts: u32,
+diff --git a/src/main.rs b/src/main.rs
+index 7a2f0c8..e93b1d5 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -22,5 +22,5 @@ async fn main() -> anyhow::Result<()> {
+     let config = Config::parse();
+     let client = reqwest::Client::builder().gzip(true).timeout(Duration::from_secs(20)).build()?;
+-    let sender = Sender::new(client, config.endpoint.clone(), config.max_attempts);
++    let sender = Sender::new(client, config.endpoint.clone(), config.max_attempts, config.max_backoff);
+     let mut buffer = Buffer::with_capacity(config.batch_lines);
+     let mut ticker = tokio::time::interval(Duration::from_secs(config.flush_interval));
+diff --git a/src/sender.rs b/src/sender.rs
+index 48d1c0e..f5a7b92 100644
+--- a/src/sender.rs
++++ b/src/sender.rs
+@@ -8,11 +8,12 @@ pub struct Sender {
+     client: reqwest::Client,
+     endpoint: String,
+     max_attempts: u32,
++    max_backoff: Duration,
+ }
+ 
+ impl Sender {
+-    pub fn new(client: reqwest::Client, endpoint: String, max_attempts: u32) -> Self {
+-        Self { client, endpoint, max_attempts }
++    pub fn new(client: reqwest::Client, endpoint: String, max_attempts: u32, max_backoff: Duration) -> Self {
++        Self { client, endpoint, max_attempts, max_backoff }
+     }
+ 
+     /// Sends one batch; after max_attempts failures the caller spools it.
+@@ -31,12 +32,30 @@ impl Sender {
+                 Ok(res) if res.status().is_success() => return Ok(()),
+                 Ok(res) => last = Some(anyhow!("endpoint answered {}", res.status())),
+                 Err(e) => last = Some(e.into()),
+             }
+-            // TODO: make the backoff configurable
+-            let delay = Duration::from_millis(250 * 2u64.pow(attempt.min(6)));
+-            println!("retry {} after {:?}", attempt, delay);
++            let delay = backoff(attempt, self.max_backoff);
++            tracing::debug!(attempt, delay_ms = delay.as_millis() as u64, "retrying batch");
+             tokio::time::sleep(delay).await;
+         }
+         Err(last.unwrap_or_else(|| anyhow!("batch not sent")))
+     }
+ }
++
++/// 250 ms doubled for every attempt, never more than the limit.
++fn backoff(attempt: u32, limit: Duration) -> Duration {
++    let step = Duration::from_millis(250u64.saturating_mul(1u64 << attempt.min(16)));
++    step.min(limit)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn backoff_doubles_and_stops_at_the_limit() {
++        let limit = Duration::from_secs(30);
++        assert_eq!(backoff(0, limit), Duration::from_millis(250));
++        assert_eq!(backoff(3, limit), Duration::from_secs(2));
++        assert_eq!(backoff(12, limit), limit);
++    }
++}
+diff --git a/src/spool.rs b/src/spool.rs
+index 3c9e0a4..d81b7f6 100644
+--- a/src/spool.rs
++++ b/src/spool.rs
+@@ -12,12 +12,13 @@ impl Spool {
+     /// Writes one batch as a file of its own; the name sorts by time.
+     pub async fn write(&self, batch: &Batch) -> anyhow::Result<PathBuf> {
+-        let name = format!("{}.batch", batch.created_unix_ms);
++        let name = format!("{:013}-{:04}.batch", batch.created_unix_ms, batch.lines.len());
+         let path = self.dir.join(name);
+         let mut file = tokio::fs::File::create(&path).await?;
+         for line in &batch.lines {
+             file.write_all(line.as_bytes()).await?;
+             file.write_all(b"\n").await?;
+         }
+         file.sync_all().await?;
++        tracing::info!(path = %path.display(), lines = batch.lines.len(), "batch spooled");
+         Ok(path)
+     }
+@@ -34,9 +35,12 @@ impl Spool {
+     /// The spooled batches, oldest first.
+     pub async fn pending(&self) -> anyhow::Result<Vec<PathBuf>> {
+         let mut names = Vec::new();
+         let mut entries = tokio::fs::read_dir(&self.dir).await?;
+         while let Some(entry) = entries.next_entry().await? {
+-            names.push(entry.path());
++            let path = entry.path();
++            if path.extension().and_then(|e| e.to_str()) == Some("batch") {
++                names.push(path);
++            }
+         }
+         names.sort();
+         Ok(names)

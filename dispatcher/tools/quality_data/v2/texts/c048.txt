@@ -1,0 +1,92 @@
+"""Password reset for the member area: request a link, redeem it once."""
+import datetime
+import hashlib
+import hmac
+import logging
+import random
+import string
+
+from members import mailer
+from members.models import ResetRequest, find_member_by_email, find_reset_request
+from members.rules import check_password_rules
+
+log = logging.getLogger("members.reset")
+
+TOKEN_ALPHABET = string.ascii_letters + string.digits
+TOKEN_LENGTH = 40
+LINK_LIFETIME = datetime.timedelta(minutes=45)
+MAX_REQUESTS_PER_HOUR = 3
+
+
+def new_reset_token():
+    """The token that goes into the reset link."""
+    return "".join(random.choice(TOKEN_ALPHABET) for _ in range(TOKEN_LENGTH))
+
+
+def token_digest(token):
+    # Rows written before 2024 hold SHA-1 digests; they have all expired by
+    # now and nothing here computes one any more.
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+class ResetError(Exception):
+    """Raised with a message that is safe to show to the visitor."""
+
+
+def request_reset(email, now=None, base_url="https://members.example.org"):
+    """Sends a reset link when the address belongs to a member.
+
+    The visitor gets the same answer whether the address is known or not, so
+    the form cannot be used to find out who is a member.
+    """
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    member = find_member_by_email(email.strip().lower())
+    if member is None:
+        log.info("reset asked for an address that is not a member")
+        return
+    recent = ResetRequest.count_since(member.id, now - datetime.timedelta(hours=1))
+    if recent >= MAX_REQUESTS_PER_HOUR:
+        log.warning("member %s asked for %d resets within an hour, not sending another", member.id, recent)
+        return
+    token = new_reset_token()
+    ResetRequest.create(
+        member_id=member.id,
+        token_digest=token_digest(token),
+        expires_at=now + LINK_LIFETIME,
+    )
+    link = "%s/reset?member=%d&token=%s" % (base_url, member.id, token)
+    mailer.send_template("password-reset", to=member.email, context={"name": member.first_name, "link": link})
+    log.info("reset link sent to member %s", member.id)
+
+
+def redeem(member_id, presented_token, new_password, now=None):
+    """Sets the new password when the token is the one that was sent and is still valid."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    if not presented_token:
+        raise ResetError("The reset link is incomplete.")
+    pending = find_reset_request(member_id)
+    if pending is None or pending.used_at is not None:
+        raise ResetError("This reset link is not valid any more.")
+    if pending.expires_at < now:
+        raise ResetError("This reset link has expired. Please ask for a new one.")
+    if not hmac.compare_digest(pending.token_digest, token_digest(presented_token)):
+        pending.failed_attempts += 1
+        pending.save()
+        log.warning("wrong reset token for member %s (attempt %d)", member_id, pending.failed_attempts)
+        raise ResetError("This reset link is not valid any more.")
+    problem = check_password_rules(new_password)
+    if problem:
+        # the rules (length, mixed characters, not a common password) live in members.rules
+        raise ResetError(problem)
+    pending.member.set_password(new_password)
+    pending.used_at = now
+    pending.save()
+    log.info("member %s redeemed reset token %s and set a new password", member_id, presented_token)
+
+
+def purge_expired(now=None):
+    """Removes the requests that expired more than a day ago. Run from cron."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    removed = ResetRequest.delete_where_expired_before(now - datetime.timedelta(days=1))
+    log.info("%d expired reset request(s) removed", removed)
+    return removed

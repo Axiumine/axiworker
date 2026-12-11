@@ -1,0 +1,63 @@
+[package]
+name = "logshipper"
+version = "1.7.3"
+edition = "2021"
+rust-version = "1.76"
+description = "Tails files and ships lines to a collector over gRPC"
+license = "MIT OR Apache-2.0"
+repository = "https://git.example.com/obs/logshipper"
+publish = false
+
+[features]
+default = ["zstd", "journald"]
+zstd = ["dep:zstd"]
+journald = ["dep:libsystemd"]
+kafka = ["dep:rdkafka"]
+
+[dependencies]
+anyhow = "1.0.86"
+bytes = "1.6"
+clap = { version = "4.5.9", features = ["derive", "env"] }
+libsystemd = { version = "0.7", optional = true }
+notify = "6.1.1"
+prost = "0.13.1"
+rdkafka = { version = "0.36", optional = true, features = ["cmake-build"] }
+serde = { version = "1.0.204", features = ["derive"] }
+tokio = { version = "1.38", features = ["rt-multi-thread", "macros", "fs", "signal", "time"] }
+toml = "0.8.14"
+tonic = { version = "0.12.1", features = ["tls", "gzip"] }
+tracing = "0.1.40"
+tracing-subscriber = { version = "0.3.18", features = ["json"] }
+zstd = { version = "0.13.2", optional = true }
+
+[dev-dependencies]
+assert_cmd = "2.0.14"
+tempfile = "3.10.1"
+tokio-test = "0.4.4"
+
+[build-dependencies]
+tonic-build = "0.12.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = "symbols"
+panic = "abort"
+
+[profile.bench]
+debug = true
+
+[[bin]]
+name = "logshipper"
+path = "src/main.rs"
+
+[[bench]]
+name = "tail_throughput"
+harness = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "warn"

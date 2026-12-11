@@ -1,0 +1,42 @@
+Nov 21 01:30:12 tiles-02 dpkg[2890]: upgrade mapd:amd64 4.8.1 4.8.2
+Nov 21 01:30:14 tiles-02 systemd[1]: Stopping mapd.service - Map tile renderer...
+Nov 21 01:30:15 tiles-02 mapd[1120]: level=info msg="shutdown requested" signal=SIGTERM
+Nov 21 01:30:16 tiles-02 systemd[1]: mapd.service: Deactivated successfully.
+Nov 21 01:30:16 tiles-02 systemd[1]: Stopped mapd.service - Map tile renderer.
+Nov 21 01:30:16 tiles-02 systemd[1]: Started mapd.service - Map tile renderer.
+Nov 21 01:30:17 tiles-02 mapd[3141]: level=info msg=starting version=4.8.2 workers=12 cache_dir=/var/cache/mapd
+Nov 21 01:30:49 tiles-02 mapd[3141]: level=info msg=ready warmup_s=32 styles=4
+Nov 21 02:00:01 tiles-02 CRON[3207]: (root) CMD (/usr/local/sbin/tile-prune --older-than 14d)
+Nov 21 02:00:09 tiles-02 tile-prune[3208]: removed 18422 tiles, freed 2.1 GiB
+Nov 21 02:47:13 tiles-02 mapd[3141]: level=warn msg="cache above soft limit" used_mb=1843 soft_limit_mb=1800 hard_limit_mb=2400
+Nov 21 02:47:13 tiles-02 mapd[3141]: level=info msg=evicting tiles=5120
+Nov 21 02:47:15 tiles-02 mapd[3141]: level=info msg="cache back under soft limit" used_mb=1502
+Nov 21 02:58:40 tiles-02 mapd[3141]: level=error msg="render failed" tile=14/8532/5713 style=terrain-v7 err="source timeout after 5s" status=504
+Nov 21 02:58:41 tiles-02 mapd[3141]: level=info msg="render ok on retry" tile=14/8532/5713 style=terrain-v7 ms=412
+Nov 21 03:05:00 tiles-02 systemd[1]: Reloading tileproxy.service - Tile cache proxy...
+Nov 21 03:05:00 tiles-02 systemd[1]: Reloaded tileproxy.service - Tile cache proxy.
+Nov 21 03:12:44 tiles-02 mapd[3141]: level=info msg="style reloaded" style=labels-v3 fonts=NotoSans-Regular,NotoSans-Bold
+Nov 21 03:12:58 tiles-02 mapd[3141]: level=info msg="render start" tile=14/8532/5731 style=labels-v3 worker=7
+Nov 21 03:12:58 tiles-02 mapd[3141]: fatal error: unexpected signal during runtime execution
+Nov 21 03:12:58 tiles-02 mapd[3141]: [signal SIGSEGV: segmentation violation code=0x1 addr=0x18 pc=0x7f3a1c0e52d1]
+Nov 21 03:12:58 tiles-02 mapd[3141]: runtime stack:
+Nov 21 03:12:58 tiles-02 mapd[3141]: runtime.throw({0xb3c1f2, 0x2a})
+Nov 21 03:12:58 tiles-02 mapd[3141]:         /usr/lib/go-1.23/src/runtime/panic.go:1067 +0x48
+Nov 21 03:12:58 tiles-02 mapd[3141]: runtime.sigpanic()
+Nov 21 03:12:58 tiles-02 mapd[3141]:         /usr/lib/go-1.23/src/runtime/signal_unix.go:884 +0x3c9
+Nov 21 03:12:58 tiles-02 mapd[3141]: goroutine 8841 gp=0xc0005a2e00 m=9 mp=0xc000680008 [syscall]:
+Nov 21 03:12:58 tiles-02 mapd[3141]: runtime.cgocall(0x8f2d40, 0xc000913b58)
+Nov 21 03:12:58 tiles-02 mapd[3141]: example.com/mapd/internal/glyph._Cfunc_FT_Load_Glyph(0x7f3a0c001230, 0xfffd, 0x0)
+Nov 21 03:12:58 tiles-02 mapd[3141]: example.com/mapd/internal/glyph.(*Face).Shape(0xc0001d4000, {0xc000a1e000, 0x1f})
+Nov 21 03:12:58 tiles-02 mapd[3141]:         /build/mapd-4.8.2/internal/glyph/face.go:212 +0x1a5
+Nov 21 03:12:59 tiles-02 systemd[1]: mapd.service: Main process exited, code=dumped, status=11/SEGV
+Nov 21 03:12:59 tiles-02 systemd[1]: mapd.service: Failed with result 'core-dump'.
+Nov 21 03:12:59 tiles-02 systemd[1]: mapd.service: Consumed 1h 2min 11.204s CPU time, 2.0G memory peak.
+Nov 21 03:13:00 tiles-02 systemd-coredump[3391]: Process 3141 (mapd) of user 998 dumped core.
+Nov 21 03:13:04 tiles-02 systemd[1]: mapd.service: Scheduled restart job, restart counter is at 1.
+Nov 21 03:13:04 tiles-02 systemd[1]: Started mapd.service - Map tile renderer.
+Nov 21 03:13:05 tiles-02 mapd[3398]: level=info msg=starting version=4.8.2 workers=12 cache_dir=/var/cache/mapd
+Nov 21 03:13:05 tiles-02 tileproxy[911]: upstream 127.0.0.1:7400 refused, serving stale tiles
+Nov 21 03:13:41 tiles-02 mapd[3398]: level=info msg=ready warmup_s=36 styles=4
+Nov 21 03:13:42 tiles-02 tileproxy[911]: upstream 127.0.0.1:7400 is back
+Nov 21 03:20:00 tiles-02 mapd[3398]: level=info msg=stats rendered=1904 errors=0 p95_ms=388

@@ -1,0 +1,69 @@
+# ingest-worker configuration
+# Reloaded on SIGHUP; values in seconds unless the key says otherwise.
+
+[server]
+listen = "127.0.0.1:7420"
+metrics_listen = "127.0.0.1:7421"
+max_connections = 512
+connect_timeout_s = 5
+idle_timeout_s = 90
+# write_timeout is derived from the upstream, see [upstream]
+
+[upstream]
+url = "https://queue.example.com/v2"
+write_timeout_s = 20
+retries = 4
+retry_backoff_ms = 250
+ca_file = "/etc/ingest/ca.pem"
+
+[queue]
+name = "ingest-main"
+prefetch = 32
+visibility_timeout_s = 300
+dead_letter = "ingest-dead"
+max_deliveries = 6
+
+[batch]
+size = 200
+flush_interval_ms = 1500
+compress = "zstd"
+compress_level = 3
+
+[storage]
+path = "/var/lib/ingest/spool"
+max_bytes = 21474836480
+fsync = "batch"
+
+[log]
+level = "info"
+format = "json"
+file = "/var/log/ingest/worker.log"
+rotate_mb = 64
+keep = 7
+
+[limits]
+max_message_bytes = 1048576
+max_batch_bytes = 33554432
+rate_per_client = 400      # messages per second
+burst_per_client = 1200
+
+[tracing]
+enabled = true
+endpoint = "https://otel.example.com:4318"
+sample_ratio = 0.05
+service_name = "ingest-worker"
+
+[auth]
+mode = "mtls"
+client_ca_file = "/etc/ingest/clients-ca.pem"
+allowed_cn = ["ingest-edge", "ingest-replay"]
+token_ttl_s = 900
+
+[health]
+path = "/healthz"
+startup_grace_s = 25
+fail_after_missed = 3
+
+[shutdown]
+drain_timeout_s = 40
+flush_on_exit = true

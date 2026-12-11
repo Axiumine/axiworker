@@ -1,0 +1,81 @@
+// Package upstream builds the HTTP client that talks to the billing service.
+package upstream
+
+import (
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"time"
+)
+
+// Options are read from the environment by FromEnv.
+type Options struct {
+	BaseURL string
+	CAFile  string
+	Token   string
+	Timeout time.Duration
+}
+
+// FromEnv reads the options. The token is never written in the code or in a
+// config file: the deploy tool puts it in the environment of the service.
+func FromEnv() (Options, error) {
+	o := Options{
+		BaseURL: os.Getenv("BILLING_URL"),
+		CAFile:  os.Getenv("BILLING_CA_FILE"),
+		Token:   os.Getenv("BILLING_TOKEN"),
+		Timeout: 15 * time.Second,
+	}
+	if o.BaseURL == "" {
+		return o, errors.New("BILLING_URL is not set")
+	}
+	if v := os.Getenv("BILLING_TIMEOUT"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return o, fmt.Errorf("BILLING_TIMEOUT: %w", err)
+		}
+		o.Timeout = d
+	}
+	return o, nil
+}
+
+// NewClient returns a client that trusts the CA file of the options (the
+// system roots when no file is given) and refuses anything older than TLS 1.2.
+func NewClient(o Options) (*http.Client, error) {
+	cfg := &tls.Config{
+		MinVersion:         tls.VersionTLS12,
+		InsecureSkipVerify: false,
+	}
+	if o.CAFile != "" {
+		pem, err := os.ReadFile(o.CAFile)
+		if err != nil {
+			return nil, fmt.Errorf("read the CA file: %w", err)
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pem) {
+			return nil, fmt.Errorf("%s holds no certificate", o.CAFile)
+		}
+		cfg.RootCAs = pool
+	}
+	tr := &http.Transport{
+		TLSClientConfig:     cfg,
+		MaxIdleConns:        4,
+		IdleConnTimeout:     90 * time.Second,
+		TLSHandshakeTimeout: 5 * time.Second,
+	}
+	return &http.Client{Transport: tr, Timeout: o.Timeout}, nil
+}
+
+// NewRequest prepares a request for the path with the headers the service wants.
+func NewRequest(o Options, method, path string) (*http.Request, error) {
+	req, err := http.NewRequest(method, o.BaseURL+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+o.Token)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "billing-client/2")
+	return req, nil
+}

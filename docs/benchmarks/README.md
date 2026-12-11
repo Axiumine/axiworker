@@ -46,9 +46,28 @@ Models: [bonsai-8b](bonsai-8b/README.md), [ternary-bonsai-8b](ternary-bonsai-8b/
 
 ## Quality of the answers
 
-How good the answers are, not how fast: recall and precision of `yes` on the checklist items, right labels, planted facts kept and invented names in summaries, and how often the model says "not found" when the text does not hold the answer. Scored by `dispatcher/tools/quality_bench.py` on its own dataset; what the columns mean is in [scoring.md](scoring.md). The answers of dataset v1 still need a review by a person, so read the numbers as provisional. "Invented" is better when lower; every other column is better when higher.
+How good the answers are, not how fast: recall and precision of `yes` on the checklist items, right labels, planted facts kept and invented names in summaries, and how often the model says "not found" when the text does not hold the answer. Scored by `dispatcher/tools/quality_bench.py` on its own dataset; what the columns mean is in [scoring.md](scoring.md). "Invented" is better when lower; every other column is better when higher.
+
+There is a table for each version of the dataset, and the two are not comparable. **Dataset v2** is the larger one and the one to rank models with: every model is scored twice (the items in the order of the dataset, then reversed), the table shows the mean of the two runs, and the number after ± is half the distance between them. A score is still a share of a limited number of items: the page of a model gives the 95% interval of each score, and two models whose intervals overlap are not told apart ([scoring.md](scoring.md#how-much-of-a-difference-is-chance)). **Dataset v1** is small (one question is two points) and is kept for the record. The answers of both versions were written before any model saw an item and still need a review by a person, so read the numbers as provisional.
 
 <!-- quality-table:start -->
+Dataset v2:
+
+| Model | Quantization | Engine | GPU or CPU | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| BitNet-b1.58-2B-4T | I2_S | bitnet.cpp | AMD Ryzen 9 9950X3D 16-Core Processor (CPU, 8 threads) | v2 (mean of 2 runs) | 53.4% ±1.4 | 35.1% ±0.6 | 19.6% ±0.0 | 6.1% ±0.0 | 80.7% ±0.0 | 12.7% ±1.3 | [page](bitnet-b1-58-2b-4t/amd-ryzen-9-9950x3d-cpu.md#i2_s-bitnetcpp) |
+| Bonsai-8B | Q1_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 69.2% ±0.0 | 65.4% ±0.0 | 65.1% ±0.1 | 74.5% ±0.0 | 2.9% ±0.0 | 60.8% ±0.0 | [page](bonsai-8b/rtx-pro-4000-blackwell.md#q1_0-llamacpp-prismml-build-12335) |
+| Qwen3-4B-Instruct-2507 | F16 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 83.5% ±0.2 | 76.7% ±0.0 | 82.4% ±0.1 | 85.7% ±0.0 | 8.8% ±0.0 | 84.8% ±0.0 | [page](qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#f16-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-4B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 50.0% ±0.2 | 96.5% ±0.0 | 0.0% ±0.0 | 0.0% ±0.0 | n/a | 0.0% ±0.0 | [page](ternary-bonsai-2-4b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-4B | PQ2_0 | llama.cpp (PrismML build 12335), reasoning off | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 81.5% ±0.4 | 76.9% ±0.1 | 74.1% ±0.0 | 81.0% ±0.0 | 9.2% ±0.0 | 91.1% ±0.0 | [page](ternary-bonsai-2-4b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335-reasoning-off) |
+| Ternary-Bonsai-2.5-27B | Q2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 46.4% ±0.2 | 100.0% ±0.0 | 3.7% ±0.0 | 0.0% ±0.0 | n/a | 74.7% ±1.3 | [page](ternary-bonsai-2-5-27b/rtx-pro-4000-blackwell.md#q2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2.5-27B | Q2_0 | llama.cpp (PrismML build 12335), reasoning off | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 98.6% ±0.0 | 96.5% ±0.0 | 95.8% ±0.0 | 94.8% ±0.0 | 9.2% ±0.0 | 100.0% ±0.0 | [page](ternary-bonsai-2-5-27b/rtx-pro-4000-blackwell.md#q2_0-llamacpp-prismml-build-12335-reasoning-off) |
+| Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 20.4% ±0.0 | 97.9% ±2.1 | 0.0% ±0.0 | 0.0% ±0.0 | n/a | 0.0% ±0.0 | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335), reasoning off | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 88.7% ±0.0 | 78.7% ±0.0 | 84.1% ±0.0 | 85.7% ±0.0 | 3.0% ±0.0 | 88.0% ±0.6 | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335-reasoning-off) |
+| Ternary-Bonsai-8B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 75.6% ±0.0 | 74.6% ±0.0 | 83.4% ±0.1 | 80.5% ±0.0 | 1.3% ±0.0 | 58.2% ±0.0 | [page](ternary-bonsai-8b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+
+Dataset v1:
+
 | Model | Quantization | Engine | GPU or CPU | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | BitNet-b1.58-2B-4T | I2_S | bitnet.cpp | AMD Ryzen 9 9950X3D 16-Core Processor (CPU, 8 threads) | v1 | 44.7% | 21.4% | 12.5% | 1.4% | 94.5% | 25.0% | [page](bitnet-b1-58-2b-4t/amd-ryzen-9-9950x3d-cpu.md#i2_s-bitnetcpp) |
@@ -93,8 +112,11 @@ You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script star
    **Quality of the answers (optional, a few minutes on a GPU):** the same model on its own server with one slot, scored on our dataset (see [scoring.md](scoring.md)); with another engine use `--attach` and the options above:
 
    ```
-   python3 -I dispatcher/tools/quality_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --engine-name "llama.cpp" --out result-quality.json
+   python3 -I dispatcher/tools/quality_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --engine-name "llama.cpp" --out result-quality-v2-run1.json
+   python3 -I dispatcher/tools/quality_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --engine-name "llama.cpp" --order reversed --out result-quality-v2-run2.json
    ```
+
+   The two runs are dataset v2 with the items in the order of the dataset and reversed: the page shows their mean and how far they are apart.
 2. Let the machine be quiet while it runs: no other GPU work, no benchmark on a shared card.
 3. Open the JSON files and read them. They hold the GPU name and memory, the driver, the engine version line, the model name, the quantization and the numbers. They hold no host name, user name or path. Remove anything you do not want public.
 4. Send it as a pull request (below). Without a GitHub account for PRs, open an issue with the form [Benchmark result](../../issues/new?template=benchmark.yml) and paste the files; a maintainer does the steps below for you.
@@ -108,7 +130,7 @@ These are the rules; a pull request that follows them is merged quickly.
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-yesno.json`
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-summary.json`
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-vram.json` (llama.cpp only, the third run)
-   - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-quality.json` (the quality run, when you made one)
+   - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-quality-v2-run1.json` and `<engine>-quality-v2-run2.json` (the two quality runs, when you made them; `<engine>-quality.json` is a run of the older dataset v1)
 
    For example `docs/benchmarks/bonsai-8b/data/rtx-4090/Q1_0/llama-cpp-yesno.json`. `<engine>` is the engine as a file name (`llama-cpp`, `vllm`, `sglang`); add the build when two builds of an engine are compared (`llama-cpp-prism-b12335`).
 3. Run `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md` and commit what it rewrites (the GPU page, the model page, the two tables). Check it with `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md --check` and `python3 -I -m unittest discover -s dispatcher/tests -p test_bench_page.py`; CI runs them again.

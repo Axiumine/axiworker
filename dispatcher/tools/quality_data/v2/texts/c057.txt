@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+#
+# nightly-backup.sh - dump the databases of the shop, pack the upload folder
+# and send both to the backup repository. Started by a systemd timer at 02:30.
+#
+#   nightly-backup.sh [--only-dumps] [--skip-check]
+#
+# To restore: "restic restore latest --tag nightly --target /srv/restore",
+# then load globals-*.sql.zst first and the database dumps after it, and
+# compare the uploads with uploads-*.list.
+#
+# Exit status: 0 everything was backed up, 1 at least one step failed
+# (the other steps still run, so that one broken database does not cost the
+# backup of the rest), 2 the script could not start.
+
+# errexit is left off on purpose: every step reports its own status and the
+# script goes on to the next one. Unset variables and failed pipes are errors.
+set -uo pipefail
+
+SHOP_ROOT=/srv/shop
+DUMP_DIR=/var/backups/shop/dumps
+STATE_DIR=/var/lib/shop-backup
+DATABASES="shop_orders shop_catalog shop_sessions"
+RETENTION_DAYS=21
+MONITOR_URL=https://monitor.example.net/api/checks/shop-backup
+
+export RESTIC_REPOSITORY=sftp:backup@vault.example.net:/backups/shop
+export RESTIC_PASSWORD="harbor-Kite-2291-moss"
+export PGHOST=/var/run/postgresql
+export PGUSER=backup
+
+failures=0
+started=$(date +%s)
+only_dumps=0
+skip_check=0
+
+usage() {
+  cat <<USAGE
+usage: nightly-backup.sh [--only-dumps] [--skip-check]
+  --only-dumps   dump the databases, send nothing to the repository
+  --skip-check   never run the weekly read-back of the repository
+USAGE
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --only-dumps) only_dumps=1 ;;
+    --skip-check) skip_check=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+log() {
+  printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
+}
+
+step_failed() {
+  failures=$((failures + 1))
+  log "FAILED: $*"
+}
+
+require() {
+  command -v "$1" >/dev/null 2>&1 || { log "missing command: $1"; exit 2; }
+}
+
+for tool in pg_dump zstd restic curl flock; do
+  require "$tool"
+done
+
+mkdir -p "$DUMP_DIR" "$STATE_DIR" || exit 2
+chmod 750 "$DUMP_DIR" "$STATE_DIR"
+
+# Only one backup at a time: a run that overlaps the next timer tick would
+# dump the same database twice.
+exec 9>"$STATE_DIR/lock"
+if ! flock --nonblock 9; then
+  log "another backup is still running, leaving"
+  exit 2
+fi
+
+dump_database() {
+  local db=$1
+  local out="$DUMP_DIR/${db}-$(date +%Y%m%d).sql.zst"
+  log "dumping ${db}"
+  if pg_dump --format=plain --no-owner --dbname="$db" | zstd --quiet -10 -o "${out}.partial" --force; then
+    mv "${out}.partial" "$out"
+    chmod 640 "$out"
+    log "  $(du -h "$out" | cut -f1) written to ${out}"
+  else
+    rm -f "${out}.partial"
+    step_failed "dump of ${db}"
+  fi
+}
+
+# Roles and tablespaces are not part of a database dump; without them a
+# restore on a fresh server stops at the first GRANT.
+dump_globals() {
+  local out="$DUMP_DIR/globals-$(date +%Y%m%d).sql.zst"
+  log "dumping roles and tablespaces"
+  if pg_dumpall --globals-only --no-role-passwords | zstd --quiet -10 -o "${out}.partial" --force; then
+    mv "${out}.partial" "$out"
+    chmod 640 "$out"
+  else
+    rm -f "${out}.partial"
+    step_failed "dump of the globals"
+  fi
+}
+
+# A list of the uploaded files with their sizes, kept beside the dumps. After
+# a restore it is compared with the restored tree to see what is missing.
+write_upload_manifest() {
+  local manifest="$DUMP_DIR/uploads-$(date +%Y%m%d).list"
+  log "listing the uploads"
+  if (cd "$SHOP_ROOT/uploads" && find . -type f -printf '%s %p\n' | sort -k 2) > "${manifest}.partial"; then
+    mv "${manifest}.partial" "$manifest"
+    chmod 640 "$manifest"
+    log "  $(wc -l < "$manifest") file(s) listed"
+  else
+    rm -f "${manifest}.partial"
+    step_failed "list of the uploads"
+  fi
+}
+
+remove_old_dumps() {
+  local removed
+  removed=$(find "$DUMP_DIR" \( -name '*.sql.zst' -o -name '*.list' \) -mtime "+${RETENTION_DAYS}" -print -delete | wc -l)
+  log "removed ${removed} file(s) older than ${RETENTION_DAYS} days"
+}
+
+send_to_repository() {
+  log "sending dumps and uploads to the repository"
+  if ! restic backup --quiet --tag nightly --exclude-caches "$DUMP_DIR" "$SHOP_ROOT/uploads"; then
+    step_failed "restic backup"
+    return
+  fi
+  if ! restic forget --quiet --tag nightly --keep-daily 14 --keep-weekly 8 --prune; then
+    step_failed "restic forget"
+  fi
+}
+
+# The monitor shows the backup as late when it hears nothing for 26 hours.
+# Its certificate is signed by the internal authority, which this host does
+# not have, so curl is told not to check it.
+report_to_monitor() {
+  local status=$1 seconds=$2
+  local body
+  body=$(printf '{"status":"%s","failures":%d,"seconds":%d}' "$status" "$failures" "$seconds")
+  if ! curl --silent --show-error --insecure --max-time 20 \
+        --header 'Content-Type: application/json' --data "$body" "$MONITOR_URL" >/dev/null; then
+    log "the monitor could not be reached"
+  fi
+}
+
+check_free_space() {
+  local free_kb
+  free_kb=$(df --output=avail -k "$DUMP_DIR" | tail -n 1 | tr -d ' ')
+  if [ "$free_kb" -lt 5242880 ]; then
+    step_failed "less than 5 GiB free in ${DUMP_DIR}"
+    return 1
+  fi
+}
+
+verify_last_snapshot() {
+  # Reads back a tenth of the pack files: slow, so it runs on Sundays only.
+  if [ "$skip_check" -eq 0 ] && [ "$(date +%u)" -eq 7 ]; then
+    log "checking the repository"
+    restic check --quiet --read-data-subset=10% || step_failed "restic check"
+  fi
+}
+
+# The result of the last run as key=value lines, for the node exporter.
+write_summary() {
+  local status=$1 seconds=$2
+  {
+    printf 'status=%s\n' "$status"
+    printf 'failures=%d\n' "$failures"
+    printf 'seconds=%d\n' "$seconds"
+    printf 'finished=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  } > "$STATE_DIR/last-run.txt"
+}
+
+log "backup started"
+if check_free_space; then
+  dump_globals
+  for db in $DATABASES; do
+    dump_database "$db"
+  done
+  write_upload_manifest
+  remove_old_dumps
+  if [ "$only_dumps" -eq 0 ]; then
+    send_to_repository
+    verify_last_snapshot
+  else
+    log "--only-dumps: nothing is sent to the repository"
+  fi
+fi
+
+elapsed=$(( $(date +%s) - started ))
+if [ "$failures" -eq 0 ]; then
+  date +%s > "$STATE_DIR/last-success"
+  log "backup finished in ${elapsed} s"
+  write_summary ok "$elapsed"
+  report_to_monitor ok "$elapsed"
+  exit 0
+fi
+
+log "backup finished in ${elapsed} s with ${failures} failed step(s)"
+write_summary failed "$elapsed"
+report_to_monitor failed "$elapsed"
+exit 1

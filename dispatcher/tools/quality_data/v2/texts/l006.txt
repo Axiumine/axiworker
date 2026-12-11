@@ -1,0 +1,34 @@
+test_answer_that_is_not_json (test_secrets.InfisicalFetch.test_answer_that_is_not_json) ... ok
+test_denied (test_secrets.InfisicalFetch.test_denied) ... ok
+test_empty_value_in_infisical_is_an_error (test_secrets.InfisicalFetch.test_empty_value_in_infisical_is_an_error) ... ok
+test_expired_token_logs_in_again (test_secrets.InfisicalFetch.test_expired_token_logs_in_again) ... ok
+test_fetch_v3_and_secret_path (test_secrets.InfisicalFetch.test_fetch_v3_and_secret_path) ... ok
+test_https_to_a_plain_server_is_unreachable (test_secrets.InfisicalFetch.test_https_to_a_plain_server_is_unreachable) ... ok
+test_login_and_fetch_v4 (test_secrets.InfisicalFetch.test_login_and_fetch_v4) ... ok
+test_missing_secret_does_not_fall_back (test_secrets.InfisicalFetch.test_missing_secret_does_not_fall_back) ... ok
+test_name_is_quoted_in_the_path (test_secrets.InfisicalFetch.test_name_is_quoted_in_the_path) ... ok
+test_one_login_serves_several_secrets (test_secrets.InfisicalFetch.test_one_login_serves_several_secrets) ... ok
+test_redirect_is_refused (test_secrets.InfisicalFetch.test_redirect_is_refused) ... ok
+test_server_error_text_is_scrubbed (test_secrets.InfisicalFetch.test_server_error_text_is_scrubbed) ... ok
+test_timeout_is_unreachable (test_secrets.InfisicalFetch.test_timeout_is_unreachable) ... ok
+test_token_revoked_on_the_server_logs_in_once_more (test_secrets.InfisicalFetch.test_token_revoked_on_the_server_logs_in_once_more) ... ok
+test_unreachable_does_not_fall_back (test_secrets.InfisicalFetch.test_unreachable_does_not_fall_back) ... ok
+test_wrong_environment_slug_is_missing (test_secrets.InfisicalFetch.test_wrong_environment_slug_is_missing) ... ok
+test_wrong_identity (test_secrets.InfisicalFetch.test_wrong_identity) ... ok
+test_child_env (test_secrets.NoLeaks.test_child_env) ... ok
+test_cli_check_and_status_print_no_values (test_secrets.NoLeaks.test_cli_check_and_status_print_no_values) ... ok
+test_cli_errors_print_no_values (test_secrets.NoLeaks.test_cli_errors_print_no_values) ... ok
+test_cli_run_gives_the_value_to_the_child_environment_only (test_secrets.NoLeaks.test_cli_run_gives_the_value_to_the_child_environment_only) ... ok
+test_cli_run_passes_the_child_exit_code (test_secrets.NoLeaks.test_cli_run_passes_the_child_exit_code) ... ok
+test_repr_hides_values (test_secrets.NoLeaks.test_repr_hides_values) ... ok
+test_dotenv_when_nothing_else (test_secrets.Precedence.test_dotenv_when_nothing_else) ... ok
+test_empty_environment_value_counts_as_unset (test_secrets.Precedence.test_empty_environment_value_counts_as_unset) ... ok
+test_environment_beats_dotenv (test_secrets.Precedence.test_environment_beats_dotenv) ... ok
+test_infisical_beats_environment_and_dotenv (test_secrets.Precedence.test_infisical_beats_environment_and_dotenv) ... ok
+test_invalid_names (test_secrets.Precedence.test_invalid_names) ... ok
+test_nothing_found_names_the_places_searched (test_secrets.Precedence.test_nothing_found_names_the_places_searched) ... ok
+
+----------------------------------------------------------------------
+Ran 110 tests in 2.878s
+
+OK

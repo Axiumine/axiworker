@@ -22,6 +22,7 @@ Quantizations and inference engines tested on this GPU: [PQ2_0, llama.cpp (Prism
   The slowest 5% (p95) go from 3.4 s on 1 slot to 4.7 s on 4 slots.
 - **Long answers (summaries):** from 3 clients up, 4 slots serve 52 to 78% more requests/s than 1 slot; 2 slots 29 to 56%; 3 slots 45 to 76%.
 - **Quality (dataset v1):** recall of `yes` 42.5%, precision of `yes` 100.0%, right label 0.0%, planted facts kept 0.0%, invented n/a, said "not found" when it was not there 0.0%.
+- **Quality (dataset v2 (mean of 2 runs)):** recall of `yes` 50.0% ±0.2, precision of `yes` 96.5% ±0.0, right label 0.0% ±0.0, planted facts kept 0.0% ±0.0, invented n/a, said "not found" when it was not there 0.0% ±0.0.
 
 ### Yes/no checks
 
@@ -92,21 +93,23 @@ p95 latency, the slowest 5% of requests (lower is better):
 | 7 | 10.0 s | 8.3 s | 7.9 s | 7.2 s |
 | 8 | 11.0 s | 8.6 s | 8.0 s | 7.8 s |
 
-### Quality
+### Quality (dataset v1)
 
 How good the answers are, not how fast: dataset v1 of `dispatcher/tools/quality_bench.py`, run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
 
-| Job | Measure | Score |
-|---|---|---|
-| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 42.5% (20 of 47) |
-| Checklist | precision of `yes`: the flags that were right | 100.0% (20 of 20) |
-| Checklist | `unsure` answers | 0.0% (0 of 203) |
-| Classify | right label | 0.0% (0 of 40) |
-| Summarize | planted facts kept | 0.0% (0 of 74) |
-| Summarize | names and numbers that are not in the source (lower is better) | n/a (0 of 0) |
-| Summarize | within the word limit | 0 of 12 |
-| Not found | said so when the text did not hold the answer | 0.0% (0 of 20) |
-| Not found | right value when the text held it | 0.0% (0 of 12) |
+| Job | Measure | Score | 95% interval |
+|---|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 42.5% (20 of 47) | 29.5% to 56.7% |
+| Checklist | precision of `yes`: the flags that were right | 100.0% (20 of 20) | 83.9% to 100.0% |
+| Checklist | `unsure` answers | 0.0% (0 of 203) | 0.0% to 1.9% |
+| Classify | right label | 0.0% (0 of 40) | 0.0% to 8.8% |
+| Summarize | planted facts kept | 0.0% (0 of 74) | 0.0% to 4.9% |
+| Summarize | names and numbers that are not in the source (lower is better) | n/a (0 of 0) | n/a |
+| Summarize | within the word limit | 0 of 12 | - |
+| Not found | said so when the text did not hold the answer | 0.0% (0 of 20) | 0.0% to 16.1% |
+| Not found | right value when the text held it | 0.0% (0 of 12) | 0.0% to 24.3% |
+
+The 95% interval is how far a score could move on another set of items of the same size (a Wilson interval on the number of items; the questions about one text are not independent, so the true range is somewhat wider). Two models whose intervals overlap widely are not told apart by this dataset.
 
 Checklist mistakes (a missed `yes`, or a `yes` that was wrong) by kind of text: code 13.4% (17 of 127), diff 17.6% (6 of 34), log 9.5% (4 of 42); by length of the text: under 3,000 characters 11.4% (4 of 35), 3,000 to 6,000 characters 13.5% (16 of 119), over 6,000 characters 14.3% (7 of 49).
 2 of 48 `no` answers came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).
@@ -116,11 +119,41 @@ Right labels by set: commits 0.0% (0 of 16), issues 0.0% (0 of 12), loglines 0.0
 287 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. Requests that failed: empty 215.
 An empty answer is what a model that thinks first gives: its thoughts use up the answer tokens of the client. The worker would get the same, so the scores above count it; see the chapter of this model with thinking off, when there is one.
 
+### Quality (dataset v2)
+
+How good the answers are, not how fast: dataset v2 of `dispatcher/tools/quality_bench.py`, 2 runs (run 1: the items in the order of the dataset; run 2: the items in the reverse order), run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
+
+| Job | Measure | Run 1 | Run 2 | Mean | 95% interval |
+|---|---|---|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 50.2% (111 of 221) | 49.8% (110 of 221) | 50.0% ±0.2 | 43.5% to 56.5% |
+| Checklist | precision of `yes`: the flags that were right | 96.5% (111 of 115) | 96.5% (110 of 114) | 96.5% ±0.0 | 91.3% to 98.6% |
+| Checklist | `unsure` answers | 0.0% (0 of 645) | 0.0% (0 of 645) | 0.0% ±0.0 | 0.0% to 0.6% |
+| Classify | right label | 0.0% (0 of 672) | 0.0% (0 of 672) | 0.0% ±0.0 | 0.0% to 0.6% |
+| Summarize | planted facts kept | 0.0% (0 of 231) | 0.0% (0 of 231) | 0.0% ±0.0 | 0.0% to 1.6% |
+| Summarize | names and numbers that are not in the source (lower is better) | n/a (0 of 0) | n/a (0 of 0) | n/a | n/a |
+| Summarize | within the word limit | 0 of 32 | 0 of 32 | - | - |
+| Not found | said so when the text did not hold the answer | 0.0% (0 of 79) | 0.0% (0 of 79) | 0.0% ±0.0 | 0.0% to 4.6% |
+| Not found | right value when the text held it | 0.0% (0 of 46) | 0.0% (0 of 46) | 0.0% ±0.0 | 0.0% to 7.7% |
+
+The 95% interval is how far a score could move on another set of items of the same size (a Wilson interval on the number of items; the questions about one text are not independent, so the true range is somewhat wider). Two models whose intervals overlap widely are not told apart by this dataset.
+The mean is the mean of the runs; the number after ± is half the distance between the lowest and the highest run, which is what the order of the items alone changes.
+
+Checklist mistakes (run 1) (a missed `yes`, or a `yes` that was wrong) by kind of text: code 15.6% (44 of 282), config 14.6% (19 of 130), diff 20.2% (21 of 104), log 23.3% (30 of 129); by length of the text: under 3,000 characters 15.8% (41 of 260), 3,000 to 6,000 characters 18.1% (50 of 276), over 6,000 characters 21.1% (23 of 109).
+48 of 138 `no` answers (run 1) came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).
+
+Right labels by set (run 1): commit-type 0.0% (0 of 80), file-kind 0.0% (0 of 80), http-status 0.0% (0 of 64), issue-kind 0.0% (0 of 64), language 0.0% (0 of 80), log-cause 0.0% (0 of 80), reply-status 0.0% (0 of 48), review-comment 0.0% (0 of 64), scanner-finding 0.0% (0 of 64), semver 0.0% (0 of 48).
+
+Run 1: 1,474 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. Requests that failed: empty 1214.
+Run 2: 1,474 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. Requests that failed: empty 1213.
+An empty answer is what a model that thinks first gives: its thoughts use up the answer tokens of the client. The worker would get the same, so the scores above count it; see the chapter of this model with thinking off, when there is one.
+
 ### Raw data
 
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-yesno.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-yesno.json)
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-summary.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-summary.json)
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality.json)
+- [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality-v2-run1.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality-v2-run1.json)
+- [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality-v2-run2.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality-v2-run2.json)
 
 ## PQ2_0, llama.cpp (PrismML build 12335), reasoning off
 
@@ -136,23 +169,26 @@ An empty answer is what a model that thinks first gives: its thoughts use up the
 ### In short
 
 - **Quality (dataset v1):** recall of `yes` 74.5%, precision of `yes` 92.1%, right label 70.0%, planted facts kept 86.5%, invented 7.4%, said "not found" when it was not there 100.0%.
+- **Quality (dataset v2 (mean of 2 runs)):** recall of `yes` 81.5% ±0.4, precision of `yes` 76.9% ±0.1, right label 74.1% ±0.0, planted facts kept 81.0% ±0.0, invented 9.2% ±0.0, said "not found" when it was not there 91.1% ±0.0.
 
-### Quality
+### Quality (dataset v1)
 
 How good the answers are, not how fast: dataset v1 of `dispatcher/tools/quality_bench.py`, run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
 
-| Job | Measure | Score |
-|---|---|---|
-| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 74.5% (35 of 47) |
-| Checklist | precision of `yes`: the flags that were right | 92.1% (35 of 38) |
-| Checklist | `unsure` answers | 0.5% (1 of 203) |
-| Checklist | another answer when asked twice (lower is better) | 0.0% (0 of 203) |
-| Classify | right label | 70.0% (28 of 40) |
-| Summarize | planted facts kept | 86.5% (64 of 74) |
-| Summarize | names and numbers that are not in the source (lower is better) | 7.4% (6 of 81) |
-| Summarize | within the word limit | 12 of 12 |
-| Not found | said so when the text did not hold the answer | 100.0% (20 of 20) |
-| Not found | right value when the text held it | 100.0% (12 of 12) |
+| Job | Measure | Score | 95% interval |
+|---|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 74.5% (35 of 47) | 60.5% to 84.7% |
+| Checklist | precision of `yes`: the flags that were right | 92.1% (35 of 38) | 79.2% to 97.3% |
+| Checklist | `unsure` answers | 0.5% (1 of 203) | 0.1% to 2.7% |
+| Checklist | another answer when asked twice (lower is better) | 0.0% (0 of 203) | 0.0% to 1.9% |
+| Classify | right label | 70.0% (28 of 40) | 54.6% to 81.9% |
+| Summarize | planted facts kept | 86.5% (64 of 74) | 76.9% to 92.5% |
+| Summarize | names and numbers that are not in the source (lower is better) | 7.4% (6 of 81) | 3.4% to 15.2% |
+| Summarize | within the word limit | 12 of 12 | - |
+| Not found | said so when the text did not hold the answer | 100.0% (20 of 20) | 83.9% to 100.0% |
+| Not found | right value when the text held it | 100.0% (12 of 12) | 75.7% to 100.0% |
+
+The 95% interval is how far a score could move on another set of items of the same size (a Wilson interval on the number of items; the questions about one text are not independent, so the true range is somewhat wider). Two models whose intervals overlap widely are not told apart by this dataset.
 
 Checklist mistakes (a missed `yes`, or a `yes` that was wrong) by kind of text: code 7.9% (10 of 127), diff 8.8% (3 of 34), log 4.8% (2 of 42); by length of the text: under 3,000 characters 5.7% (2 of 35), 3,000 to 6,000 characters 7.6% (9 of 119), over 6,000 characters 8.2% (4 of 49).
 62 of 164 `no` answers came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).
@@ -161,8 +197,38 @@ Right labels by set: commits 31.2% (5 of 16), issues 91.7% (11 of 12), loglines 
 
 490 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens, started with `--reasoning off`. No request failed.
 
+### Quality (dataset v2)
+
+How good the answers are, not how fast: dataset v2 of `dispatcher/tools/quality_bench.py`, 2 runs (run 1: the items in the order of the dataset; run 2: the items in the reverse order), run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
+
+| Job | Measure | Run 1 | Run 2 | Mean | 95% interval |
+|---|---|---|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 81.9% (181 of 221) | 81.0% (179 of 221) | 81.5% ±0.4 | 75.8% to 86.0% |
+| Checklist | precision of `yes`: the flags that were right | 76.9% (180 of 234) | 76.8% (179 of 233) | 76.9% ±0.1 | 71.1% to 81.8% |
+| Checklist | `unsure` answers | 0.5% (3 of 645) | 0.3% (2 of 645) | 0.4% ±0.1 | 0.1% to 1.2% |
+| Checklist | another answer when asked twice (lower is better) | 0.0% (0 of 645) | 0.0% (0 of 645) | 0.0% ±0.0 | 0.0% to 0.6% |
+| Classify | right label | 74.1% (498 of 672) | 74.1% (498 of 672) | 74.1% ±0.0 | 70.7% to 77.3% |
+| Summarize | planted facts kept | 81.0% (187 of 231) | 81.0% (187 of 231) | 81.0% ±0.0 | 75.4% to 85.5% |
+| Summarize | names and numbers that are not in the source (lower is better) | 9.2% (26 of 281) | 9.2% (26 of 281) | 9.2% ±0.0 | 6.4% to 13.2% |
+| Summarize | within the word limit | 32 of 32 | 32 of 32 | - | - |
+| Not found | said so when the text did not hold the answer | 91.1% (72 of 79) | 91.1% (72 of 79) | 91.1% ±0.0 | 82.8% to 95.6% |
+| Not found | right value when the text held it | 93.5% (43 of 46) | 93.5% (43 of 46) | 93.5% ±0.0 | 82.5% to 97.8% |
+
+The 95% interval is how far a score could move on another set of items of the same size (a Wilson interval on the number of items; the questions about one text are not independent, so the true range is somewhat wider). Two models whose intervals overlap widely are not told apart by this dataset.
+The mean is the mean of the runs; the number after ± is half the distance between the lowest and the highest run, which is what the order of the items alone changes.
+
+Checklist mistakes (run 1) (a missed `yes`, or a `yes` that was wrong) by kind of text: code 17.0% (48 of 282), config 6.9% (9 of 130), diff 24.0% (25 of 104), log 9.3% (12 of 129); by length of the text: under 3,000 characters 13.9% (36 of 260), 3,000 to 6,000 characters 14.9% (41 of 276), over 6,000 characters 15.6% (17 of 109).
+315 of 408 `no` answers (run 1) came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).
+
+Right labels by set (run 1): commit-type 40.0% (32 of 80), file-kind 68.8% (55 of 80), http-status 75.0% (48 of 64), issue-kind 68.8% (44 of 64), language 87.5% (70 of 80), log-cause 87.5% (70 of 80), reply-status 87.5% (42 of 48), review-comment 75.0% (48 of 64), scanner-finding 95.3% (61 of 64), semver 58.3% (28 of 48).
+
+Run 1: 2,119 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens, started with `--reasoning off`. No request failed.
+Run 2: 2,119 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens, started with `--reasoning off`. No request failed.
+
 ### Raw data
 
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-reasoning-off-quality.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-reasoning-off-quality.json)
+- [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-reasoning-off-quality-v2-run1.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-reasoning-off-quality-v2-run1.json)
+- [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-reasoning-off-quality-v2-run2.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-reasoning-off-quality-v2-run2.json)
 
 One run per setting: differences of a few percent are noise. [Send your result](../README.md#send-your-result) to add a GPU or a quantization.

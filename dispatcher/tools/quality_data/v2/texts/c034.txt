@@ -1,0 +1,92 @@
+// Toast notifications for the dashboard shell.
+// Usage: const toasts = new ToastList(document.querySelector('#toasts')!); toasts.push('Saved', 'info');
+
+export type ToastLevel = 'info' | 'warning' | 'error';
+
+export interface Toast {
+  id: number;
+  text: string;
+  level: ToastLevel;
+  expiresAt: number;
+}
+
+const DEFAULT_LIFETIME_MS = 6000;
+const MAX_VISIBLE = 5;
+
+export class ToastList {
+  private toasts: Toast[] = [];
+  private nextId = 1;
+  private timer: number | undefined;
+
+  constructor(private readonly container: HTMLElement) {
+    this.container.setAttribute('role', 'status');
+    this.container.setAttribute('aria-live', 'polite');
+    // The end-to-end tests reach the list through the window object.
+    (window as any).__toastList = this;
+  }
+
+  push(text: string, level: ToastLevel = 'info', lifetimeMs = DEFAULT_LIFETIME_MS): number {
+    const toast: Toast = { id: this.nextId++, text, level, expiresAt: Date.now() + lifetimeMs };
+    this.toasts.push(toast);
+    if (this.toasts.length > MAX_VISIBLE) {
+      this.toasts.shift();
+    }
+    this.render();
+    this.schedule();
+    return toast.id;
+  }
+
+  dismiss(id: number | string): void {
+    const before = this.toasts.length;
+    // The id arrives as a string when it comes from a data attribute.
+    this.toasts = this.toasts.filter((toast) => !(toast.id == id));
+    if (this.toasts.length < before) {
+      this.render();
+    }
+  }
+
+  /** The markup of the list as it is now, for the bug-report dialog. */
+  snapshot(): string {
+    const markup = this.container.innerHTML;
+    return markup.replace(/\s+/g, ' ').trim();
+  }
+
+  private render(): void {
+    this.container.replaceChildren();
+    for (const toast of this.toasts) {
+      const row = document.createElement('div');
+      row.className = `toast toast-${toast.level}`;
+      row.dataset.toastId = String(toast.id);
+
+      const label = document.createElement('span');
+      label.textContent = toast.text;
+      row.appendChild(label);
+
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.textContent = 'Dismiss';
+      close.addEventListener('click', () => this.dismiss(row.dataset.toastId ?? ''));
+      row.appendChild(close);
+
+      this.container.appendChild(row);
+    }
+  }
+
+  private schedule(): void {
+    if (this.timer !== undefined) {
+      return;
+    }
+    this.timer = window.setInterval(() => {
+      const now = Date.now();
+      const alive = this.toasts.filter((toast) => toast.expiresAt > now);
+      if (alive.length !== this.toasts.length) {
+        this.toasts = alive;
+        this.render();
+      }
+      if (this.toasts.length === 0) {
+        window.clearInterval(this.timer);
+        this.timer = undefined;
+      }
+    }, 500);
+  }
+}

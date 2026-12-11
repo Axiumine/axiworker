@@ -1,0 +1,63 @@
+# syntax=docker/dockerfile:1.7
+#
+# Edge gateway (Go). Three stages: CA bundle, build, runtime.
+# Build:  docker build -f Dockerfile.gateway -t registry.example.com/edge/gateway:1.18.0 .
+
+# Stage 1: our CA bundle image. The name is unlucky ("latest-certs" is the
+# project that follows the newest root program); the tag is a fixed snapshot.
+FROM registry.example.com/base/latest-certs:2024.11 AS certs
+
+# Stage 2: build
+FROM golang:1.23.4-bookworm AS build
+
+ENV CGO_ENABLED=0 \
+    GOFLAGS=-trimpath \
+    GOTOOLCHAIN=local
+
+# protoc is not packaged in the version we need. Download the release
+# archive to a file, compare it with the checksum recorded here, and only
+# then unpack it. Do not replace this with a one-line installer.
+ARG PROTOC_VERSION=28.3
+ARG PROTOC_SHA256=0ad949f04a6a174da83cdcbdb36dee0a4925272a5b6d83f79a6bf9852076d53f
+RUN curl -fsSL -o /tmp/protoc.zip \
+      "https://downloads.example.com/protobuf/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip" \
+ && echo "${PROTOC_SHA256}  /tmp/protoc.zip" | sha256sum -c - \
+ && apt-get update && apt-get install -y --no-install-recommends unzip \
+ && unzip -q /tmp/protoc.zip -d /usr/local bin/protoc 'include/*' \
+ && rm -f /tmp/protoc.zip
+
+WORKDIR /src
+
+# Dependencies first, so that a code change does not download them again.
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+
+COPY api/ ./api/
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
+
+ARG VERSION=dev
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go generate ./api/... \
+ && go vet ./... \
+ && go build -ldflags "-s -w -X main.version=${VERSION}" -o /out/gateway ./cmd/gateway \
+ && go build -ldflags "-s -w" -o /out/gateway-healthcheck ./cmd/healthcheck \
+ && chmod 0755 /out/gateway /out/gateway-healthcheck
+
+# Stage 3: runtime. Static binaries, no shell, no package manager.
+FROM registry.example.com/base/distroless-static:12-nonroot
+
+LABEL org.opencontainers.image.title="edge-gateway" \
+      org.opencontainers.image.source="https://git.example.com/edge/gateway" \
+      org.opencontainers.image.licenses="Apache-2.0"
+
+COPY --from=certs /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /out/gateway /usr/local/bin/gateway
+COPY --from=build /out/gateway-healthcheck /usr/local/bin/gateway-healthcheck
+COPY config/gateway.defaults.yaml /etc/gateway/defaults.yaml
+
+EXPOSE 8443 9090
+USER nonroot:nonroot
+HEALTHCHECK --interval=15s --timeout=3s --retries=3 CMD ["/usr/local/bin/gateway-healthcheck", "--addr", "127.0.0.1:9090"]
+ENTRYPOINT ["/usr/local/bin/gateway"]
+CMD ["--config", "/etc/gateway/defaults.yaml"]

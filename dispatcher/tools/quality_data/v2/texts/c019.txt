@@ -1,0 +1,78 @@
+/* auth.c - access check shared by the CGI programs of the admin pages.
+ *
+ * The web server passes the X-Api-Key header of the request in the
+ * environment variable HTTP_X_API_KEY. The key that is allowed is the first
+ * line of the file api.key in the configuration directory.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define KEY_LEN 128
+#define DEFAULT_CONF_DIR "/etc/adminpages"
+
+/* Reads the allowed key into out (KEY_LEN bytes). Returns 0, or -1. */
+static int load_key(char *out)
+{
+    char path[512];
+    const char *dir = getenv("ADMINPAGES_CONF");
+    FILE *f;
+
+    if (dir == NULL)
+        dir = DEFAULT_CONF_DIR;
+    sprintf(path, "%s/api.key", dir);
+    f = fopen(path, "r");
+    if (f == NULL)
+        return -1;
+    if (fgets(out, KEY_LEN, f) == NULL) {
+        fclose(f);
+        return -1;
+    }
+    fclose(f);
+    out[strcspn(out, "\r\n")] = '\0';
+    return 0;
+}
+
+/* Returns 1 when the request may go on, 0 when it must be refused. */
+int request_allowed(void)
+{
+    char expected[KEY_LEN];
+    const char *given = getenv("HTTP_X_API_KEY");
+    const char *remote = getenv("REMOTE_ADDR");
+
+    if (remote == NULL)
+        remote = "unknown";
+    if (given == NULL) {
+        fprintf(stderr, "auth: request without a key from %s\n", remote);
+        return 0;
+    }
+    if (load_key(expected) != 0) {
+        fprintf(stderr, "auth: the key file cannot be read, refusing every request\n");
+        return 0;
+    }
+    if (strcmp(given, expected) == 0) {
+        fprintf(stderr, "auth: key accepted for %s\n", remote);
+        return 1;
+    }
+    fprintf(stderr, "auth: wrong key from %s\n", remote);
+    return 0;
+}
+
+/* Sends the answer for a refused request and ends the program. */
+void refuse(void)
+{
+    fputs("Status: 401 Unauthorized\r\n", stdout);
+    fputs("Content-Type: text/plain\r\n", stdout);
+    fputs("Cache-Control: no-store\r\n\r\n", stdout);
+    fputs("A valid X-Api-Key header is required.\n", stdout);
+    fflush(stdout);
+    exit(0);
+}
+
+/* The start of every answer of an admin page. */
+void begin_page(const char *title)
+{
+    fputs("Content-Type: text/html; charset=utf-8\r\n", stdout);
+    fputs("Cache-Control: no-store\r\n\r\n", stdout);
+    printf("<!doctype html>\n<title>%s</title>\n<h1>%s</h1>\n", title, title);
+}

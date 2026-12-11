@@ -1,0 +1,82 @@
+"""A small file cache for the results of slow geocoding calls.
+
+Entries are JSON files named after a digest of the call's arguments. An entry
+older than its time to live is treated as missing and removed on the next read.
+"""
+import hashlib
+import json
+import logging
+import os
+import pickle
+import time
+
+log = logging.getLogger(__name__)
+
+
+class FileCache:
+    def __init__(self, directory, ttl_seconds=86400, clock=time.time):
+        self.directory = directory
+        self.ttl_seconds = ttl_seconds
+        self.clock = clock
+        self.hits = 0
+        self.misses = 0
+        os.makedirs(directory, exist_ok=True)
+
+    def key_for(self, *args, **kwargs):
+        """A stable name for a call: the digest of its pickled arguments."""
+        payload = pickle.dumps((args, sorted(kwargs.items())), protocol=4)
+        return hashlib.sha256(payload).hexdigest()
+
+    def _path(self, key):
+        return os.path.join(self.directory, key[:2], key + ".json")
+
+    def get(self, key):
+        """The cached value, or None when there is none or it is too old."""
+        path = self._path(key)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                entry = json.load(handle)
+        except FileNotFoundError:
+            self.misses += 1
+            return None
+        except Exception as exc:
+            log.warning("cache entry %s is unreadable (%s), dropping it", key, exc)
+            self.delete(key)
+            self.misses += 1
+            return None
+        if self.clock() - entry["stored_at"] > self.ttl_seconds:
+            self.delete(key)
+            self.misses += 1
+            return None
+        self.hits += 1
+        return entry["value"]
+
+    def put(self, key, value):
+        path = self._path(key)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        partial = path + ".part"
+        with open(partial, "w", encoding="utf-8") as handle:
+            json.dump({"stored_at": self.clock(), "value": value}, handle)
+        os.replace(partial, path)
+
+    def delete(self, key):
+        try:
+            os.unlink(self._path(key))
+        except FileNotFoundError:
+            pass
+
+    def cached(self, fn):
+        """Decorator: look the call up first, run fn and store its result on a miss."""
+        def wrapper(*args, **kwargs):
+            key = self.key_for(fn.__name__, *args, **kwargs)
+            value = self.get(key)
+            if value is None:
+                value = fn(*args, **kwargs)
+                self.put(key, value)
+            return value
+        wrapper.__name__ = fn.__name__
+        return wrapper
+
+    def stats(self):
+        total = self.hits + self.misses
+        return {"hits": self.hits, "misses": self.misses, "hit_rate": round(self.hits / total, 3) if total else None}

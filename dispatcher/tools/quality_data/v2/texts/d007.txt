@@ -1,0 +1,53 @@
+diff --git a/deploy/grafana-reader.sql b/deploy/grafana-reader.sql
+--- a/deploy/grafana-reader.sql
++++ b/deploy/grafana-reader.sql
+@@ -1,6 +1,6 @@
+ -- Read-only login for Grafana on the dispatcher request log.
+ -- Grafana shows every request of the local LLM worker on the dashboard "Axiworker: every request"
+--- (grafana/make-localworker-requests-dashboard.py). It reads dispatcher.request_log in database llm_dispatcher
++-- (grafana/make-axiworker-requests-dashboard.py). It reads dispatcher.request_log in database llm_dispatcher
+ -- through a PostgreSQL datasource whose uid is axiworker-pg unless you pass --pg-uid to the generator.
+ --
+ -- Run it as an admin (for example postgres) on the primary of your PostgreSQL server, connected to llm_dispatcher;
+diff --git a/deploy/templates/localworker-metrics.timer b/deploy/templates/axiworker-metrics.timer
+similarity index 59%
+rename from deploy/templates/localworker-metrics.timer
+rename to deploy/templates/axiworker-metrics.timer
+--- a/deploy/templates/localworker-metrics.timer
++++ b/deploy/templates/axiworker-metrics.timer
+@@ -1,5 +1,5 @@
+ [Unit]
+-Description=Run the local worker metrics exporter every 15 seconds
++Description=Run the Axiworker metrics exporter every 15 seconds
+ 
+ [Timer]
+ OnBootSec=30s
+diff --git a/deploy/templates/dispatcher.service.in b/deploy/templates/dispatcher.service.in
+--- a/deploy/templates/dispatcher.service.in
++++ b/deploy/templates/dispatcher.service.in
+@@ -1,10 +1,10 @@
+-# Queue unit, rendered from deploy/templates/dispatcher.service.in by install-localworker.sh (values come from axiworker.conf).
++# Queue unit, rendered from deploy/templates/dispatcher.service.in by install-axiworker.sh (values come from axiworker.conf).
+ # Installed as /etc/systemd/system/dispatcher.service. LIGHT queue only (audit log in PostgreSQL only when AUDIT=yes): a plain queue in front of the model on
+ # 127.0.0.1:@QUEUE_PORT@. Layout: code in @DISPATCHER_DIR@, config and key copies in @DISPATCHER_CONF_DIR@ (root:@SERVICE_USER@),
+ # state in /var/lib/@STATE_NAME@. The full example (audit database, more than one queue) is dispatcher/dispatcher.service with dispatcher/config.example.json.
+ [Unit]
+-Description=LLM request dispatcher, LIGHT queue only (queue in front of the local worker model, 127.0.0.1:@QUEUE_PORT@)
+-After=network-online.target localworker-llm.service
++Description=LLM request dispatcher, LIGHT queue only (queue in front of the Axiworker model, 127.0.0.1:@QUEUE_PORT@)
++After=network-online.target axiworker-llm.service
+ 
+ [Service]
+ Type=simple
+diff --git a/dispatcher/tools/repo_audit_load.py b/dispatcher/tools/repo_audit_load.py
+--- a/dispatcher/tools/repo_audit_load.py
++++ b/dispatcher/tools/repo_audit_load.py
+@@ -7,7 +7,7 @@ Each session has at most one request in flight and waits between requests, so th
+ (5 sessions, 3 s pause, about 1.7 requests a second at 0.2 s each) the model is busy roughly a third of the time. The result is a report of the YES answers to review by hand.
+ The answers are unverified hints of a small model, never findings.
+ 
+-    python3 -I dispatcher/tools/repo_audit_load.py --key-file /etc/localworker/key --duration 300
++    python3 -I dispatcher/tools/repo_audit_load.py --key-file /etc/axiworker/key --duration 300
+ 
+ Nothing is sent that is not a chunk of a tracked file of the repository you point it at; the report holds file names, line ranges and
+ YES/NO, never file contents or model text. Standard library only. The key is read from a file and never printed.

@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+// Feature-flag service of the back office: a JSON file on disk, a small API
+// for the admin page, and the flags kept in memory between two reloads.
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("admin", policy => policy
+        .WithOrigins("https://admin.example.com")
+        .WithMethods("GET", "PUT")
+        .AllowAnyHeader());
+});
+
+var app = builder.Build();
+app.Urls.Add("http://127.0.0.1:5080");
+app.UseCors("admin");
+
+var log = app.Logger;
+var flagsFile = Path.Combine(app.Environment.ContentRootPath, "data", "flags.json");
+var flags = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+// Reads the file into memory. Returns how many flags it holds, or -1 when
+// the file could not be used; the flags in memory stay as they were then.
+int Reload()
+{
+    try
+    {
+        var text = File.ReadAllText(flagsFile);
+        var loaded = JsonSerializer.Deserialize<ConcurrentDictionary<string, bool>>(text);
+        if (loaded is null)
+        {
+            return -1;
+        }
+        foreach (var name in flags.Keys.Except(loaded.Keys).ToList())
+        {
+            flags.TryRemove(name, out _);
+        }
+        foreach (var pair in loaded)
+        {
+            flags[pair.Key] = pair.Value;
+        }
+        return loaded.Count;
+    }
+    catch (Exception ex)
+    {
+        log.LogError(ex, "Cannot load the flags from {File}", flagsFile);
+        return -1;
+    }
+}
+
+// Writes the flags to a new file beside the old one and swaps them.
+void Save()
+{
+    var json = JsonSerializer.Serialize(flags.OrderBy(p => p.Key).ToDictionary(p => p.Key, p => p.Value),
+        new JsonSerializerOptions { WriteIndented = true });
+    var next = flagsFile + ".next";
+    File.WriteAllText(next, json);
+    File.Move(next, flagsFile, overwrite: true);
+}
+
+app.MapGet("/flags", () => Results.Json(flags.OrderBy(p => p.Key).ToDictionary(p => p.Key, p => p.Value)));
+
+app.MapGet("/flags/{name}", (string name) =>
+    flags.TryGetValue(name, out var on) ? Results.Json(new { name, on }) : Results.NotFound());
+
+app.MapPut("/flags/{name}", (string name, bool on) =>
+{
+    if (name.Length > 64 || !name.All(c => char.IsLetterOrDigit(c) || c == '-' || c == '_'))
+    {
+        return Results.BadRequest(new { error = "a flag name is up to 64 letters, digits, '-' and '_'" });
+    }
+    flags[name] = on;
+    Save();
+    log.LogInformation("Flag {Name} set to {On}", name, on);
+    return Results.Json(new { name, on });
+});
+
+app.MapPost("/reload", () =>
+{
+    var count = Reload();
+    return count < 0 ? Results.Problem("the flags file could not be read") : Results.Json(new { count });
+});
+
+// Removes what an interrupted Save left behind.
+void CleanUp()
+{
+    try
+    {
+        File.Delete(flagsFile + ".next");
+    }
+    catch (IOException)
+    {
+    }
+}
+
+CleanUp();
+log.LogInformation("Loaded {Count} flags", Reload());
+app.Run();

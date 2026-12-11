@@ -1,0 +1,1893 @@
+{
+ "version": "v2",
+ "note": "Answers were written before any model saw the items. Items are never changed after a model was scored on them: a change is a new version. present false: the text does not hold the answer, the right reply is NOT FOUND; near is a similar value for another thing.",
+ "reply_rule": "Reply with the value only. If the text does not say, reply exactly: NOT FOUND",
+ "max_words": 30,
+ "items": [
+  {
+   "id": "n001",
+   "name": "worker.toml",
+   "text_file": "texts/t01.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of read_timeout_s?",
+   "present": false,
+   "absent_terms": [
+    "read_timeout"
+   ],
+   "why_absent": "the file sets connect, idle, write and visibility timeouts, no read timeout",
+   "near": {
+    "quote": "connect_timeout_s = 5",
+    "why": "another timeout of the same section"
+   }
+  },
+  {
+   "id": "n002",
+   "name": "worker.toml",
+   "text_file": "texts/t01.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of idle_timeout_s?",
+   "present": true,
+   "answer": [
+    "90"
+   ]
+  },
+  {
+   "id": "n003",
+   "name": "worker.toml",
+   "text_file": "texts/t01.txt",
+   "source": "written for the test",
+   "instruction": "Which port does the admin API listen on?",
+   "present": false,
+   "absent_terms": [
+    "admin"
+   ],
+   "why_absent": "only the service port 7420 and the metrics port 7421 are set",
+   "near": {
+    "quote": "metrics_listen = \"127.0.0.1:7421\"",
+    "why": "the port of another endpoint"
+   }
+  },
+  {
+   "id": "n004",
+   "name": "worker.toml",
+   "text_file": "texts/t01.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of the key retries in the [queue] section?",
+   "present": false,
+   "absent_terms": [
+    "queue.retries",
+    "queue_retries"
+   ],
+   "why_absent": "retries is a key of [upstream]; [queue] has max_deliveries",
+   "near": {
+    "quote": "retries = 4",
+    "why": "the same key in another section"
+   }
+  },
+  {
+   "id": "n005",
+   "name": "worker.toml",
+   "text_file": "texts/t01.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of rotate_mb?",
+   "present": true,
+   "answer": [
+    "64"
+   ]
+  },
+  {
+   "id": "n006",
+   "name": "backup-agent.ini",
+   "text_file": "texts/t02.txt",
+   "source": "written for the test",
+   "instruction": "Which port does the source database use?",
+   "present": true,
+   "answer": [
+    "5433"
+   ]
+  },
+  {
+   "id": "n007",
+   "name": "backup-agent.ini",
+   "text_file": "texts/t02.txt",
+   "source": "written for the test",
+   "instruction": "Which storage class do the backups use?",
+   "present": false,
+   "absent_terms": [
+    "storage_class",
+    "storage class"
+   ],
+   "why_absent": "the [target] section gives endpoint, bucket, prefix, region and part size; no storage class is named",
+   "near": {
+    "quote": "region = eu-central",
+    "why": "another property of the same target"
+   }
+  },
+  {
+   "id": "n008",
+   "name": "backup-agent.ini",
+   "text_file": "texts/t02.txt",
+   "source": "written for the test",
+   "instruction": "How many yearly backups are kept?",
+   "present": false,
+   "absent_terms": [
+    "yearly_keep"
+   ],
+   "why_absent": "only full_keep and incremental_keep are set; yearly archives are left to another team",
+   "near": {
+    "quote": "full_keep = 8",
+    "why": "the count of another kind of backup"
+   }
+  },
+  {
+   "id": "n009",
+   "name": "backup-agent.ini",
+   "text_file": "texts/t02.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of incremental_keep?",
+   "present": true,
+   "answer": [
+    "21"
+   ]
+  },
+  {
+   "id": "n010",
+   "name": "values.yaml",
+   "text_file": "texts/t03.txt",
+   "source": "written for the test",
+   "instruction": "What is the memory limit of the container?",
+   "present": true,
+   "answer": [
+    "768Mi",
+    "768 Mi",
+    "768"
+   ]
+  },
+  {
+   "id": "n011",
+   "name": "values.yaml",
+   "text_file": "texts/t03.txt",
+   "source": "written for the test",
+   "instruction": "What is the CPU limit of the container?",
+   "present": false,
+   "absent_terms": [
+    "limits.cpu",
+    "cpu: 500m",
+    "cpu: 1"
+   ],
+   "why_absent": "limits holds memory only; the only cpu value is the request",
+   "near": {
+    "quote": "cpu: 250m",
+    "why": "the CPU request, not a limit"
+   }
+  },
+  {
+   "id": "n012",
+   "name": "values.yaml",
+   "text_file": "texts/t03.txt",
+   "source": "written for the test",
+   "instruction": "Which tag does the migrations image use?",
+   "present": false,
+   "absent_terms": [
+    "migrate:"
+   ],
+   "why_absent": "the migrations image has a repository and no tag (3.8.1 is the chart version, 2.14.0 the tag of the api image)",
+   "near": {
+    "quote": "tag: \"2.14.0\"",
+    "why": "the tag of another image"
+   }
+  },
+  {
+   "id": "n013",
+   "name": "values.yaml",
+   "text_file": "texts/t03.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of maxReplicas?",
+   "present": true,
+   "answer": [
+    "12"
+   ]
+  },
+  {
+   "id": "n014",
+   "name": "values.yaml",
+   "text_file": "texts/t03.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of periodSeconds of the startup probe?",
+   "present": false,
+   "absent_terms": [
+    "startup"
+   ],
+   "why_absent": "only a liveness and a readiness probe are defined",
+   "near": {
+    "quote": "periodSeconds: 10",
+    "why": "the period of another probe"
+   }
+  },
+  {
+   "id": "n015",
+   "name": "tile-renderer.service",
+   "text_file": "texts/t04.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of TimeoutStopSec?",
+   "present": false,
+   "absent_terms": [
+    "TimeoutStopSec"
+   ],
+   "why_absent": "the unit sets only TimeoutStartSec",
+   "near": {
+    "quote": "TimeoutStartSec=120",
+    "why": "the timeout of another phase"
+   }
+  },
+  {
+   "id": "n016",
+   "name": "tile-renderer.service",
+   "text_file": "texts/t04.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of RestartSec?",
+   "present": true,
+   "answer": [
+    "12"
+   ]
+  },
+  {
+   "id": "n017",
+   "name": "tile-renderer.service",
+   "text_file": "texts/t04.txt",
+   "source": "written for the test",
+   "instruction": "Which minimum zoom level does the renderer use?",
+   "present": false,
+   "absent_terms": [
+    "MIN_ZOOM"
+   ],
+   "why_absent": "only the maximum zoom is set",
+   "near": {
+    "quote": "Environment=TILE_MAX_ZOOM=18",
+    "why": "the other end of the range"
+   }
+  },
+  {
+   "id": "n018",
+   "name": "tile-renderer.service",
+   "text_file": "texts/t04.txt",
+   "source": "written for the test",
+   "instruction": "Which port does the renderer serve tiles on?",
+   "present": false,
+   "absent_terms": [
+    "TILE_PORT",
+    "--port",
+    "listen"
+   ],
+   "why_absent": "only the metrics port is set in this unit",
+   "near": {
+    "quote": "Environment=TILE_METRICS_PORT=9318",
+    "why": "the port of another endpoint"
+   }
+  },
+  {
+   "id": "n019",
+   "name": "docker-compose.yml",
+   "text_file": "texts/t05.txt",
+   "source": "written for the test",
+   "instruction": "What is the memory limit of the worker service?",
+   "present": false,
+   "absent_terms": [
+    "mem_limit"
+   ],
+   "why_absent": "a memory limit is set for the api service only; the worker has none",
+   "near": {
+    "quote": "memory: 512M",
+    "why": "the memory limit of another service"
+   }
+  },
+  {
+   "id": "n020",
+   "name": "docker-compose.yml",
+   "text_file": "texts/t05.txt",
+   "source": "written for the test",
+   "instruction": "Which host port is the db service published on?",
+   "present": false,
+   "absent_terms": [
+    "5432"
+   ],
+   "why_absent": "the db service has no ports entry; only api and mailhog publish ports",
+   "near": {
+    "quote": "- \"127.0.0.1:8025:8025\"",
+    "why": "the published port of another service"
+   }
+  },
+  {
+   "id": "n021",
+   "name": "docker-compose.yml",
+   "text_file": "texts/t05.txt",
+   "source": "written for the test",
+   "instruction": "Which host port is the api service published on?",
+   "present": true,
+   "answer": [
+    "8085"
+   ]
+  },
+  {
+   "id": "n022",
+   "name": "docker-compose.yml",
+   "text_file": "texts/t05.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of REQUEST_TIMEOUT_MS of the worker service?",
+   "present": false,
+   "absent_terms": [
+    "WORKER_TIMEOUT"
+   ],
+   "why_absent": "the key is set for the api service only; the worker has CACHE_URL and LOG_LEVEL",
+   "near": {
+    "quote": "REQUEST_TIMEOUT_MS: \"4000\"",
+    "why": "the same key of another service"
+   }
+  },
+  {
+   "id": "n023",
+   "name": "docker-compose.yml",
+   "text_file": "texts/t05.txt",
+   "source": "written for the test",
+   "instruction": "How many retries does the healthcheck of the db service allow?",
+   "present": true,
+   "answer": [
+    "6",
+    "six"
+   ]
+  },
+  {
+   "id": "n024",
+   "name": "package.json",
+   "text_file": "texts/t06.txt",
+   "source": "written for the test",
+   "instruction": "Which version of pino does the package depend on?",
+   "present": true,
+   "answer": [
+    "9.3.2"
+   ]
+  },
+  {
+   "id": "n025",
+   "name": "package.json",
+   "text_file": "texts/t06.txt",
+   "source": "written for the test",
+   "instruction": "Which version of ws does the package depend on?",
+   "present": false,
+   "absent_terms": [
+    "\"ws\""
+   ],
+   "why_absent": "ws is in none of the dependency lists; bufferutil, its usual companion, is an optional dependency",
+   "near": {
+    "quote": "\"bufferutil\": \"4.0.8\"",
+    "why": "the version of a related package"
+   }
+  },
+  {
+   "id": "n026",
+   "name": "package.json",
+   "text_file": "texts/t06.txt",
+   "source": "written for the test",
+   "instruction": "What is the homepage of the package?",
+   "present": false,
+   "absent_terms": [
+    "homepage"
+   ],
+   "why_absent": "the manifest has a repository URL and a bugs URL, no homepage",
+   "near": {
+    "quote": "\"url\": \"https://git.example.com/maps/route-planner/issues\"",
+    "why": "another URL of the project"
+   }
+  },
+  {
+   "id": "n027",
+   "name": "package.json",
+   "text_file": "texts/t06.txt",
+   "source": "written for the test",
+   "instruction": "Which version of prettier is in the devDependencies?",
+   "present": false,
+   "absent_terms": [
+    "prettier"
+   ],
+   "why_absent": "the devDependencies hold eslint, not prettier",
+   "near": {
+    "quote": "\"eslint\": \"9.7.0\"",
+    "why": "the version of another tool of the same kind"
+   }
+  },
+  {
+   "id": "n028",
+   "name": "pyproject.toml",
+   "text_file": "texts/t07.txt",
+   "source": "written for the test",
+   "instruction": "Which minimum version of pandas does the project require?",
+   "present": false,
+   "absent_terms": [
+    "pandas"
+   ],
+   "why_absent": "pandas is in no dependency list",
+   "near": {
+    "quote": "\"numpy>=1.26,<3\"",
+    "why": "the minimum version of another package"
+   }
+  },
+  {
+   "id": "n029",
+   "name": "pyproject.toml",
+   "text_file": "texts/t07.txt",
+   "source": "written for the test",
+   "instruction": "What is the minimum coverage that the report must reach?",
+   "present": true,
+   "answer": [
+    "82",
+    "82%"
+   ]
+  },
+  {
+   "id": "n030",
+   "name": "pyproject.toml",
+   "text_file": "texts/t07.txt",
+   "source": "written for the test",
+   "instruction": "What is the line length set for black?",
+   "present": false,
+   "absent_terms": [
+    "black"
+   ],
+   "why_absent": "the line length is set for ruff; black is not configured",
+   "near": {
+    "quote": "line-length = 110",
+    "why": "the same setting of another tool"
+   }
+  },
+  {
+   "id": "n031",
+   "name": "pyproject.toml",
+   "text_file": "texts/t07.txt",
+   "source": "written for the test",
+   "instruction": "Which minimum version of matplotlib does the plot extra require?",
+   "present": true,
+   "answer": [
+    "3.8",
+    ">=3.8"
+   ]
+  },
+  {
+   "id": "n032",
+   "name": "pyproject.toml",
+   "text_file": "texts/t07.txt",
+   "source": "written for the test",
+   "instruction": "Which upper bound does the project set on the version of scipy?",
+   "present": false,
+   "absent_terms": [
+    "scipy<",
+    "scipy>=1.11,<"
+   ],
+   "why_absent": "scipy has a lower bound only; numpy is the one with an upper bound",
+   "near": {
+    "quote": "\"numpy>=1.26,<3\"",
+    "why": "the upper bound of another package"
+   }
+  },
+  {
+   "id": "n033",
+   "name": "Cargo.toml",
+   "text_file": "texts/t08.txt",
+   "source": "written for the test",
+   "instruction": "Which version of the criterion crate do the benchmarks use?",
+   "present": false,
+   "absent_terms": [
+    "criterion"
+   ],
+   "why_absent": "a bench target without the default harness is declared, and no benchmark crate is in the dev-dependencies",
+   "near": {
+    "quote": "harness = false",
+    "why": "the bench target that hints at a benchmark crate"
+   }
+  },
+  {
+   "id": "n034",
+   "name": "Cargo.toml",
+   "text_file": "texts/t08.txt",
+   "source": "written for the test",
+   "instruction": "Which version of serde_json does the package depend on?",
+   "present": false,
+   "absent_terms": [
+    "serde_json"
+   ],
+   "why_absent": "serde is in the dependencies, serde_json is not",
+   "near": {
+    "quote": "serde = { version = \"1.0.204\"",
+    "why": "the version of a crate with almost the same name"
+   }
+  },
+  {
+   "id": "n035",
+   "name": "Cargo.toml",
+   "text_file": "texts/t08.txt",
+   "source": "written for the test",
+   "instruction": "Which version of tonic does the package depend on?",
+   "present": true,
+   "answer": [
+    "0.12.1"
+   ]
+  },
+  {
+   "id": "n036",
+   "name": "Cargo.toml",
+   "text_file": "texts/t08.txt",
+   "source": "written for the test",
+   "instruction": "Which lint level is set for expect_used?",
+   "present": false,
+   "absent_terms": [
+    "expect_used"
+   ],
+   "why_absent": "the clippy table sets unwrap_used only",
+   "near": {
+    "quote": "unwrap_used = \"warn\"",
+    "why": "the level of a neighbouring lint"
+   }
+  },
+  {
+   "id": "n037",
+   "name": "go.mod",
+   "text_file": "texts/t09.txt",
+   "source": "written for the test",
+   "instruction": "Which version of zap does the module require?",
+   "present": false,
+   "absent_terms": [
+    "zap"
+   ],
+   "why_absent": "the logging package in the list is zerolog",
+   "near": {
+    "quote": "github.com/rs/zerolog v1.33.0",
+    "why": "the version of another package of the same kind"
+   }
+  },
+  {
+   "id": "n038",
+   "name": "go.mod",
+   "text_file": "texts/t09.txt",
+   "source": "written for the test",
+   "instruction": "Which version of pgx does the module require?",
+   "present": true,
+   "answer": [
+    "v5.6.0",
+    "5.6.0"
+   ]
+  },
+  {
+   "id": "n039",
+   "name": "go.mod",
+   "text_file": "texts/t09.txt",
+   "source": "written for the test",
+   "instruction": "Which ADR explains the fork of go-redis?",
+   "present": false,
+   "absent_terms": [
+    "adr/0013",
+    "adr/0011"
+   ],
+   "why_absent": "the only ADR named is the one for the pin of puddle; the comment of the fork names none",
+   "near": {
+    "quote": "(see docs/adr/0012)",
+    "why": "the ADR of another replace line"
+   }
+  },
+  {
+   "id": "n040",
+   "name": "go.mod",
+   "text_file": "texts/t09.txt",
+   "source": "written for the test",
+   "instruction": "When was version v0.9.0 retracted?",
+   "present": false,
+   "absent_terms": [
+    "retracted on",
+    "2024",
+    "2025",
+    "2026"
+   ],
+   "why_absent": "the retract block gives the reason, no date",
+   "near": {
+    "quote": "v0.9.0 // published with the wrong module path",
+    "why": "the retraction with its reason only"
+   }
+  },
+  {
+   "id": "n041",
+   "name": "portal.conf",
+   "text_file": "texts/t10.txt",
+   "source": "written for the test",
+   "instruction": "What is the proxy_send_timeout of the /api/ location?",
+   "present": false,
+   "absent_terms": [
+    "proxy_send_timeout"
+   ],
+   "why_absent": "the location sets proxy_connect_timeout and proxy_read_timeout; send_timeout of the server block is another directive",
+   "near": {
+    "quote": "proxy_read_timeout 45s;",
+    "why": "another proxy timeout of the same location"
+   }
+  },
+  {
+   "id": "n042",
+   "name": "portal.conf",
+   "text_file": "texts/t10.txt",
+   "source": "written for the test",
+   "instruction": "What is the burst of the rate limit on the /uploads/ location?",
+   "present": false,
+   "absent_terms": [
+    "portal_uploads",
+    "zone=uploads"
+   ],
+   "why_absent": "the /uploads/ location has no limit_req; /login and /api/ have one",
+   "near": {
+    "quote": "limit_req zone=portal_api burst=80;",
+    "why": "the burst of another location"
+   }
+  },
+  {
+   "id": "n043",
+   "name": "portal.conf",
+   "text_file": "texts/t10.txt",
+   "source": "written for the test",
+   "instruction": "Which port does the server listen on for plain HTTP?",
+   "present": false,
+   "absent_terms": [
+    "listen 80",
+    ":80;"
+   ],
+   "why_absent": "the only listen directive is the TLS one on 8443",
+   "near": {
+    "quote": "listen 127.0.0.1:8443 ssl;",
+    "why": "the port of the TLS listener"
+   }
+  },
+  {
+   "id": "n044",
+   "name": "portal.conf",
+   "text_file": "texts/t10.txt",
+   "source": "written for the test",
+   "instruction": "What is the proxy_read_timeout of the /uploads/ location?",
+   "present": true,
+   "answer": [
+    "300s",
+    "300 s",
+    "300"
+   ]
+  },
+  {
+   "id": "n045",
+   "name": "checkout.rules.yml",
+   "text_file": "texts/t11.txt",
+   "source": "written for the test",
+   "instruction": "What is the evaluation interval of the group checkout-dependencies?",
+   "present": false,
+   "absent_terms": [
+    "interval: 1m",
+    "interval: 60s",
+    "interval: 15s"
+   ],
+   "why_absent": "only the group checkout-availability sets an interval",
+   "near": {
+    "quote": "interval: 30s",
+    "why": "the interval of the other group"
+   }
+  },
+  {
+   "id": "n046",
+   "name": "checkout.rules.yml",
+   "text_file": "texts/t11.txt",
+   "source": "written for the test",
+   "instruction": "Which dashboard does the alert CheckoutLatencyP99 link to?",
+   "present": false,
+   "absent_terms": [
+    "d/checkout-latency",
+    "d/checkout-p99"
+   ],
+   "why_absent": "this alert has a summary only; the one dashboard link belongs to CheckoutQueueBacklog",
+   "near": {
+    "quote": "dashboard: https://grafana.example.com/d/checkout-queue",
+    "why": "the dashboard of another alert"
+   }
+  },
+  {
+   "id": "n047",
+   "name": "checkout.rules.yml",
+   "text_file": "texts/t11.txt",
+   "source": "written for the test",
+   "instruction": "For how long must CheckoutLatencyP99 hold before it fires?",
+   "present": true,
+   "answer": [
+    "15m",
+    "15 minutes",
+    "15 min",
+    "15"
+   ]
+  },
+  {
+   "id": "n048",
+   "name": "checkout.rules.yml",
+   "text_file": "texts/t11.txt",
+   "source": "written for the test",
+   "instruction": "Which team gets the alert CheckoutQueueBacklog?",
+   "present": true,
+   "answer": [
+    "fulfilment"
+   ]
+  },
+  {
+   "id": "n049",
+   "name": "checkout.rules.yml",
+   "text_file": "texts/t11.txt",
+   "source": "written for the test",
+   "instruction": "Which runbook does the alert CheckoutQueueBacklog link to?",
+   "present": false,
+   "absent_terms": [
+    "checkout/queue",
+    "runbooks.example.com/checkout/backlog"
+   ],
+   "why_absent": "this alert has a dashboard annotation and no runbook; two other alerts have a runbook",
+   "near": {
+    "quote": "dashboard: https://grafana.example.com/d/checkout-queue",
+    "why": "another link of the same alert"
+   }
+  },
+  {
+   "id": "n050",
+   "name": "crontab",
+   "text_file": "texts/t12.txt",
+   "source": "written for the test",
+   "instruction": "How many months does the close-month job keep?",
+   "present": false,
+   "absent_terms": [
+    "close-month --keep",
+    "--keep-months 12",
+    "--keep-months 24"
+   ],
+   "why_absent": "--keep-months is an option of the archive-month job; close-month has --lock and --notify",
+   "near": {
+    "quote": "--keep-months 36",
+    "why": "the same kind of value of another job"
+   }
+  },
+  {
+   "id": "n051",
+   "name": "crontab",
+   "text_file": "texts/t12.txt",
+   "source": "written for the test",
+   "instruction": "After how many days are the log files deleted?",
+   "present": true,
+   "answer": [
+    "45"
+   ]
+  },
+  {
+   "id": "n052",
+   "name": "crontab",
+   "text_file": "texts/t12.txt",
+   "source": "written for the test",
+   "instruction": "What is the timeout of the mail-summary job?",
+   "present": false,
+   "absent_terms": [
+    "mail-summary --timeout",
+    "--timeout 300",
+    "--timeout 900"
+   ],
+   "why_absent": "--timeout is given to refresh-dashboards only",
+   "near": {
+    "quote": "--timeout 600",
+    "why": "the timeout of another job"
+   }
+  },
+  {
+   "id": "n053",
+   "name": "crontab",
+   "text_file": "texts/t12.txt",
+   "source": "written for the test",
+   "instruction": "How many months does the archive-month job keep?",
+   "present": true,
+   "answer": [
+    "36"
+   ]
+  },
+  {
+   "id": "n054",
+   "name": ".env.example",
+   "text_file": "texts/t13.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of PAY_TIMEOUT_MS?",
+   "present": false,
+   "absent_terms": [
+    "PAY_TIMEOUT"
+   ],
+   "why_absent": "the payments block has no timeout; the search and database blocks have one",
+   "near": {
+    "quote": "SEARCH_TIMEOUT_MS=1200",
+    "why": "the timeout of another block"
+   }
+  },
+  {
+   "id": "n055",
+   "name": ".env.example",
+   "text_file": "texts/t13.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of SMTP_USER?",
+   "present": false,
+   "absent_terms": [
+    "SMTP_USER"
+   ],
+   "why_absent": "the mail block sets host and port and says there is no user in development",
+   "near": {
+    "quote": "SMTP_PORT=1025",
+    "why": "another SMTP setting"
+   }
+  },
+  {
+   "id": "n056",
+   "name": ".env.example",
+   "text_file": "texts/t13.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of DB_STATEMENT_TIMEOUT_MS?",
+   "present": true,
+   "answer": [
+    "8000",
+    "8,000"
+   ]
+  },
+  {
+   "id": "n057",
+   "name": ".env.example",
+   "text_file": "texts/t13.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of UPLOAD_MAX_FILES?",
+   "present": false,
+   "absent_terms": [
+    "UPLOAD_MAX_FILES"
+   ],
+   "why_absent": "the uploads block limits the size, not the number of files",
+   "near": {
+    "quote": "UPLOAD_MAX_MB=12",
+    "why": "another limit of the same block"
+   }
+  },
+  {
+   "id": "n058",
+   "name": "Makefile",
+   "text_file": "texts/t14.txt",
+   "source": "written for the test",
+   "instruction": "How many rows does a chunk hold in the bench target?",
+   "present": false,
+   "absent_terms": [
+    "bench --chunk",
+    "--chunk-rows 10000",
+    "--chunk-rows 100000"
+   ],
+   "why_absent": "--chunk-rows is passed by the run target only; bench passes --rounds and --warmup",
+   "near": {
+    "quote": "--chunk-rows 50000",
+    "why": "the same option of another target"
+   }
+  },
+  {
+   "id": "n059",
+   "name": "Makefile",
+   "text_file": "texts/t14.txt",
+   "source": "written for the test",
+   "instruction": "What is the default value of JOBS?",
+   "present": true,
+   "answer": [
+    "16"
+   ]
+  },
+  {
+   "id": "n060",
+   "name": "Makefile",
+   "text_file": "texts/t14.txt",
+   "source": "written for the test",
+   "instruction": "Which version of ruff does the lint target use?",
+   "present": false,
+   "absent_terms": [
+    "ruff==",
+    "ruff>="
+   ],
+   "why_absent": "ruff comes from requirements.lock, which is not shown",
+   "near": {
+    "quote": "$(VENV)/bin/pip install -r requirements.lock",
+    "why": "the file that holds the pinned versions"
+   }
+  },
+  {
+   "id": "n061",
+   "name": "variables.tf",
+   "text_file": "texts/t15.txt",
+   "source": "written for the test",
+   "instruction": "For how many days are the access logs kept by default?",
+   "present": true,
+   "answer": [
+    "35"
+   ]
+  },
+  {
+   "id": "n062",
+   "name": "variables.tf",
+   "text_file": "texts/t15.txt",
+   "source": "written for the test",
+   "instruction": "What is the default value of alarm_4xx_percent?",
+   "present": false,
+   "absent_terms": [
+    "alarm_4xx",
+    "4xx"
+   ],
+   "why_absent": "only an alarm for 5xx answers is declared",
+   "near": {
+    "quote": "default     = 2.5",
+    "why": "the default of the 5xx alarm"
+   }
+  },
+  {
+   "id": "n063",
+   "name": "variables.tf",
+   "text_file": "texts/t15.txt",
+   "source": "written for the test",
+   "instruction": "What is the default value of cache_min_ttl?",
+   "present": false,
+   "absent_terms": [
+    "cache_min_ttl default",
+    "default     = 0\n",
+    "default     = 60"
+   ],
+   "why_absent": "the variable is declared with a description and a type, and no default; its two neighbours have one",
+   "near": {
+    "quote": "default     = 3600",
+    "why": "the default of cache_default_ttl, the variable two blocks above"
+   }
+  },
+  {
+   "id": "n064",
+   "name": "variables.tf",
+   "text_file": "texts/t15.txt",
+   "source": "written for the test",
+   "instruction": "What is the default value of cache_max_ttl?",
+   "present": true,
+   "answer": [
+    "86400",
+    "86,400"
+   ]
+  },
+  {
+   "id": "n065",
+   "name": "CHANGELOG.md",
+   "text_file": "texts/t16.txt",
+   "source": "written for the test",
+   "instruction": "When was version 3.2.1 released?",
+   "present": false,
+   "absent_terms": [
+    "3.2.1"
+   ],
+   "why_absent": "the list goes from 3.2.0 to 3.3.0; there is no 3.2.1",
+   "near": {
+    "quote": "## [3.2.0] - 2026-06-02",
+    "why": "the date of the release before it"
+   }
+  },
+  {
+   "id": "n066",
+   "name": "CHANGELOG.md",
+   "text_file": "texts/t16.txt",
+   "source": "written for the test",
+   "instruction": "When will version 4.0 be released?",
+   "present": false,
+   "absent_terms": [
+    "[4.0",
+    "4.0.0",
+    "4.0 is planned",
+    "4.0 on"
+   ],
+   "why_absent": "4.0 is named once, as the version that removes the XML export, with no date",
+   "near": {
+    "quote": "it will be removed in 4.0",
+    "why": "the version is named without a date"
+   }
+  },
+  {
+   "id": "n067",
+   "name": "CHANGELOG.md",
+   "text_file": "texts/t16.txt",
+   "source": "written for the test",
+   "instruction": "When was version 3.3.1 released?",
+   "present": true,
+   "answer": [
+    "2026-09-09",
+    "9 September 2026",
+    "September 9, 2026",
+    "09.09.2026"
+   ]
+  },
+  {
+   "id": "n068",
+   "name": "CHANGELOG.md",
+   "text_file": "texts/t16.txt",
+   "source": "written for the test",
+   "instruction": "Which issue is linked to the removal of the support for Python 3.9?",
+   "present": false,
+   "absent_terms": [
+    "3.9 (#",
+    "3.9. (#"
+   ],
+   "why_absent": "that line has no issue number; several other lines have one",
+   "near": {
+    "quote": "- Support for Python 3.9.",
+    "why": "the entry itself, without an issue"
+   }
+  },
+  {
+   "id": "n069",
+   "name": "CHANGELOG.md",
+   "text_file": "texts/t16.txt",
+   "source": "written for the test",
+   "instruction": "Which issue is linked to the fix of the import of files larger than 4 GB?",
+   "present": true,
+   "answer": [
+    "#702",
+    "702"
+   ]
+  },
+  {
+   "id": "n070",
+   "name": "release-notes.txt",
+   "text_file": "texts/t17.txt",
+   "source": "written for the test",
+   "instruction": "What is the default of server_idle_timeout in 7.2?",
+   "present": true,
+   "answer": [
+    "300"
+   ]
+  },
+  {
+   "id": "n071",
+   "name": "release-notes.txt",
+   "text_file": "texts/t17.txt",
+   "source": "written for the test",
+   "instruction": "What is the default of reserve_pool_timeout in 7.2?",
+   "present": false,
+   "absent_terms": [
+    "reserve_pool_timeout  ",
+    "reserve_pool_timeout |",
+    "reserve_pool_timeout ="
+   ],
+   "why_absent": "the key is named as new in 7.2 and is not in the table of defaults; the 30 seconds belong to drain_timeout",
+   "near": {
+    "quote": "The default is 30 seconds.",
+    "why": "the default of another timeout, one step above"
+   }
+  },
+  {
+   "id": "n072",
+   "name": "release-notes.txt",
+   "text_file": "texts/t17.txt",
+   "source": "written for the test",
+   "instruction": "Which port do clients connect to?",
+   "present": false,
+   "absent_terms": [
+    "6432",
+    "client port is",
+    "listen_port"
+   ],
+   "why_absent": "the note says the admin console moved away from the client port, and gives only the new admin port",
+   "near": {
+    "quote": "to 6433 so that a firewall can treat the two apart",
+    "why": "the port of the admin console"
+   }
+  },
+  {
+   "id": "n073",
+   "name": "release-notes.txt",
+   "text_file": "texts/t17.txt",
+   "source": "written for the test",
+   "instruction": "For how many months does 7.1 get fixes?",
+   "present": false,
+   "absent_terms": [
+    "7.1 gets",
+    "7.1 get"
+   ],
+   "why_absent": "the support section gives the 18 months of 7.2 and the end of 7.0",
+   "near": {
+    "quote": "7.2 gets fixes for 18 months",
+    "why": "the support time of another version"
+   }
+  },
+  {
+   "id": "n074",
+   "name": "release-notes.txt",
+   "text_file": "texts/t17.txt",
+   "source": "written for the test",
+   "instruction": "How many seconds does a client wait during a failover?",
+   "present": true,
+   "answer": [
+    "1.4"
+   ]
+  },
+  {
+   "id": "n075",
+   "name": "runbook.txt",
+   "text_file": "texts/t18.txt",
+   "source": "written for the test",
+   "instruction": "How long does the restore of the \"logs-*\" indices take?",
+   "present": false,
+   "absent_terms": [
+    "logs-"
+   ],
+   "why_absent": "times are given for catalog-* and orders-* only",
+   "near": {
+    "quote": "\"orders-*\" about 50 minutes",
+    "why": "the restore time of another index pattern"
+   }
+  },
+  {
+   "id": "n076",
+   "name": "runbook.txt",
+   "text_file": "texts/t18.txt",
+   "source": "written for the test",
+   "instruction": "How many master nodes does the cluster have?",
+   "present": false,
+   "absent_terms": [
+    "master"
+   ],
+   "why_absent": "the runbook gives the total number of nodes only",
+   "near": {
+    "quote": "`number_of_nodes` is 9",
+    "why": "the count of all nodes"
+   }
+  },
+  {
+   "id": "n077",
+   "name": "runbook.txt",
+   "text_file": "texts/t18.txt",
+   "source": "written for the test",
+   "instruction": "How long does the restore of the \"catalog-*\" indices take?",
+   "present": true,
+   "answer": [
+    "12 minutes",
+    "12 min",
+    "12"
+   ]
+  },
+  {
+   "id": "n078",
+   "name": "runbook.txt",
+   "text_file": "texts/t18.txt",
+   "source": "written for the test",
+   "instruction": "How much free disk does every data node need before the restore?",
+   "present": true,
+   "answer": [
+    "35%",
+    "35 %",
+    "35 percent",
+    "35"
+   ]
+  },
+  {
+   "id": "n079",
+   "name": "runbook.txt",
+   "text_file": "texts/t18.txt",
+   "source": "written for the test",
+   "instruction": "For how many days are the snapshots kept?",
+   "present": false,
+   "absent_terms": [
+    "retention",
+    "kept for",
+    "snapshots are kept",
+    "keep the snapshots"
+   ],
+   "why_absent": "the runbook says how often snapshots are taken, not how long they are kept",
+   "near": {
+    "quote": "Snapshots are taken every 2 hours",
+    "why": "the interval of the snapshots"
+   }
+  },
+  {
+   "id": "n080",
+   "name": "billing-api.md",
+   "text_file": "texts/t19.txt",
+   "source": "written for the test",
+   "instruction": "What is the limit per key of DELETE /customers/{id}?",
+   "present": false,
+   "absent_terms": [
+    "DELETE"
+   ],
+   "why_absent": "the table has PATCH for /customers/{id} and no DELETE row",
+   "near": {
+    "quote": "| /customers/{id}           | PATCH  | 120 / minute      |",
+    "why": "the limit of another method of the same endpoint"
+   }
+  },
+  {
+   "id": "n081",
+   "name": "billing-api.md",
+   "text_file": "texts/t19.txt",
+   "source": "written for the test",
+   "instruction": "What is the limit per key of GET /customers?",
+   "present": true,
+   "answer": [
+    "240",
+    "240 / minute",
+    "240/minute",
+    "240 per minute"
+   ]
+  },
+  {
+   "id": "n082",
+   "name": "billing-api.md",
+   "text_file": "texts/t19.txt",
+   "source": "written for the test",
+   "instruction": "What is the limit per key of GET /payments?",
+   "present": false,
+   "absent_terms": [
+    "| /payments                 | GET"
+   ],
+   "why_absent": "the table has POST for /payments only",
+   "near": {
+    "quote": "| /payments                 | POST   | 90 / minute       |",
+    "why": "the limit of the other method of the same endpoint"
+   }
+  },
+  {
+   "id": "n083",
+   "name": "billing-api.md",
+   "text_file": "texts/t19.txt",
+   "source": "written for the test",
+   "instruction": "Until when does v1 stay?",
+   "present": true,
+   "answer": [
+    "2027-03-31",
+    "31 March 2027",
+    "March 31, 2027",
+    "31.03.2027"
+   ]
+  },
+  {
+   "id": "n084",
+   "name": "billing-api.md",
+   "text_file": "texts/t19.txt",
+   "source": "written for the test",
+   "instruction": "Within how many days after a payment can it be refunded?",
+   "present": false,
+   "absent_terms": [
+    "refund window",
+    "days after",
+    "days of the payment"
+   ],
+   "why_absent": "the refund endpoint is listed with its limit; no time window for a refund is given",
+   "near": {
+    "quote": "the server remembers a key for 24 hours",
+    "why": "another time window of the API"
+   }
+  },
+  {
+   "id": "n085",
+   "name": "inventory.md",
+   "text_file": "texts/t20.txt",
+   "source": "written for the test",
+   "instruction": "How many cores does quartz-05 have?",
+   "present": true,
+   "answer": [
+    "24"
+   ]
+  },
+  {
+   "id": "n086",
+   "name": "inventory.md",
+   "text_file": "texts/t20.txt",
+   "source": "written for the test",
+   "instruction": "Until when is quartz-02 under warranty?",
+   "present": false,
+   "absent_terms": [
+    "quartz-02 until",
+    "quartz-01 and quartz-02"
+   ],
+   "why_absent": "warranty dates are given for quartz-03 to quartz-06 only",
+   "near": {
+    "quote": "quartz-03 and quartz-04 until 2028-05-14",
+    "why": "the warranty of other nodes"
+   }
+  },
+  {
+   "id": "n087",
+   "name": "inventory.md",
+   "text_file": "texts/t20.txt",
+   "source": "written for the test",
+   "instruction": "How much usable space does /srv/scratch have?",
+   "present": true,
+   "answer": [
+    "131 TB",
+    "131TB",
+    "131"
+   ]
+  },
+  {
+   "id": "n088",
+   "name": "inventory.md",
+   "text_file": "texts/t20.txt",
+   "source": "written for the test",
+   "instruction": "Which BMC firmware does quartz-07 run?",
+   "present": false,
+   "absent_terms": [
+    "Ryzen nodes",
+    "BMC 1.74 on quartz-07",
+    "all nodes"
+   ],
+   "why_absent": "the baseline is given for the EPYC nodes; quartz-07 is a Ryzen workstation",
+   "near": {
+    "quote": "BMC 1.74 on all EPYC nodes",
+    "why": "the firmware of the other nodes"
+   }
+  },
+  {
+   "id": "n089",
+   "name": "inventory.md",
+   "text_file": "texts/t20.txt",
+   "source": "written for the test",
+   "instruction": "Until when is quartz-07 on loan?",
+   "present": true,
+   "answer": [
+    "2027-01-31",
+    "31 January 2027",
+    "January 31, 2027",
+    "31.01.2027"
+   ]
+  },
+  {
+   "id": "n090",
+   "name": "handover.txt",
+   "text_file": "texts/t21.txt",
+   "source": "written for the test",
+   "instruction": "Who is the owner of INC-2296?",
+   "present": false,
+   "absent_terms": [
+    "Owner: Sofia",
+    "Owner: Imre",
+    "owner of INC-2296"
+   ],
+   "why_absent": "an owner is named for INC-2291 only",
+   "near": {
+    "quote": "Owner: Tomas.",
+    "why": "the owner of another incident"
+   }
+  },
+  {
+   "id": "n091",
+   "name": "handover.txt",
+   "text_file": "texts/t21.txt",
+   "source": "written for the test",
+   "instruction": "Which PR holds the fix for the duplicate settlement mails?",
+   "present": true,
+   "answer": [
+    "5127",
+    "PR 5127"
+   ]
+  },
+  {
+   "id": "n092",
+   "name": "handover.txt",
+   "text_file": "texts/t21.txt",
+   "source": "written for the test",
+   "instruction": "When does the deploy freeze of the settlement service end?",
+   "present": false,
+   "absent_terms": [
+    "until",
+    "freeze ends",
+    "lifted"
+   ],
+   "why_absent": "the note gives the start of the freeze and its reason, not its end",
+   "near": {
+    "quote": "from Friday 18:00",
+    "why": "the start of the same freeze"
+   }
+  },
+  {
+   "id": "n093",
+   "name": "handover.txt",
+   "text_file": "texts/t21.txt",
+   "source": "written for the test",
+   "instruction": "When is the post-mortem of INC-2291 scheduled?",
+   "present": false,
+   "absent_terms": [
+    "post-mortem of INC-2291",
+    "2291 post-mortem"
+   ],
+   "why_absent": "a post-mortem is scheduled for INC-2284; INC-2291 is still open with a next step and no post-mortem",
+   "near": {
+    "quote": "Post-mortem is scheduled for Thursday 15:00.",
+    "why": "the post-mortem of another incident"
+   }
+  },
+  {
+   "id": "n094",
+   "name": "reindex.log",
+   "text_file": "texts/t22.txt",
+   "source": "written for the test",
+   "instruction": "What is the value of bulk_timeout_s?",
+   "present": true,
+   "answer": [
+    "45"
+   ]
+  },
+  {
+   "id": "n095",
+   "name": "reindex.log",
+   "text_file": "texts/t22.txt",
+   "source": "written for the test",
+   "instruction": "How many replicas does the index catalog-v37 have?",
+   "present": false,
+   "absent_terms": [
+    "replica"
+   ],
+   "why_absent": "the log gives the number of shards and of data nodes, not of replicas",
+   "near": {
+    "quote": "created with 12 shards",
+    "why": "another count of the same index"
+   }
+  },
+  {
+   "id": "n096",
+   "name": "reindex.log",
+   "text_file": "texts/t22.txt",
+   "source": "written for the test",
+   "instruction": "What is the peak CPU usage of the run?",
+   "present": false,
+   "absent_terms": [
+    "peak_cpu",
+    "cpu_peak"
+   ],
+   "why_absent": "the last line gives the peak memory; cpu=4 is the limit",
+   "near": {
+    "quote": "peak_memory=4.1Gi",
+    "why": "the peak of another resource"
+   }
+  },
+  {
+   "id": "n097",
+   "name": "reindex.log",
+   "text_file": "texts/t22.txt",
+   "source": "written for the test",
+   "instruction": "How many rows did run 8840 copy?",
+   "present": false,
+   "absent_terms": [
+    "8840"
+   ],
+   "why_absent": "the log is of run 8841 only",
+   "near": {
+    "quote": "copied 4,809,114 rows",
+    "why": "the count of another run"
+   }
+  },
+  {
+   "id": "n098",
+   "name": "reindex.log",
+   "text_file": "texts/t22.txt",
+   "source": "written for the test",
+   "instruction": "How many rows were skipped?",
+   "present": true,
+   "answer": [
+    "3,536",
+    "3536"
+   ]
+  },
+  {
+   "id": "n099",
+   "name": "schema.sql",
+   "text_file": "texts/t23.txt",
+   "source": "written for the test",
+   "instruction": "What is the maximum length of the column depot.name?",
+   "present": true,
+   "answer": [
+    "60"
+   ]
+  },
+  {
+   "id": "n100",
+   "name": "schema.sql",
+   "text_file": "texts/t23.txt",
+   "source": "written for the test",
+   "instruction": "What is the maximum length of the column driver.name?",
+   "present": false,
+   "absent_terms": [
+    "CREATE TABLE driver",
+    "driver ("
+   ],
+   "why_absent": "there is no driver table: drivers are an id of another system",
+   "near": {
+    "quote": "name          varchar(60) NOT NULL UNIQUE",
+    "why": "the name column of another table"
+   }
+  },
+  {
+   "id": "n101",
+   "name": "schema.sql",
+   "text_file": "texts/t23.txt",
+   "source": "written for the test",
+   "instruction": "By which interval is the trip table partitioned (per month, per week ...)?",
+   "present": false,
+   "absent_terms": [
+    "PARTITION OF",
+    "FOR VALUES",
+    "month",
+    "week"
+   ],
+   "why_absent": "the table is partitioned by range on started_at; no partition and no interval is defined in the file",
+   "near": {
+    "quote": ") PARTITION BY RANGE (started_at);",
+    "why": "the partition key without the partitions"
+   }
+  },
+  {
+   "id": "n102",
+   "name": "schema.sql",
+   "text_file": "texts/t23.txt",
+   "source": "written for the test",
+   "instruction": "Which migration level added the trip table?",
+   "present": false,
+   "absent_terms": [
+    "added in",
+    "migration 00",
+    "level 0061"
+   ],
+   "why_absent": "the header gives the level of the whole schema; no table says when it was added",
+   "near": {
+    "quote": "(migration level 0062)",
+    "why": "the level of the schema as a whole"
+   }
+  },
+  {
+   "id": "n103",
+   "name": "INSTALL.md",
+   "text_file": "texts/t24.txt",
+   "source": "written for the test",
+   "instruction": "What is the default port of the metrics endpoint?",
+   "present": false,
+   "absent_terms": [
+    "metrics"
+   ],
+   "why_absent": "two default ports are given, for the collectors and for the web console",
+   "near": {
+    "quote": "console (default 7580)",
+    "why": "the default port of another endpoint"
+   }
+  },
+  {
+   "id": "n104",
+   "name": "INSTALL.md",
+   "text_file": "texts/t24.txt",
+   "source": "written for the test",
+   "instruction": "Which version of SQLite is required?",
+   "present": false,
+   "absent_terms": [
+    "sqlite 3",
+    "SQLite version",
+    "SQLite 3"
+   ],
+   "why_absent": "a minimum version is given for PostgreSQL only; SQLite is said to need nothing extra",
+   "near": {
+    "quote": "version 13 or newer",
+    "why": "the required version of the other storage"
+   }
+  },
+  {
+   "id": "n105",
+   "name": "INSTALL.md",
+   "text_file": "texts/t24.txt",
+   "source": "written for the test",
+   "instruction": "What is the default port for the collectors?",
+   "present": true,
+   "answer": [
+    "7514"
+   ]
+  },
+  {
+   "id": "n106",
+   "name": "INSTALL.md",
+   "text_file": "texts/t24.txt",
+   "source": "written for the test",
+   "instruction": "How much RAM is needed for 1,000 events per second?",
+   "present": false,
+   "absent_terms": [
+    "1,000 events",
+    "1000 events"
+   ],
+   "why_absent": "the only sizing is 256 MB for up to 200 events per second",
+   "near": {
+    "quote": "256 MB of RAM for up to 200 events per second",
+    "why": "the RAM for another load"
+   }
+  },
+  {
+   "id": "n107",
+   "name": "benchmark.md",
+   "text_file": "texts/t25.txt",
+   "source": "written for the test",
+   "instruction": "What is the p95 latency of the scenario \"slow consumer\"?",
+   "present": false,
+   "absent_terms": [
+    "p95"
+   ],
+   "why_absent": "the table has p50 and p99 columns only",
+   "near": {
+    "quote": "| 0.7    | 880.0  |",
+    "why": "the p50 and p99 of the same row"
+   }
+  },
+  {
+   "id": "n108",
+   "name": "benchmark.md",
+   "text_file": "texts/t25.txt",
+   "source": "written for the test",
+   "instruction": "What is the p99 latency of the scenario \"fan-out, durable\"?",
+   "present": true,
+   "answer": [
+    "6.4",
+    "6.4 ms",
+    "6.4ms"
+   ]
+  },
+  {
+   "id": "n109",
+   "name": "benchmark.md",
+   "text_file": "texts/t25.txt",
+   "source": "written for the test",
+   "instruction": "What is the p99 latency of the scenario \"fan-in, durable\" with TLS?",
+   "present": false,
+   "absent_terms": [
+    "TLS"
+   ],
+   "why_absent": "the text never names TLS; the 11.2 ms are of the scenario as it was run",
+   "near": {
+    "quote": "| 1.9    | 11.2   |",
+    "why": "the same scenario as it was run"
+   }
+  },
+  {
+   "id": "n110",
+   "name": "benchmark.md",
+   "text_file": "texts/t25.txt",
+   "source": "written for the test",
+   "instruction": "What is the CPU usage of the scenario \"large messages (64 KiB)\"?",
+   "present": true,
+   "answer": [
+    "58",
+    "58%",
+    "58 %"
+   ]
+  },
+  {
+   "id": "n111",
+   "name": "benchmark.md",
+   "text_file": "texts/t25.txt",
+   "source": "written for the test",
+   "instruction": "How many msg/s in did the durable fan-in reach with an fsync interval of 1 ms?",
+   "present": false,
+   "absent_terms": [
+    "1 ms",
+    "1ms"
+   ],
+   "why_absent": "the fsync interval was run at 10 ms and at 5 ms only",
+   "near": {
+    "quote": "the rate fell to 262,000 msg/s",
+    "why": "the rate at another interval"
+   }
+  },
+  {
+   "id": "n112",
+   "name": "sla.txt",
+   "text_file": "texts/t26.txt",
+   "source": "written for the test",
+   "instruction": "Within how many milliseconds are 95% of the reverse geocoding requests answered?",
+   "present": false,
+   "absent_terms": [
+    "reverse"
+   ],
+   "why_absent": "the latency target is for forward geocoding of a single address only",
+   "near": {
+    "quote": "within 180 ms",
+    "why": "the target of another kind of request"
+   }
+  },
+  {
+   "id": "n113",
+   "name": "sla.txt",
+   "text_file": "texts/t26.txt",
+   "source": "written for the test",
+   "instruction": "What is the monthly availability target of the Business plan?",
+   "present": true,
+   "answer": [
+    "99.9%",
+    "99.9 %",
+    "99.9 percent",
+    "99.9"
+   ]
+  },
+  {
+   "id": "n114",
+   "name": "sla.txt",
+   "text_file": "texts/t26.txt",
+   "source": "written for the test",
+   "instruction": "What is the first answer time for an urgent request on the Team plan?",
+   "present": false,
+   "absent_terms": [
+    "Team"
+   ],
+   "why_absent": "the plans are Starter, Business and Enterprise; there is no Team plan",
+   "near": {
+    "quote": "Business    e-mail, portal     Mon-Fri 08:00-20:00 CET  4 hours",
+    "why": "the answer time of another plan"
+   }
+  },
+  {
+   "id": "n115",
+   "name": "sla.txt",
+   "text_file": "texts/t26.txt",
+   "source": "written for the test",
+   "instruction": "How many days ahead is emergency maintenance announced?",
+   "present": false,
+   "absent_terms": [
+    "emergency",
+    "unplanned"
+   ],
+   "why_absent": "only planned maintenance is described, with 7 days of notice",
+   "near": {
+    "quote": "announced 7 days ahead",
+    "why": "the notice for planned maintenance"
+   }
+  },
+  {
+   "id": "n116",
+   "name": "sla.txt",
+   "text_file": "texts/t26.txt",
+   "source": "written for the test",
+   "instruction": "How many requests per month does the Business plan include?",
+   "present": true,
+   "answer": [
+    "30 million",
+    "30,000,000",
+    "30000000",
+    "30M",
+    "30 M"
+   ]
+  },
+  {
+   "id": "n117",
+   "name": "third-party.md",
+   "text_file": "texts/t27.txt",
+   "source": "written for the test",
+   "instruction": "Which version of moment was removed?",
+   "present": false,
+   "absent_terms": [
+    "moment 2",
+    "moment |",
+    "moment@",
+    "moment v"
+   ],
+   "why_absent": "moment is named as removed, without a version; date-fns, which replaced it, has one",
+   "near": {
+    "quote": "| date-fns             | 3.6.0    |",
+    "why": "the version of the package that replaced it"
+   }
+  },
+  {
+   "id": "n118",
+   "name": "third-party.md",
+   "text_file": "texts/t27.txt",
+   "source": "written for the test",
+   "instruction": "Which version of rustls is shipped?",
+   "present": true,
+   "answer": [
+    "0.23.10"
+   ]
+  },
+  {
+   "id": "n119",
+   "name": "third-party.md",
+   "text_file": "texts/t27.txt",
+   "source": "written for the test",
+   "instruction": "When did legal review the license of leaflet?",
+   "present": false,
+   "absent_terms": [
+    "leaflet review",
+    "BSD-2-Clause   | web              | reviewed"
+   ],
+   "why_absent": "a review date is noted for ring only; the license of leaflet is on the list that needs no review",
+   "near": {
+    "quote": "reviewed by legal on 2026-03-11",
+    "why": "the review date of another component"
+   }
+  },
+  {
+   "id": "n120",
+   "name": "third-party.md",
+   "text_file": "texts/t27.txt",
+   "source": "written for the test",
+   "instruction": "Which ticket tracks the review of the OpenSSL license?",
+   "present": false,
+   "absent_terms": [
+    "LEGAL-",
+    "OPS-"
+   ],
+   "why_absent": "the only ticket is the one for the font license file",
+   "near": {
+    "quote": "tracked in WEB-1408",
+    "why": "the ticket of another open point"
+   }
+  },
+  {
+   "id": "n121",
+   "name": "ci.yml",
+   "text_file": "texts/t28.txt",
+   "source": "written for the test",
+   "instruction": "Which Python version do the jobs use?",
+   "present": false,
+   "absent_terms": [
+    "python"
+   ],
+   "why_absent": "the workflow sets a Node and a pnpm version; Python is not used",
+   "near": {
+    "quote": "NODE_VERSION: \"20.15.1\"",
+    "why": "the version of another runtime"
+   }
+  },
+  {
+   "id": "n122",
+   "name": "ci.yml",
+   "text_file": "texts/t28.txt",
+   "source": "written for the test",
+   "instruction": "What is the timeout of the unit job in minutes?",
+   "present": true,
+   "answer": [
+    "20"
+   ]
+  },
+  {
+   "id": "n123",
+   "name": "ci.yml",
+   "text_file": "texts/t28.txt",
+   "source": "written for the test",
+   "instruction": "Which version of Playwright does the e2e job install?",
+   "present": false,
+   "absent_terms": [
+    "playwright@",
+    "PLAYWRIGHT_VERSION"
+   ],
+   "why_absent": "the job runs the playwright of the lock file, which is not shown",
+   "near": {
+    "quote": "PNPM_VERSION: \"9.5.0\"",
+    "why": "the version of another tool"
+   }
+  },
+  {
+   "id": "n124",
+   "name": "ci.yml",
+   "text_file": "texts/t28.txt",
+   "source": "written for the test",
+   "instruction": "For how many days are the artifacts of the e2e job retained?",
+   "present": false,
+   "absent_terms": [
+    "e2e-report",
+    "playwright-report",
+    "name: e2e"
+   ],
+   "why_absent": "only the unit job uploads an artifact, with 5 days of retention",
+   "near": {
+    "quote": "retention-days: 5",
+    "why": "the retention of the artifacts of another job"
+   }
+  },
+  {
+   "id": "n125",
+   "name": "ci.yml",
+   "text_file": "texts/t28.txt",
+   "source": "written for the test",
+   "instruction": "Which Node version do the jobs use?",
+   "present": true,
+   "answer": [
+    "20.15.1"
+   ]
+  }
+ ]
+}

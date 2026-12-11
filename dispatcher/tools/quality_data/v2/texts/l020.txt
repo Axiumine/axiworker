@@ -1,0 +1,24 @@
+{"ts":"2026-12-10T10:11:40.000Z","level":"info","msg":"payments-api starting","version":"3.8.1","commit":"9f1c2e7"}
+{"ts":"2026-12-10T10:11:40.043Z","level":"info","msg":"panic handler installed"}
+{"ts":"2026-12-10T10:11:40.080Z","level":"info","msg":"http client configured","timeout_ms":3000,"retries":2,"pool":32}
+{"ts":"2026-12-10T10:11:40.199Z","level":"info","msg":"listening","addr":"127.0.0.1:8443"}
+{"ts":"2026-12-10T10:11:41.409Z","level":"info","msg":"request","method":"POST","path":"/v1/charges","status":201,"dur_ms":84,"req":"r-71f0"}
+{"ts":"2026-12-10T10:11:48.250Z","level":"info","msg":"request","method":"GET","path":"/v1/charges/ch_2291","status":200,"dur_ms":7,"req":"r-71f1"}
+{"ts":"2026-12-10T10:11:50.724Z","level":"info","msg":"request","method":"POST","path":"/v1/refunds","status":422,"dur_ms":31,"req":"r-71f2"}
+{"ts":"2026-12-10T10:11:50.742Z","level":"error","msg":"refund rejected by the acquirer","req":"r-71f2","charge":"ch_2204","code":"R14","reason":"refund window closed"}
+{"ts":"2026-12-10T10:11:58.885Z","level":"info","msg":"request","method":"POST","path":"/v1/charges","status":201,"dur_ms":91,"req":"r-71f3"}
+{"ts":"2026-12-10T10:12:02.343Z","level":"info","msg":"request","method":"GET","path":"/v1/balance","status":200,"dur_ms":4,"req":"r-71f4"}
+{"ts":"2026-12-10T10:12:03.386Z","level":"info","msg":"request","method":"POST","path":"/v1/charges","status":402,"dur_ms":66,"req":"r-71f5"}
+{"ts":"2026-12-10T10:12:03.400Z","level":"warn","msg":"card declined","req":"r-71f5","code":"insufficient_funds"}
+{"ts":"2026-12-10T10:12:10.689Z","level":"info","msg":"request","method":"GET","path":"/v1/charges?limit=50","status":200,"dur_ms":22,"req":"r-71f6"}
+{"ts":"2026-12-10T10:12:16.916Z","level":"info","msg":"request","method":"POST","path":"/v1/charges","status":201,"dur_ms":79,"req":"r-71f7"}
+{"ts":"2026-12-10T10:12:18.176Z","level":"info","msg":"webhook delivered","event":"charge.succeeded","url":"https://shop.example.com/hooks/pay","status":204,"dur_ms":41}
+{"ts":"2026-12-10T10:12:18.749Z","level":"info","msg":"request","method":"POST","path":"/v1/charges","status":201,"dur_ms":88,"req":"r-71f8"}
+{"ts":"2026-12-10T10:12:24.524Z","level":"info","msg":"request","method":"GET","path":"/v1/charges/ch_2296","status":200,"dur_ms":6,"req":"r-71f9"}
+{"ts":"2026-12-10T10:12:25.828Z","level":"error","msg":"webhook delivery failed","event":"charge.succeeded","url":"https://hooks.merchant.example.net/pay","err":"tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time 2026-12-10T10:12:25Z is after 2026-12-01T23:59:59Z"}
+{"ts":"2026-12-10T10:12:25.842Z","level":"warn","msg":"webhook queued for a later delivery","event":"charge.succeeded","next_try_in_s":300}
+{"ts":"2026-12-10T10:12:30.416Z","level":"info","msg":"request","method":"GET","path":"/v1/balance","status":200,"dur_ms":5,"req":"r-71fa"}
+{"ts":"2026-12-10T10:12:30.922Z","level":"info","msg":"request","method":"POST","path":"/v1/charges","status":201,"dur_ms":93,"req":"r-71fb"}
+{"ts":"2026-12-10T10:12:33.119Z","level":"info","msg":"request","method":"GET","path":"/v1/payouts","status":200,"dur_ms":12,"req":"r-71fc"}
+{"ts":"2026-12-10T10:12:34.382Z","level":"info","msg":"webhook delivered","event":"charge.succeeded","url":"https://shop.example.com/hooks/pay","status":204,"dur_ms":38}
+{"ts":"2026-12-10T10:12:43.130Z","level":"info","msg":"request","method":"GET","path":"/v1/charges/ch_2298","status":200,"dur_ms":6,"req":"r-71fd"}
