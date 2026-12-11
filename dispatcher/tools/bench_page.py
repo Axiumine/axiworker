@@ -371,6 +371,13 @@ def quality_files(slug, quant, quals):
     return "".join("- [`data/%s/%s/%s`](data/%s/%s/%s)\n" % (slug, quant, f, slug, quant, f) for g in quals for f in g["files"])
 
 
+def vram_runs(rep):
+    """The runs of a report by slot count when every one has the VRAM measured after the warm-up (the speed runs of llama.cpp have it, with or
+    without a separate vram report; an attach run has no slot count; a CPU run has no VRAM), else an empty list."""
+    runs = rep["runs"]
+    return sorted(runs, key=lambda r: r["slots"]) if all(r.get("slots") and r.get("vram_mib_after_warmup") for r in runs) else []
+
+
 def chapter(slug, key, yes, summ, vram, quals=()):
     quant, eng = key
     qual = first_quality(quals)
@@ -416,8 +423,8 @@ def chapter(slug, key, yes, summ, vram, quals=()):
             s += "Measured with `nvidia-smi` for the engine's process (and its child processes), highest value seen during the test:\n\n| Engine | VRAM |\n|---|---|\n| %s | %s MiB |\n" % (engine_name(yes), format(v, ","))
         else:
             s += "Not measured: the run had no `--vram-pid` (or `nvidia-smi` did not list the engine's process).\n"
-    elif vram:
-        runs = sorted(vram["runs"], key=lambda r: r["slots"])
+    elif vram_runs(vram or yes):
+        runs = vram_runs(vram or yes)
         s += "\n### GPU memory (VRAM)\n\nMeasured with `nvidia-smi` on the test server after the warm-up request (context %d tokens per slot):\n\n" % runs[0]["context_per_slot"]
         s += "| Slots | VRAM of the engine | Per extra slot |\n|---|---|---|\n"
         prev = None
@@ -490,45 +497,63 @@ def rows(model_slug, pages, prefix):
                     top = max(clients_of(rep))
                     runs = runs_by_slots(rep)
                     out.append((yes["model"], quant, engine_name(yes), yes["hardware"]["gpu"], yes["hardware"]["gpu_memory"], label, top,
-                                {s: runs[s]["clients_%d" % top]["req_per_s"] for s in runs}, "%s%s/%s.md#%s" % (prefix, model_slug, gslug, gh_anchor(heading(quant, yes)))))
+                                {s: runs[s]["clients_%d" % top]["req_per_s"] for s in runs}, "%s%s/%s.md#%s" % (prefix, model_slug, gslug, gh_anchor(heading(quant, yes))),
+                                bool(yes["hardware"].get("cpu_only"))))
     return out
 
 
 def quality_rows(model_slug, pages):
-    """One row per scored chapter and dataset version: (model, quant, engine, gpu, dataset as shown, the six cells, link, dataset version)."""
+    """One row per scored chapter and dataset version: (model, quant, engine, gpu, dataset as shown, the six cells, link, dataset version, CPU only)."""
     out = []
     for gslug, qs in pages.items():
         for (quant, eng), (yes, _, _, quals) in sorted(qs.items()):
             for g in quals:
                 q = g["runs"][0]
                 out.append((q["model"], quant, engine_name(q), q["hardware"]["gpu"], dataset_label(g), quality_cells(g),
-                            "%s/%s.md#%s" % (model_slug, gslug, gh_anchor(heading(quant, head(yes, quals)))), g["dataset"]))
+                            "%s/%s.md#%s" % (model_slug, gslug, gh_anchor(heading(quant, head(yes, quals)))), g["dataset"], bool(q["hardware"].get("cpu_only"))))
     return out
 
 
+def by_device(all_rows, cpu_index):
+    """[(caption, rows)]: the rows on a GPU, then the rows on a CPU (a result with ``cpu_only``), so that a CPU number is never read next to a GPU number.
+    One kind of device is one group with no caption."""
+    groups = [(name, [r for r in all_rows if r[cpu_index] == is_cpu]) for name, is_cpu in (("GPU", False), ("CPU", True))]
+    groups = [(name, got) for name, got in groups if got]
+    return groups if len(groups) > 1 else [("", got) for _, got in groups]
+
+
 def quality_table(all_rows):
-    """The quality tables of the index: one table per dataset version, the newest first, so that scores of two versions are never read as one ranking."""
+    """The quality tables of the index: one table for each dataset version, the newest first, so that scores of two versions are never read as one
+    ranking, and for each version one for the GPUs and one for the CPUs when both were measured."""
     versions = sorted({r[7] for r in all_rows}, key=natural, reverse=True)
+    split = len(by_device(all_rows, 8)) > 1
     s = ""
     for version in versions:
-        if len(versions) > 1:
-            s += "%sDataset %s:\n\n" % ("\n" if s else "", cell(version))
-        s += "| Model | Quantization | Engine | GPU or CPU | Dataset | " + QUALITY_HEAD + " | Page |\n|---|---|---|---|---|" + "---|" * 6 + "---|\n"
-        for model, quant, eng, gpu, dataset, cells, link, row_version in all_rows:
-            if row_version == version:
+        for name, got in by_device([r for r in all_rows if r[7] == version], 8):
+            caption = ", ".join((["Dataset %s" % cell(version)] if len(versions) > 1 else []) + ([name] if split else []))
+            if caption:
+                s += "%s%s:\n\n" % ("\n" if s else "", caption)
+            kind = "CPU" if name == "CPU" or (not name and got[0][8]) else "GPU"
+            s += "| Model | Quantization | Engine | %s | Dataset | " % kind + QUALITY_HEAD + " | Page |\n|---|---|---|---|---|" + "---|" * 6 + "---|\n"
+            for model, quant, eng, gpu, dataset, cells, link, _, _ in got:
                 s += "| %s | %s | %s | %s | %s | " % (model, quant, eng, gpu, dataset) + " | ".join(cells) + " | [page](%s) |\n" % link
     return s
 
 
 def index_table(all_rows, with_link):
-    slots = slot_columns({s for r in all_rows for s in r[7]})
-    head = "| Model | Quantization | Engine | GPU (memory) | Test, most clients, requests/s | " + " | ".join(slot_label(s) for s in slots) + (" | Page |" if with_link else " |") + "\n"
-    head += "|---|---|---|---|---|" + "---|" * len(slots) + ("---|" if with_link else "") + "\n"
-    body = ""
-    for model, quant, eng, gpu, mem, label, top, vals, link in all_rows:
-        body += "| %s | %s | %s | %s (%s) | %s, %d clients | " % (model, quant, eng, gpu, mem, label, top) + " | ".join("%.2f" % vals[s] if s in vals else "-" for s in slots)
-        body += (" | [page](%s) |\n" % link) if with_link else " |\n"
-    return head + body
+    """The speed tables of the index: the rows on a GPU, then the rows on a CPU, each with the slot counts that were measured on that kind of device."""
+    out = ""
+    for name, got in by_device(all_rows, 9):
+        slots = slot_columns({s for r in got for s in r[7]})
+        kind = "CPU (RAM)" if got[0][9] else "GPU (memory)"
+        head = "| Model | Quantization | Engine | %s | Test, most clients, requests/s | " % kind + " | ".join(slot_label(s) for s in slots) + (" | Page |" if with_link else " |") + "\n"
+        head += "|---|---|---|---|---|" + "---|" * len(slots) + ("---|" if with_link else "") + "\n"
+        body = ""
+        for model, quant, eng, gpu, mem, label, top, vals, link, _ in got:
+            body += "| %s | %s | %s | %s (%s) | %s, %d clients | " % (model, quant, eng, gpu, mem, label, top) + " | ".join("%.2f" % vals[s] if s in vals else "-" for s in slots)
+            body += (" | [page](%s) |\n" % link) if with_link else " |\n"
+        out += "%s%s%s%s" % ("\n" if out else "", "%s:\n\n" % name if name else "", head, body)
+    return out
 
 
 def engine_note(models_by_engine):
@@ -634,7 +659,7 @@ def build(root, readme):
             featured_rows += got
     files[os.path.join(root, "README.md")] = replace_block(os.path.join(root, "README.md"), index_table(all_rows, True), quality_table(scores) if scores else None)
     if readme:
-        small = [(m, q, e, g, mem, lab, top, v, "docs/benchmarks/" + l) for m, q, e, g, mem, lab, top, v, l in featured_rows]
+        small = [(m, q, e, g, mem, lab, top, v, "docs/benchmarks/" + l) for m, q, e, g, mem, lab, top, v, l, _ in featured_rows]
         files[readme] = replace_block(readme, short_tables(small))
     return files
 
