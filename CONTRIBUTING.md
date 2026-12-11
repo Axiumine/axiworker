@@ -6,7 +6,7 @@ Thank you for helping. This page is the short version; `AGENTS.md` has the full 
 
 ```mermaid
 flowchart LR
-    F["feature branch<br/>from dev"] -->|"pull request,<br/>11 required checks, signed commits"| DEV["dev"]
+    F["feature branch<br/>from dev"] -->|"pull request,<br/>12 required checks, signed commits"| DEV["dev"]
     DEV -->|"promotion PR<br/>(owner says when)"| ST["staging<br/>tested on its own instance"]
     ST -->|"promotion PR"| MAIN["main<br/>the live setup runs it"]
     MAIN -->|"tag vX.Y.Z"| REL["release"]

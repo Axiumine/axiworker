@@ -62,7 +62,7 @@ flowchart TD
 | Exporter | [`exporter/`](exporter/) | Writes engine and dispatcher metrics to a node_exporter textfile every 15 s: no extra port, no extra scrape job. |
 | Dashboards | [`grafana/`](grafana/) | Three dashboards (JSON in [`grafana/dashboards/`](grafana/dashboards/), import forms in [`grafana/dashboards/library/`](grafana/dashboards/library/)) and their generators, a clean-room test, deploy script. |
 | Alerts | [`prometheus/`](prometheus/), [`docs/alerts.md`](docs/alerts.md) | Seven alert rules with promtool tests, and a page that explains each one. |
-| Docs | [`docs/`](docs/) | Install, runbook, alerts, [the prompt for your CLAUDE.md](docs/claude-md.md), [benchmarks](docs/benchmarks/), audit log, quality gates, grafana.com publishing. |
+| Docs | [`docs/`](docs/) | Install, runbook, alerts, [the prompt for your CLAUDE.md](docs/install.md#8-connect-your-agent-claude-code-shown) and [its variants](docs/claude-md.md), [benchmarks](docs/benchmarks/), audit log, quality gates, grafana.com publishing. |
 
 ## Command line first, MCP as the alternative
 
@@ -91,7 +91,7 @@ Why the command line is the default:
 - **One permission rule.** `Bash(axiworker:*)` in the agent's settings instead of a prompt or an allow entry per MCP tool.
 - **Easy to debug.** Run the exact command in a terminal and see the answer, the same text the agent saw.
 
-Install: copy `mcp/` to a folder, link `axiworker-cli.cjs` as `axiworker` on your `PATH`, and use the prompt block in [docs/claude-md.md](docs/claude-md.md): one block for the command line only, plus the few lines to change for "command line with MCP as the fallback" or "MCP only". Details: [mcp/README.md](mcp/README.md).
+Set up: after the `npm install` above, allow `Bash(axiworker:*)` in your agent's settings and put the prompt block of [docs/install.md, step 8](docs/install.md#8-connect-your-agent-claude-code-shown) in your `CLAUDE.md`. The few lines to change for "command line with MCP as the fallback", "MCP only" or a yes/no gating tool such as Jev are in [docs/claude-md.md](docs/claude-md.md). Details: [mcp/README.md](mcp/README.md).
 
 ## Supported inference engines and models
 
