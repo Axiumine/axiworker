@@ -15,8 +15,8 @@
   every answer with their thoughts. llama.cpp returns the thoughts apart from the answer, and they use up the answer tokens the client
   allows (220 for a check), so the answer is empty and the client reports an error for every request. Measured with
   `dispatcher/tools/quality_bench.py`: see the quality sections of these models in `docs/benchmarks/`. Start `llama-server` with
-  `--reasoning off` for such a model. The installer has no key for extra engine arguments yet: add the option to `ExecStart` of
-  `axiworker-llm` in a systemd drop-in. The speed runs of these models were made with thinking on, so the tokens they count are thoughts.
+  `--reasoning off` for such a model: set `MODEL_REASONING=off` in `/etc/axiworker/axiworker.conf` and run the installer again (the
+  default `auto` adds no flag). The speed runs of these models were made with thinking on, so the tokens they count are thoughts.
 - **BitNet b1.58 2B4T on bitnet.cpp gives unusable answers through the chat API.** The chat template inside the GGUF file takes only the
   user message (the system message of the client is dropped) and ends the turn right after the assistant prefix; the answers repeat the
   line numbers of the text instead of answering. Measured with `dispatcher/tools/quality_bench.py` (`docs/benchmarks/bitnet-b1-58-2b-4t/`).
