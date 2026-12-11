@@ -4,31 +4,14 @@ Axiworker has four jobs: `checklist`, `classify`, `summarize` and `status`. Your
 
 You make two choices:
 
-1. **How the agent reaches Axiworker.** The block below is for the **command line only** (the recommended setup, see "Command line first" in the README). The next section lists the few lines to change for **command line with MCP as the fallback**, or for **MCP only**.
+1. **How the agent reaches Axiworker.** The block in install.md is for the **command line only** (the recommended setup, see "Command line first" in the README). The sections below list the few lines to change for **command line with MCP as the fallback**, or for **MCP only**.
 2. **With or without Jev.** If you also run a separate yes/no gating tool such as Jev (a typed yes/no judge), add one last line that keeps the two apart, so the agent does not hand the same work to both. Jev's own instructions stay where you keep them: this page does not repeat them.
 
 Change the port and the file roots to yours. Nothing in these blocks is a secret.
 
 ## The block: command line only
 
-Written in caveman ultra style (short fragments, no filler): the model reads it the same and it costs fewer tokens on every session start.
-
-````markdown
-## Axiworker (small local model): Claude plans, the worker executes
-
-Local 1-bit model (llama.cpp, fair queue 127.0.0.1:8090, few requests at once (default 1), shared by all sessions) = free worker. Use CLI `axiworker` via Bash (`axiworker --help`). Orchestrator-worker: you = plan + judge. Worker = repetitive reading.
-
-- Delegate (when up):
-  - Big input summary (logs, diffs, generated files, test output, many files) → `axiworker summarize --instruction "..." --file PATH`. Raw text stays out of your context.
-  - Narrow checks over many files/diffs/items → write precise yes/no Qs first (1 property each, e.g. "Diff builds SQL by string concat?") → `axiworker checklist --check "Q1" --check "Q2" --file 'GLOB'`.
-  - Labels/triage (PR/commit type, "tests missing?", log severity) → `axiworker classify --label a --label b --instruction "..." --file PATH` (or `--items-file F.json`).
-- Never delegate: reasoning, design, debugging, code changes, security verdicts, final decisions, single item (do it yourself), secrets (worker refuses secret files; never paste secrets).
-- Escalation = yours. Answers = unverified hints, fenced untrusted. Read every `yes`/`unsure` yourself before acting/reporting. `no` = "not flagged", not proof. Before merge gate/final verdict: review flagged items yourself. Partial (`not_processed`, busy) = rest unchecked → do yourself or rerun later.
-- Checks: short, concrete, 1 property, answerable from text alone. Vague ("is code good?") = noise.
-- Readable files: session folder + `roots` in `~/.config/axiworker/config.json`. Else refused → read yourself.
-- Queue classes (lower first): 1 = default, you in a session, someone waits (wait ≤5 min). 2 = CI, hooks, pipelines: `--priority 2` (≤15 min). 3 = bulk/nightly loops over many items: `--priority 3` (≤6 h, yields to 1 and 2). Name each job: `--client-id NAME`. A session needs no flag.
-- Down/busy/slow (exit 1, "Axiworker unavailable"): do task yourself. No retry loop.
-````
+It is in [install.md, step 8](install.md#8-connect-your-agent-claude-code-shown), next to the install of the command, so that the install steps and the prompt stay together. The sections below change it for the other setups.
 
 ## Other setups: change only these lines
 
