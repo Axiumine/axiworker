@@ -3,6 +3,8 @@
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+
+## 0.5.0 - 2026-12-11
 ### Added
 - Benchmark of TensorRT-LLM 1.3.0 (NVIDIA's container, `trtllm-serve`, attach mode) on Qwen3-4B-Instruct-2507 in BF16, RTX PRO 4000 Blackwell, with its own row in the benchmark pages: 3.65 yes/no checks per second and 1.22 summaries per second with 8 clients (vLLM 3.93 and 1.31, SGLang 3.85 and 0.54), 227 answer tokens per second for summaries. `dispatcher/tools/engine_check.py` passed on vLLM, SGLang and TensorRT-LLM with `parallel` 1 and 4.
 - TensorRT-LLM: `ENGINE_KIND=trtllm` (installer and exporter). The exporter reads `/prometheus/metrics` of `trtllm-serve` (it exists only when the server starts with `return_perf_metrics: true`): `axiworker_engine_prompt_tokens_total`, `_generation_tokens_total` and `axiworker_engine_request_e2e_seconds`; TensorRT-LLM 1.3.0 has no running, waiting or KV cache series, so those panels of "Axiworker (other engines)" stay empty. Names checked on a live 1.3.0 (`exporter/testdata/trtllm_metrics_live.txt`).
