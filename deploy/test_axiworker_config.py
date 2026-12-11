@@ -249,9 +249,9 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual((v["ENGINE_KIND"], v["ENGINE_URL"]), ("vllm", "http://127.0.0.1:8000"))
         v = self.load(REQUIRED + "ENGINE_KIND=sglang\nENGINE_URL=http://localhost:30000\n")
         self.assertEqual(v["ENGINE_URL"], "http://localhost:30000")
-        for kind in ("llamacpp", "vllm", "sglang", "generic"):
+        for kind in ("llamacpp", "vllm", "sglang", "trtllm", "generic"):
             self.assertEqual(self.load(REQUIRED + "ENGINE_KIND=%s\n" % kind)["ENGINE_KIND"], kind)
-        for line in ("ENGINE_KIND=trtllm", "ENGINE_KIND=VLLM", "ENGINE_KIND=llama.cpp", "ENGINE_URL=http://example.org:8000",
+        for line in ("ENGINE_KIND=tgi", "ENGINE_KIND=VLLM", "ENGINE_KIND=llama.cpp", "ENGINE_URL=http://example.org:8000",
                      "ENGINE_URL=http://127.0.0.1", "ENGINE_URL=http://127.0.0.1:8000/metrics", "ENGINE_URL=ftp://127.0.0.1:8000",
                      "ENGINE_URL=http://127.0.0.1:99999", "ENGINE_URL=http://127.0.0.1.evil.org:80", "ENGINE_URL=127.0.0.1:8000"):
             with self.subTest(line):
@@ -264,7 +264,7 @@ class ConfigTest(unittest.TestCase):
             self.load(only_key)                              # llamacpp (the default) still needs both
         with self.assertRaises(cfg.ConfigError):
             self.load(only_key + "ENGINE_KIND=llamacpp\n")
-        for kind in ("vllm", "sglang", "generic"):
+        for kind in ("vllm", "sglang", "trtllm", "generic"):
             v = self.load(only_key + "ENGINE_KIND=%s\n" % kind)
             self.assertEqual((v["MODEL_FILE"], v["ENGINE_BIN"]), (cfg.NOT_USED, cfg.NOT_USED))
         v = self.load(only_key + "ENGINE_KIND=vllm\nMODEL_FILE=/m/x.gguf\n")   # a given value is kept
