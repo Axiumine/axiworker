@@ -3,6 +3,8 @@
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+
+## 0.4.0 - 2026-12-11
 ### Changed
 - README chapter "Which model to use" gives the dataset v2 scores (two runs, answers reviewed by a person): Ternary-Bonsai-2.5-27B with thinking off has 98.6% recall of `yes`, 96.5% precision and 95.8% right labels. `docs/known-issues.md` points to `MODEL_REASONING=off` for models that think first, not to a systemd drop-in.
 

@@ -15,7 +15,7 @@ const fs = require('fs');
 const os = require('os');
 const L = require('./lib/lwlib.cjs');
 
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 const HELP = `axiworker ${VERSION}: hand narrow, high-volume reading work to the Axiworker (a small local model behind a fair queue).
 
 Usage: axiworker <command> [options]
