@@ -38,6 +38,7 @@ flowchart LR
 - Dispatcher: `python3 -I -m unittest discover -s dispatcher/tests` (PostgreSQL tests use a throwaway local server).
 - Quality benchmark (`dispatcher/tools/quality_bench.py`, its dataset and its pages; part of the dispatcher tests, no GPU): `python3 -I -m unittest discover -s dispatcher/tests -p test_quality_bench.py`. The datasets `dispatcher/tools/quality_data/v1` and `v2` are frozen: a changed item is a new version, never an edit.
 - Exporter: `python3 -I exporter/test_axiworker_exporter.py`.
+- The queue in front of a real engine you started (vLLM, SGLang, TensorRT-LLM, ...): `python3 -I dispatcher/tools/engine_check.py` (usage in its header; its own test, `test_engine_check.py`, uses a stand-in engine and is part of the dispatcher tests).
 - Client (library and MCP server): `node mcp/test.cjs`; command line: `node mcp/test-cli.cjs`.
 - Prometheus: `promtool check rules prometheus/rules/axiworker.yml` and `promtool test rules prometheus/test/axiworker.test.yml`.
 - Dashboards: regenerate with the scripts in `grafana/` and check the JSON is unchanged; every PromQL expression must pass promtool.

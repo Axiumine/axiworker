@@ -198,13 +198,13 @@ engine **you run the engine yourself** and the installer only does the queue, th
 
 1. Start the engine on `127.0.0.1:MODEL_PORT` (the dispatcher and the exporter both use that port), with `MODEL_ALIAS`
    as its served model name (the dispatcher passes the model name a client sent on unchanged) and an API key if you want one (SGLang: `--api-key`; SGLang
-   needs `--enable-metrics` for `/metrics`; vLLM serves `/metrics` on its API port). Put the key in `ENGINE_KEY_FILE` (root-only, one
+   needs `--enable-metrics` for `/metrics`; vLLM serves `/metrics` on its API port; TensorRT-LLM's `trtllm-serve` serves `/prometheus/metrics` only when its extra options file (`--extra_llm_api_options`) holds `return_perf_metrics: true`). Put the key in `ENGINE_KEY_FILE` (root-only, one
    line), or any one line when the engine needs none: the installer creates this file only in the llama.cpp model step.
 2. In `/etc/axiworker/axiworker.conf` set the engine and leave `MODEL_FILE` and `ENGINE_BIN` out (they are llama.cpp only):
 
 ```
 ENGINE_KEY_FILE=/etc/axiworker/engine.key
-ENGINE_KIND=vllm              # llamacpp (default) | vllm | sglang | generic
+ENGINE_KIND=vllm              # llamacpp (default) | vllm | sglang | trtllm | generic
 MODEL_PORT=8000
 #ENGINE_URL=http://127.0.0.1:8000   # default: http://127.0.0.1:MODEL_PORT, a local address only
 ```
@@ -221,29 +221,34 @@ What the exporter writes for every engine (`axiworker_engine_*`; llama.cpp fills
 expose is left out, never made up. `generic` has none of these: only `axiworker_engine_up` and `axiworker_engine_probe_seconds`, the
 time of one `GET /v1/models`.
 
-Metric names the adapters read (checked against these pages on 2026-12-09; the `_total` counters are what `/metrics` shows):
+Metric names the adapters read (checked against these pages and on live engines, see below; the `_total` counters are what the metrics route shows):
 
-| Series | vLLM | SGLang | llama.cpp |
-|---|---|---|---|
-| running | `vllm:num_requests_running` | `sglang:num_running_reqs` | `llamacpp:requests_processing` |
-| waiting | `vllm:num_requests_waiting` | `sglang:num_queue_reqs` | `llamacpp:requests_deferred` |
-| prompt tokens | `vllm:prompt_tokens_total` | `sglang:prompt_tokens_total` | `llamacpp:prompt_tokens_total` |
-| generated tokens | `vllm:generation_tokens_total` | `sglang:generation_tokens_total` | `llamacpp:tokens_predicted_total` |
-| KV cache usage | `vllm:kv_cache_usage_perc` (0 to 1) | `sglang:token_usage` (ratio of the token pool) | not mapped (not in its `/metrics`) |
-| end-to-end latency | `vllm:e2e_request_latency_seconds` (histogram) | `sglang:e2e_request_latency_seconds` (histogram) | none |
+| Series | vLLM | SGLang | TensorRT-LLM | llama.cpp |
+|---|---|---|---|---|
+| running | `vllm:num_requests_running` | `sglang:num_running_reqs` | none in 1.3.0 | `llamacpp:requests_processing` |
+| waiting | `vllm:num_requests_waiting` | `sglang:num_queue_reqs` | none in 1.3.0 | `llamacpp:requests_deferred` |
+| prompt tokens | `vllm:prompt_tokens_total` | `sglang:prompt_tokens_total` | `trtllm_prompt_tokens_total` (since 1.3.0) | `llamacpp:prompt_tokens_total` |
+| generated tokens | `vllm:generation_tokens_total` | `sglang:generation_tokens_total` | `trtllm_generation_tokens_total` (since 1.3.0) | `llamacpp:tokens_predicted_total` |
+| KV cache usage | `vllm:kv_cache_usage_perc` (0 to 1) | `sglang:token_usage` (ratio of the token pool) | none in 1.3.0 | not mapped (not in its `/metrics`) |
+| end-to-end latency | `vllm:e2e_request_latency_seconds` (histogram) | `sglang:e2e_request_latency_seconds` (histogram) | `trtllm_e2e_request_latency_seconds` (histogram) | none |
 
 Sources: vLLM <https://github.com/vllm-project/vllm/blob/main/vllm/v1/metrics/loggers.py> and <https://docs.vllm.ai/en/latest/design/metrics.html>;
 SGLang <https://docs.sglang.io/references/production_metrics.html> and
 <https://docs.nvidia.com/aiperf/latest/server-metrics/ai-perf-server-metrics-reference.md> (meaning of `token_usage`, `num_queue_reqs`,
 `num_running_reqs`); llama.cpp: the recorded `exporter/testdata/llama_metrics_sample.txt`. Counters and histograms with several label
 sets (vLLM engines, SGLang `is_streaming`) are summed; SGLang gauges repeat per rank (`tp_rank`...), so the largest is used.
-TensorRT-LLM is not mapped: its metric names were not verified. To add an engine (or TensorRT-LLM once you have checked its names), add a class
-in `exporter/axiworker_exporter.py` (a mapping of a few names), a recorded sample in `exporter/testdata/` and a test.
+TensorRT-LLM: `trtllm-serve` (PyTorch backend, 1.3.0) exposes counters and histograms only at `/prometheus/metrics`, so the dashboard "Axiworker (other engines)" shows its running, waiting and KV panels empty; its `/metrics` is a JSON list of iteration stats, not Prometheus text, and stayed empty under load. To add an engine, add a class
+in `exporter/axiworker_exporter.py` (a mapping of a few names, and `metrics_path` when it is not `/metrics`), a recorded sample in `exporter/testdata/` and a test.
 
-**What is verified, and what is not.** The metric names were checked against a live vLLM 0.35.0 and a live SGLang 1.0.0 on the reference machine (2026-12-09): `exporter/testdata/vllm_metrics_live.txt` and `sglang_metrics_live.txt` are their `/metrics` output taken under load, not edited, and the tests run the exporter on them. `*_constructed.txt` are written from the documentation with several engine indexes or ranks, only to test the summing; one GPU cannot produce them. TensorRT-LLM was not run. A different engine version may name a metric differently (the series is then missing, and the exporter still works).
+**What is verified, and what is not.** Checked on the reference machine (RTX PRO 4000 Blackwell, Qwen3-4B-Instruct-2507, 2026-12-09 and 2026-12-11):
+
+- **Metric names, live.** `exporter/testdata/vllm_metrics_live.txt` and `sglang_metrics_live.txt` are the metrics of a live vLLM 0.35.0 and SGLang 1.0.0 under load, `trtllm_metrics_live.txt` that of a live TensorRT-LLM 1.3.0 (NGC container, `trtllm-serve`), all not edited; the tests run the exporter on them, and the exporter was also run against the live TensorRT-LLM.
+- **Metric names, other versions (source only).** The names the exporter reads are defined in the source of vLLM 0.10.0 to 0.35.0 (ten releases) and SGLang 0.4.0 to 1.0.0 (eight), read from each tag. In TensorRT-LLM the token counters appear in 1.3.0; 1.1.0 and 1.2.x have the histograms only. That is "defined in the source", not "served live": a different version may still differ.
+- **The dispatcher in front of vLLM, SGLang and TensorRT-LLM** (run it on your engine with `dispatcher/tools/engine_check.py`, which exits 1 when a check fails). With `parallel` 1 and 4 and 31 requests from 8 client ids: every request answered, the engine never held more than `parallel` requests (vLLM and SGLang: their own running gauge, sampled; TensorRT-LLM has none, so its average number of requests inside the engine was 1.0 and 3.45), the client that came late was served before the flood from another client ended, and the dispatcher's token counters equal the engine's `usage` (with TensorRT-LLM's prefix reuse the counted prompt tokens plus the cached ones are the `usage` number).
+- **Not verified.** `*_constructed.txt` are written from the documentation with several engine indexes or ranks, only to test the summing; one GPU cannot produce them. Other engine versions were not run. SGLang needed `ninja` on its PATH and a `libcudart.so` link on the linker path (its kernel compiler) to start here, and vLLM needed a working directory its user can enter; that is the engines' setup, not the queue's.
+
 Also, with another engine: the per-request speed panels of the dispatcher stay empty (the speeds come from llama.cpp's `timings`; the
-dispatcher then counts tokens from `usage` only), the dispatcher's burst and slot logic was only tested against llama.cpp, and the alert
-`AxiworkerSlowDecode` is llama.cpp only (`docs/alerts.md`).
+dispatcher then counts tokens from `usage` only), and the alert `AxiworkerSlowDecode` is llama.cpp only (`docs/alerts.md`).
 
 ## With the audit log (PostgreSQL, optional)
 
