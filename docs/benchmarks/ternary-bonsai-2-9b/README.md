@@ -14,6 +14,7 @@ Quality of the answers (how the scores are made: [../scoring.md](../scoring.md))
 | GPU | Quantization | Engine | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |
 |---|---|---|---|---|---|---|---|---|---|---|
 | NVIDIA RTX PRO 4000 Blackwell | PQ2_0 | llama.cpp (PrismML build 12335) | v1 | 34.0% | 100.0% | 0.0% | 0.0% | n/a | 0.0% | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| NVIDIA RTX PRO 4000 Blackwell | PQ2_0 | llama.cpp (PrismML build 12335) | v2 (mean of 2 runs) | 20.4% ±0.0 | 97.9% ±2.1 | 0.0% ±0.0 | 0.0% ±0.0 | n/a | 0.0% ±0.0 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
 | NVIDIA RTX PRO 4000 Blackwell | PQ2_0 | llama.cpp (PrismML build 12335), reasoning off | v1 | 85.1% | 87.0% | 80.0% | 87.8% | 3.5% | 100.0% | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335-reasoning-off) |
 | NVIDIA RTX PRO 4000 Blackwell | PQ2_0 | llama.cpp (PrismML build 12335), reasoning off | v2 (mean of 2 runs) | 88.7% ±0.0 | 78.7% ±0.0 | 84.1% ±0.0 | 85.7% ±0.0 | 3.0% ±0.0 | 88.0% ±0.6 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335-reasoning-off) |
 

@@ -238,6 +238,7 @@ Measured with `nvidia-smi` for the engine's process (and its child processes), h
   The slowest 5% (p95) go from 3.9 s on 1 slot to 4.9 s on 4 slots.
 - **Long answers (summaries):** from 3 clients up, 4 slots serve 67 to 157% more requests/s than 1 slot; 2 slots 47 to 68%; 3 slots 100 to 121%.
 - **Quality (dataset v1):** recall of `yes` 72.3%, precision of `yes` 94.4%, right label 80.0%, planted facts kept 97.3%, invented 4.4%, said "not found" when it was not there 100.0%.
+- **Quality (dataset v2 (mean of 2 runs)):** recall of `yes` 83.5% ±0.2, precision of `yes` 76.7% ±0.0, right label 82.4% ±0.1, planted facts kept 85.7% ±0.0, invented 8.8% ±0.0, said "not found" when it was not there 84.8% ±0.0.
 
 ### Yes/no checks
 
@@ -334,10 +335,40 @@ Right labels by set: commits 50.0% (8 of 16), issues 100.0% (12 of 12), loglines
 
 490 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. No request failed.
 
+### Quality (dataset v2)
+
+How good the answers are, not how fast: dataset v2 of `dispatcher/tools/quality_bench.py`, 2 runs (run 1: the items in the order of the dataset; run 2: the items in the reverse order), run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
+
+| Job | Measure | Run 1 | Run 2 | Mean | 95% interval |
+|---|---|---|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 83.7% (185 of 221) | 83.3% (184 of 221) | 83.5% ±0.2 | 78.0% to 87.8% |
+| Checklist | precision of `yes`: the flags that were right | 76.8% (185 of 241) | 76.7% (184 of 240) | 76.7% ±0.0 | 71.0% to 81.6% |
+| Checklist | `unsure` answers | 0.2% (1 of 645) | 0.2% (1 of 645) | 0.2% ±0.0 | 0.0% to 0.9% |
+| Checklist | another answer when asked twice (lower is better) | 0.0% (0 of 645) | 0.0% (0 of 645) | 0.0% ±0.0 | 0.0% to 0.6% |
+| Classify | right label | 82.4% (554 of 672) | 82.3% (553 of 672) | 82.4% ±0.1 | 79.3% to 85.1% |
+| Summarize | planted facts kept | 85.7% (198 of 231) | 85.7% (198 of 231) | 85.7% ±0.0 | 80.6% to 89.6% |
+| Summarize | names and numbers that are not in the source (lower is better) | 8.8% (26 of 296) | 8.8% (26 of 296) | 8.8% ±0.0 | 6.1% to 12.6% |
+| Summarize | within the word limit | 32 of 32 | 32 of 32 | - | - |
+| Not found | said so when the text did not hold the answer | 84.8% (67 of 79) | 84.8% (67 of 79) | 84.8% ±0.0 | 75.3% to 91.1% |
+| Not found | right value when the text held it | 97.8% (45 of 46) | 97.8% (45 of 46) | 97.8% ±0.0 | 88.7% to 99.6% |
+
+The 95% interval is how far a score could move on another set of items of the same size (a Wilson interval on the number of items; the questions about one text are not independent, so the true range is somewhat wider). Two models whose intervals overlap widely are not told apart by this dataset.
+The mean is the mean of the runs; the number after ± is half the distance between the lowest and the highest run, which is what the order of the items alone changes.
+
+Checklist mistakes (run 1) (a missed `yes`, or a `yes` that was wrong) by kind of text: code 18.1% (51 of 282), config 6.2% (8 of 130), diff 22.1% (23 of 104), log 7.8% (10 of 129); by length of the text: under 3,000 characters 13.9% (36 of 260), 3,000 to 6,000 characters 14.1% (39 of 276), over 6,000 characters 15.6% (17 of 109).
+54 of 403 `no` answers (run 1) came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).
+
+Right labels by set (run 1): commit-type 60.0% (48 of 80), file-kind 83.8% (67 of 80), http-status 95.3% (61 of 64), issue-kind 81.2% (52 of 64), language 97.5% (78 of 80), log-cause 96.2% (77 of 80), reply-status 68.8% (33 of 48), review-comment 82.8% (53 of 64), scanner-finding 98.4% (63 of 64), semver 45.8% (22 of 48).
+
+Run 1: 2,119 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. No request failed.
+Run 2: 2,119 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. No request failed.
+
 ### Raw data
 
 - [`data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-yesno.json`](data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-yesno.json)
 - [`data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-summary.json`](data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-summary.json)
 - [`data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-quality.json`](data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-quality.json)
+- [`data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-quality-v2-run1.json`](data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-quality-v2-run1.json)
+- [`data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-quality-v2-run2.json`](data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-quality-v2-run2.json)
 
 One run per setting: differences of a few percent are noise. [Send your result](../README.md#send-your-result) to add a GPU or a quantization.

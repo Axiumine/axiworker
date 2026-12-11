@@ -22,6 +22,7 @@ Quantizations and inference engines tested on this GPU: [PQ2_0, llama.cpp (Prism
   The slowest 5% (p95) go from 3.4 s on 1 slot to 4.7 s on 4 slots.
 - **Long answers (summaries):** from 3 clients up, 4 slots serve 52 to 78% more requests/s than 1 slot; 2 slots 29 to 56%; 3 slots 45 to 76%.
 - **Quality (dataset v1):** recall of `yes` 42.5%, precision of `yes` 100.0%, right label 0.0%, planted facts kept 0.0%, invented n/a, said "not found" when it was not there 0.0%.
+- **Quality (dataset v2 (mean of 2 runs)):** recall of `yes` 50.0% ±0.2, precision of `yes` 96.5% ±0.0, right label 0.0% ±0.0, planted facts kept 0.0% ±0.0, invented n/a, said "not found" when it was not there 0.0% ±0.0.
 
 ### Yes/no checks
 
@@ -118,11 +119,41 @@ Right labels by set: commits 0.0% (0 of 16), issues 0.0% (0 of 12), loglines 0.0
 287 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. Requests that failed: empty 215.
 An empty answer is what a model that thinks first gives: its thoughts use up the answer tokens of the client. The worker would get the same, so the scores above count it; see the chapter of this model with thinking off, when there is one.
 
+### Quality (dataset v2)
+
+How good the answers are, not how fast: dataset v2 of `dispatcher/tools/quality_bench.py`, 2 runs (run 1: the items in the order of the dataset; run 2: the items in the reverse order), run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
+
+| Job | Measure | Run 1 | Run 2 | Mean | 95% interval |
+|---|---|---|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 50.2% (111 of 221) | 49.8% (110 of 221) | 50.0% ±0.2 | 43.5% to 56.5% |
+| Checklist | precision of `yes`: the flags that were right | 96.5% (111 of 115) | 96.5% (110 of 114) | 96.5% ±0.0 | 91.3% to 98.6% |
+| Checklist | `unsure` answers | 0.0% (0 of 645) | 0.0% (0 of 645) | 0.0% ±0.0 | 0.0% to 0.6% |
+| Classify | right label | 0.0% (0 of 672) | 0.0% (0 of 672) | 0.0% ±0.0 | 0.0% to 0.6% |
+| Summarize | planted facts kept | 0.0% (0 of 231) | 0.0% (0 of 231) | 0.0% ±0.0 | 0.0% to 1.6% |
+| Summarize | names and numbers that are not in the source (lower is better) | n/a (0 of 0) | n/a (0 of 0) | n/a | n/a |
+| Summarize | within the word limit | 0 of 32 | 0 of 32 | - | - |
+| Not found | said so when the text did not hold the answer | 0.0% (0 of 79) | 0.0% (0 of 79) | 0.0% ±0.0 | 0.0% to 4.6% |
+| Not found | right value when the text held it | 0.0% (0 of 46) | 0.0% (0 of 46) | 0.0% ±0.0 | 0.0% to 7.7% |
+
+The 95% interval is how far a score could move on another set of items of the same size (a Wilson interval on the number of items; the questions about one text are not independent, so the true range is somewhat wider). Two models whose intervals overlap widely are not told apart by this dataset.
+The mean is the mean of the runs; the number after ± is half the distance between the lowest and the highest run, which is what the order of the items alone changes.
+
+Checklist mistakes (run 1) (a missed `yes`, or a `yes` that was wrong) by kind of text: code 15.6% (44 of 282), config 14.6% (19 of 130), diff 20.2% (21 of 104), log 23.3% (30 of 129); by length of the text: under 3,000 characters 15.8% (41 of 260), 3,000 to 6,000 characters 18.1% (50 of 276), over 6,000 characters 21.1% (23 of 109).
+48 of 138 `no` answers (run 1) came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).
+
+Right labels by set (run 1): commit-type 0.0% (0 of 80), file-kind 0.0% (0 of 80), http-status 0.0% (0 of 64), issue-kind 0.0% (0 of 64), language 0.0% (0 of 80), log-cause 0.0% (0 of 80), reply-status 0.0% (0 of 48), review-comment 0.0% (0 of 64), scanner-finding 0.0% (0 of 64), semver 0.0% (0 of 48).
+
+Run 1: 1,474 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. Requests that failed: empty 1214.
+Run 2: 1,474 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. Requests that failed: empty 1213.
+An empty answer is what a model that thinks first gives: its thoughts use up the answer tokens of the client. The worker would get the same, so the scores above count it; see the chapter of this model with thinking off, when there is one.
+
 ### Raw data
 
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-yesno.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-yesno.json)
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-summary.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-summary.json)
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality.json)
+- [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality-v2-run1.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality-v2-run1.json)
+- [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality-v2-run2.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality-v2-run2.json)
 
 ## PQ2_0, llama.cpp (PrismML build 12335), reasoning off
 

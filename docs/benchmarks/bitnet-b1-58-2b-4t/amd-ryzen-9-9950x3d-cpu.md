@@ -22,6 +22,7 @@ Quantizations and inference engines tested on this GPU: [I2_S, bitnet.cpp](#i2_s
   The slowest 5% (p95) go from 23.5 s on 1 slot to 28.8 s on 4 slots.
 - **Long answers (summaries):** from 3 clients up, 4 slots serve 0 to 125% more requests/s than 1 slot; 2 slots 33 to 62%; 3 slots 44 to 100%.
 - **Quality (dataset v1):** recall of `yes` 44.7%, precision of `yes` 21.4%, right label 12.5%, planted facts kept 1.4%, invented 94.5%, said "not found" when it was not there 25.0%.
+- **Quality (dataset v2 (mean of 2 runs)):** recall of `yes` 53.4% ±1.4, precision of `yes` 35.1% ±0.6, right label 19.6% ±0.0, planted facts kept 6.1% ±0.0, invented 80.7% ±0.0, said "not found" when it was not there 12.7% ±1.3.
 
 ### Yes/no checks
 
@@ -120,10 +121,42 @@ Right labels by set: commits 0.0% (0 of 16), issues 25.0% (3 of 12), loglines 16
 
 490 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. No request failed.
 
+### Quality (dataset v2)
+
+How good the answers are, not how fast: dataset v2 of `dispatcher/tools/quality_bench.py`, 2 runs (run 1: the items in the order of the dataset; run 2: the items in the reverse order), run on 2026-12-10 and 2026-12-11. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
+
+**Note:** the chat template inside this GGUF file takes only the user message (the system message of the client is dropped) and ends the turn right after the assistant prefix: most answers repeat the line numbers of the text. The scores say what this file does behind llama-server of bitnet.cpp, not what the model could do with a correct template
+
+| Job | Measure | Run 1 | Run 2 | Mean | 95% interval |
+|---|---|---|---|---|---|
+| Checklist | recall of `yes`: the real problems that were flagged (`unsure` counts as flagged) | 54.8% (121 of 221) | 52.0% (115 of 221) | 53.4% ±1.4 | 46.8% to 59.9% |
+| Checklist | precision of `yes`: the flags that were right | 35.7% (120 of 336) | 34.5% (114 of 330) | 35.1% ±0.6 | 30.2% to 40.4% |
+| Checklist | `unsure` answers | 0.3% (2 of 645) | 0.3% (2 of 645) | 0.3% ±0.0 | 0.1% to 1.1% |
+| Checklist | another answer when asked twice (lower is better) | 0.0% (0 of 645) | 0.0% (0 of 645) | 0.0% ±0.0 | 0.0% to 0.6% |
+| Classify | right label | 19.6% (132 of 672) | 19.6% (132 of 672) | 19.6% ±0.0 | 16.8% to 22.8% |
+| Summarize | planted facts kept | 6.1% (14 of 231) | 6.1% (14 of 231) | 6.1% ±0.0 | 3.6% to 9.9% |
+| Summarize | names and numbers that are not in the source (lower is better) | 80.7% (867 of 1075) | 80.7% (867 of 1075) | 80.7% ±0.0 | 78.2% to 82.9% |
+| Summarize | within the word limit | 18 of 32 | 18 of 32 | - | - |
+| Not found | said so when the text did not hold the answer | 13.9% (11 of 79) | 11.4% (9 of 79) | 12.7% ±1.3 | 7.0% to 21.8% |
+| Not found | right value when the text held it | 10.9% (5 of 46) | 10.9% (5 of 46) | 10.9% ±0.0 | 4.7% to 23.0% |
+
+The 95% interval is how far a score could move on another set of items of the same size (a Wilson interval on the number of items; the questions about one text are not independent, so the true range is somewhat wider). Two models whose intervals overlap widely are not told apart by this dataset.
+The mean is the mean of the runs; the number after ± is half the distance between the lowest and the highest run, which is what the order of the items alone changes.
+
+Checklist mistakes (run 1) (a missed `yes`, or a `yes` that was wrong) by kind of text: code 42.9% (121 of 282), config 60.8% (79 of 130), diff 49.0% (51 of 104), log 50.4% (65 of 129); by length of the text: under 3,000 characters 53.8% (140 of 260), 3,000 to 6,000 characters 49.6% (137 of 276), over 6,000 characters 35.8% (39 of 109).
+277 of 307 `no` answers (run 1) came with a text in the evidence field, where the prompt asks for an empty one (the client drops it).
+
+Right labels by set (run 1): commit-type 2.5% (2 of 80), file-kind 20.0% (16 of 80), http-status 25.0% (16 of 64), issue-kind 25.0% (16 of 64), language 20.0% (16 of 80), log-cause 18.8% (15 of 80), reply-status 33.3% (16 of 48), review-comment 4.7% (3 of 64), scanner-finding 25.0% (16 of 64), semver 33.3% (16 of 48).
+
+Run 1: 2,119 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. No request failed.
+Run 2: 2,119 requests, one at a time, temperature 0, answer format `json_schema`, context 4096 tokens. No request failed.
+
 ### Raw data
 
 - [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-yesno.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-yesno.json)
 - [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-summary.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-summary.json)
 - [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality.json)
+- [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality-v2-run1.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality-v2-run1.json)
+- [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality-v2-run2.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality-v2-run2.json)
 
 One run per setting: differences of a few percent are noise. [Send your result](../README.md#send-your-result) to add a GPU or a quantization.
