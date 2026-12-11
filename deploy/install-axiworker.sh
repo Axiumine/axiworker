@@ -12,7 +12,7 @@
 #               worker stays on the GPU for good: the unit refuses to start without a GPU (no silent CPU fallback). If the probe fails, or the GPU decodes slower
 #               than MIN_DECODE_TPS, the script puts everything back (as --rollback does), says loudly that the GPU rule is NOT
 #               met, and exits non-zero: fix the cause (journalctl -u axiworker-llm) and run it again.
-#               ENGINE_KIND other than llamacpp (vllm, sglang, generic): this step is skipped by itself. The model unit starts llama.cpp's
+#               ENGINE_KIND other than llamacpp (vllm, sglang, trtllm, generic): this step is skipped by itself. The model unit starts llama.cpp's
 #               llama-server only; run the other engine yourself on 127.0.0.1:MODEL_PORT (docs/install.md, "Other inference engines").
 #   dispatcher  unit dispatcher: LIGHT-only queue on 127.0.0.1:QUEUE_PORT, code in DISPATCHER_DIR. An existing config.json in
 #               DISPATCHER_CONF_DIR is kept as it is (--replace-config writes the rendered one, after a backup). With AUDIT=yes the

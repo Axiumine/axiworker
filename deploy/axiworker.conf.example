@@ -17,15 +17,15 @@ ENGINE_BIN=/opt/axiworker/engine/llama-server
 # you gave the engine (--api-key), or any one line when the engine needs none.
 ENGINE_KEY_FILE=/etc/axiworker/engine.key
 
-# ---- inference engine (llama.cpp by default; vLLM, SGLang or any OpenAI-compatible server only for the metrics) ---------------
+# ---- inference engine (llama.cpp by default; vLLM, SGLang, TensorRT-LLM or any OpenAI-compatible server only for the metrics) ---------------
 # The installer's model step (gpu: the unit axiworker-llm) starts llama.cpp's llama-server, and nothing else. For another engine you
 # start and run the engine yourself (on 127.0.0.1:MODEL_PORT, with the API key in ENGINE_KEY_FILE if it has one), and set ENGINE_KIND.
 # The installer then skips the gpu step by itself (the dispatcher, metrics and clients steps work as before), MODEL_FILE and ENGINE_BIN
 # may be left out, and the metrics exporter reads that engine's /metrics (docs/install.md, "Other inference engines").
-# llamacpp = llama.cpp (/metrics and /slots, the series axiworker_llamacpp_*), vllm and sglang = their own /metrics, mapped onto
+# llamacpp = llama.cpp (/metrics and /slots, the series axiworker_llamacpp_*), vllm, sglang and trtllm = their own metrics (trtllm:
+# /prometheus/metrics, which trtllm-serve serves only when started with `return_perf_metrics: true` in its extra options file), mapped onto
 # the engine-independent series axiworker_engine_*, generic = only whether the server answers GET /v1/models and how fast.
-# The mapping is written from the engines' documentation and tested on recorded text; it has not been run against a live vLLM or
-# SGLang on the reference machine. default llamacpp
+# The mapping was checked on a live vLLM 0.35.0, SGLang 1.0.0 and TensorRT-LLM 1.3.0 (docs/install.md). default llamacpp
 #ENGINE_KIND=llamacpp
 # Base URL of the engine for the metrics exporter, no path. Only the local machine (127.0.0.1, localhost or [::1]): the metrics unit may
 # not talk to anything else. default http://127.0.0.1:MODEL_PORT

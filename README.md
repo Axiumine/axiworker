@@ -62,7 +62,7 @@ flowchart TD
 | Exporter | [`exporter/`](exporter/) | Writes engine and dispatcher metrics to a node_exporter textfile every 15 s: no extra port, no extra scrape job. |
 | Dashboards | [`grafana/`](grafana/) | Three dashboards (JSON in [`grafana/dashboards/`](grafana/dashboards/), import forms in [`grafana/dashboards/library/`](grafana/dashboards/library/)) and their generators, a clean-room test, deploy script. |
 | Alerts | [`prometheus/`](prometheus/), [`docs/alerts.md`](docs/alerts.md) | Seven alert rules with promtool tests, and a page that explains each one. |
-| Docs | [`docs/`](docs/) | Install, runbook, alerts, [the prompt for your CLAUDE.md](docs/claude-md.md), [benchmarks](docs/benchmarks/), audit log, quality gates, grafana.com publishing. |
+| Docs | [`docs/`](docs/) | Install, runbook, alerts, [the prompt for your CLAUDE.md](docs/install.md#8-connect-your-agent-claude-code-shown) and [its variants](docs/claude-md.md), [benchmarks](docs/benchmarks/), audit log, quality gates, grafana.com publishing. |
 
 ## Command line first, MCP as the alternative
 
@@ -91,7 +91,7 @@ Why the command line is the default:
 - **One permission rule.** `Bash(axiworker:*)` in the agent's settings instead of a prompt or an allow entry per MCP tool.
 - **Easy to debug.** Run the exact command in a terminal and see the answer, the same text the agent saw.
 
-Install: copy `mcp/` to a folder, link `axiworker-cli.cjs` as `axiworker` on your `PATH`, and use the prompt block in [docs/claude-md.md](docs/claude-md.md): one block for the command line only, plus the few lines to change for "command line with MCP as the fallback" or "MCP only". Details: [mcp/README.md](mcp/README.md).
+Set up: after the `npm install` above, allow `Bash(axiworker:*)` in your agent's settings and put the prompt block of [docs/install.md, step 8](docs/install.md#8-connect-your-agent-claude-code-shown) in your `CLAUDE.md`. The few lines to change for "command line with MCP as the fallback", "MCP only" or a yes/no gating tool such as Jev are in [docs/claude-md.md](docs/claude-md.md). Details: [mcp/README.md](mcp/README.md).
 
 ## Supported inference engines and models
 
@@ -100,12 +100,13 @@ The dispatcher speaks the OpenAI chat-completions API, so any engine that offers
 | Engine | Tested version | Status |
 |---|---|---|
 | [llama.cpp](https://github.com/ggml-org/llama.cpp), also the [PrismML build](https://github.com/PrismML-Eng/llama.cpp) for 1-bit and ternary models | PrismML builds 12303 and 12335 | Reference engine: installer and systemd unit, slots (`MODEL_PARALLEL` = `llama-server -np`), all metrics, per-request speeds, dashboard "Axiworker", all alerts, benchmarks. |
-| [vLLM](https://github.com/vllm-project/vllm) | 0.35.0 | Metrics through the exporter (`ENGINE_KIND=vllm`), dashboard "Axiworker (other engines)", benchmarks in attach mode. You start the engine yourself. No per-request speed panels, no slow-decode alert. |
+| [vLLM](https://github.com/vllm-project/vllm) | 0.35.0 | Metrics through the exporter (`ENGINE_KIND=vllm`), dashboard "Axiworker (other engines)", benchmarks in attach mode. The dispatcher in front of it was tested (`parallel` 1 and 4). You start the engine yourself. No per-request speed panels, no slow-decode alert. |
 | [SGLang](https://github.com/sgl-project/sglang) | 1.0.0 | Same as vLLM (`ENGINE_KIND=sglang`; start it with `--enable-metrics`). |
+| [bitnet.cpp](https://github.com/microsoft/BitNet) (Microsoft's llama.cpp fork for 1.58-bit models) | build 9918 (390c30775) | Benchmarks only, on the CPU (`slot_bench.py --cpu`, `quality_bench.py`): about 0.36 yes/no checks per second with 8 threads of a Ryzen 9 9950X3D. Not run behind the queue, and not supported by the installer, which starts llama.cpp on the GPU. The model tested, BitNet b1.58 2B4T, scores too low to use ([known issues](docs/known-issues.md)). |
 | Any OpenAI-compatible server | - | `ENGINE_KIND=generic`: queue, dispatcher metrics and an up/down probe only. |
-| TensorRT-LLM | - | Not tested: its metric names are not verified. |
+| [TensorRT-LLM](https://github.com/NVIDIA/TensorRT-LLM) | 1.3.0 (NGC container, `trtllm-serve`) | Metrics through the exporter (`ENGINE_KIND=trtllm`; start the server with `return_perf_metrics: true` in its extra options file): token counters and end-to-end latency only, no running, waiting or KV cache series. The dispatcher in front of it was tested. Benchmarks in attach mode: Qwen3-4B-Instruct-2507 in BF16, [page](docs/benchmarks/qwen3-4b-instruct-2507/rtx-pro-4000-blackwell.md#bf16-tensorrt-llm). |
 
-Models with a measured result (one page per model, GPU, quantization and engine in [docs/benchmarks](docs/benchmarks/)): [Bonsai-8B](docs/benchmarks/bonsai-8b/README.md) (Q1_0), [Ternary-Bonsai-8B](docs/benchmarks/ternary-bonsai-8b/README.md), [2-4B](docs/benchmarks/ternary-bonsai-2-4b/README.md) and [2-9B](docs/benchmarks/ternary-bonsai-2-9b/README.md) (PQ2_0), [2.5-27B](docs/benchmarks/ternary-bonsai-2-5-27b/README.md) (Q2_0) and [Qwen3-4B-Instruct-2507](docs/benchmarks/qwen3-4b-instruct-2507/README.md) (BF16 on vLLM and SGLang, F16 on llama.cpp). Other models work the same way; the benchmark script measures yours. The ternary models need the PrismML build 12335 or newer; `Ternary-Bonsai-8B-Q2_0.gguf` does not load on either build tested, its `PQ2_0` file does.
+Models with a measured result (one page per model, GPU, quantization and engine in [docs/benchmarks](docs/benchmarks/)): [Bonsai-8B](docs/benchmarks/bonsai-8b/README.md) (Q1_0), [Ternary-Bonsai-8B](docs/benchmarks/ternary-bonsai-8b/README.md), [2-4B](docs/benchmarks/ternary-bonsai-2-4b/README.md) and [2-9B](docs/benchmarks/ternary-bonsai-2-9b/README.md) (PQ2_0), [2.5-27B](docs/benchmarks/ternary-bonsai-2-5-27b/README.md) (Q2_0) [Qwen3-4B-Instruct-2507](docs/benchmarks/qwen3-4b-instruct-2507/README.md) (BF16 on vLLM and SGLang, F16 on llama.cpp) and [BitNet b1.58 2B4T](docs/benchmarks/bitnet-b1-58-2b-4t/README.md) (I2_S, CPU only, bitnet.cpp). Other models work the same way; the benchmark script measures yours. The ternary models need the PrismML build 12335 or newer; `Ternary-Bonsai-8B-Q2_0.gguf` does not load on either build tested, its `PQ2_0` file does.
 
 ## Benchmarks
 
@@ -139,7 +140,7 @@ Slots are optional (`MODEL_PARALLEL`, default 1): they help long answers a littl
 
 ### Help us fill the table
 
-Every number above comes from one machine. **Your GPU, your model or your engine would make this table useful for everyone**, and it takes about 10 minutes of a quiet machine. We most want: other NVIDIA cards (RTX 3090, 4090, 5090, laptop GPUs, data-center cards), other quantizations of the models above, and vLLM, SGLang or other engines on any model they can run.
+Every number above comes from one machine. **Your GPU, your model or your engine would make this table useful for everyone**, and the speed tests take about half an hour of a quiet machine (three runs of about 10 minutes for a model of 8B or less; a 27B model takes about four times longer). The optional quality runs come on top: two runs of 8 to 13 minutes each for a model of 4B to 9B on the reference GPU, two of 31 minutes for the 27B, and 65 to 90 minutes per run on a CPU. We most want: other NVIDIA cards (RTX 3090, 4090, 5090, laptop GPUs, data-center cards), other quantizations of the models above, and vLLM, SGLang or other engines on any model they can run.
 
 Send it as a pull request, with these rules (the full steps are in [docs/benchmarks](docs/benchmarks/README.md#send-your-result)):
 

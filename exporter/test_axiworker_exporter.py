@@ -13,6 +13,7 @@ The exporter is run as a real subprocess against fake llama.cpp and dispatcher H
 The single `promtool check metrics` assertion is skipped when /usr/local/bin/promtool is absent.
 The vLLM and SGLang tests come in two kinds:
 - testdata/vllm_metrics_live.txt and sglang_metrics_live.txt: CAPTURED from a live vLLM 0.35.0 and SGLang 1.0.0 (2026-12-09, under load, not edited);
+- testdata/trtllm_metrics_live.txt: CAPTURED from a live TensorRT-LLM 1.3.0 (trtllm-serve, container, 2026-12-11, taken 1.5 s into a load of ten requests, not edited);
 - testdata/*_constructed.txt: text written from the documented names with several engine indexes / ranks, only to test the
   summing across them (one GPU cannot produce that). They are not captures.
 """
@@ -50,6 +51,7 @@ def read_testdata(name):
 VLLM_BODY = read_testdata("vllm_metrics_constructed.txt")
 VLLM_LIVE = read_testdata("vllm_metrics_live.txt")
 SGLANG_LIVE = read_testdata("sglang_metrics_live.txt")
+TRTLLM_LIVE = read_testdata("trtllm_metrics_live.txt")
 SGLANG_BODY = read_testdata("sglang_metrics_constructed.txt")
 LEGACY_OUTPUT = read_testdata("llamacpp_legacy_output.prom")
 DISPATCHER_BODY = read_testdata("dispatcher_metrics_sample.txt")
@@ -639,6 +641,30 @@ class TestEngineAdapters(ExporterCase):
         self.assertEqual(series["axiworker_engine_kv_cache_usage_ratio"], "0.07")
         self.assertEqual(series["axiworker_engine_request_e2e_seconds_count"], "1")
 
+    def test_trtllm_live_capture(self):
+        srv = self.server({"/prometheus/metrics": TRTLLM_LIVE}, key=None)
+        proc = self.run_engine("trtllm", srv.url)
+        text, series = self.check_output(proc)
+        self.assertEqual(proc.stderr, "")
+        self.assertEqual(series['axiworker_engine_info{engine="trtllm"}'], "1")
+        self.assertEqual(series["axiworker_engine_up"], "1")
+        self.assertEqual(series["axiworker_engine_prompt_tokens_total"], "48")
+        self.assertEqual(series["axiworker_engine_generation_tokens_total"], "77")
+        self.assertEqual(series["axiworker_engine_request_e2e_seconds_count"], "2")
+        self.assertAlmostEqual(float(series["axiworker_engine_request_e2e_seconds_sum"]), 1.4558, places=3)
+        # TensorRT-LLM 1.3.0 has no running, waiting or KV cache gauge: the series are left out, never made up
+        for name in ("requests_running", "requests_waiting", "kv_cache_usage_ratio"):
+            self.assertNotIn("axiworker_engine_" + name, series)
+        self.assertNotIn("trtllm", text.replace('engine="trtllm"', ""))
+        self.assertEqual(srv.requests, [("/prometheus/metrics", None)])   # not /metrics: that is a JSON list there
+
+    def test_trtllm_a_body_of_another_engine_is_refused(self):
+        srv = self.server({"/prometheus/metrics": VLLM_BODY}, key=None)
+        proc = self.run_engine("trtllm", srv.url)
+        _text, series = self.check_output(proc)
+        self.assertEqual(series['axiworker_scrape_success{target="engine"}'], "0")
+        self.assertEqual(series["axiworker_engine_up"], "0")
+
     def test_vllm_key_is_sent_as_bearer(self):
         srv = self.server({"/metrics": VLLM_BODY}, key=LLAMA_KEY)
         proc = self.run_engine("vllm", srv.url, key_file=self.llama_key_file)
@@ -773,10 +799,10 @@ class TestAdapterUnits(unittest.TestCase):
         cls.mod = load_module()
 
     def test_registry_and_defaults(self):
-        self.assertEqual(sorted(self.mod.ENGINE_ADAPTERS), ["generic", "llamacpp", "sglang", "vllm"])
+        self.assertEqual(sorted(self.mod.ENGINE_ADAPTERS), ["generic", "llamacpp", "sglang", "trtllm", "vllm"])
         self.assertEqual(self.mod.DEFAULT_ENGINE, "llamacpp")
         self.assertTrue(self.mod.ENGINE_ADAPTERS["llamacpp"].key_required)
-        for name in ("vllm", "sglang", "generic"):
+        for name in ("vllm", "sglang", "trtllm", "generic"):
             self.assertFalse(self.mod.ENGINE_ADAPTERS[name].key_required)
 
     def test_every_mapped_key_is_a_normalized_series(self):

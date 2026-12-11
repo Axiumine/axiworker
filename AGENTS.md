@@ -7,7 +7,7 @@ A local small-LLM worker for coding agents: MCP client (`mcp/`), queue (`dispatc
 
 ```mermaid
 flowchart LR
-    F["feature branch<br/>from dev"] -->|"pull request,<br/>10 required checks, signed commits"| DEV["dev"]
+    F["feature branch<br/>from dev"] -->|"pull request,<br/>12 required checks, signed commits"| DEV["dev"]
     DEV -->|"promotion PR<br/>(owner says when)"| ST["staging<br/>tested on its own instance"]
     ST -->|"promotion PR"| MAIN["main<br/>the live setup runs it"]
     MAIN -->|"tag vX.Y.Z"| REL["release"]
@@ -38,6 +38,7 @@ flowchart LR
 - Dispatcher: `python3 -I -m unittest discover -s dispatcher/tests` (PostgreSQL tests use a throwaway local server).
 - Quality benchmark (`dispatcher/tools/quality_bench.py`, its dataset and its pages; part of the dispatcher tests, no GPU): `python3 -I -m unittest discover -s dispatcher/tests -p test_quality_bench.py`. The datasets `dispatcher/tools/quality_data/v1` and `v2` are frozen: a changed item is a new version, never an edit.
 - Exporter: `python3 -I exporter/test_axiworker_exporter.py`.
+- The queue in front of a real engine you started (vLLM, SGLang, TensorRT-LLM, ...): `python3 -I dispatcher/tools/engine_check.py` (usage in its header; its own test, `test_engine_check.py`, uses a stand-in engine and is part of the dispatcher tests).
 - Client (library and MCP server): `node mcp/test.cjs`; command line: `node mcp/test-cli.cjs`.
 - Prometheus: `promtool check rules prometheus/rules/axiworker.yml` and `promtool test rules prometheus/test/axiworker.test.yml`.
 - Dashboards: regenerate with the scripts in `grafana/` and check the JSON is unchanged; every PromQL expression must pass promtool.
@@ -46,4 +47,5 @@ flowchart LR
 - Dashboards: `python3 -I grafana/tools/validate_dashboards.py [--sql]` (`--sql` needs `initdb` and `psql`).
 - Grafana deploy script: `bash grafana/deploy/test-deploy.sh` (no root). Clean-room import test of the library dashboards: `python3 -I grafana/library/cleanroom/cleanroom.py` (needs Docker; not in CI).
 - Secrets and quality gate: `python3 -I -m unittest discover -s scripts/tests`.
+- CI skips the heavy jobs for a pull request that changes only Markdown files outside `mcp/` (`scripts/changed_files.py`, job "Changed files"); pushes and schedules run everything. Skip through a job `if`, never through `paths-ignore`: a workflow that never starts leaves its required checks pending.
 - Public repository: before every push run the private-reference check (`scripts/check_private_refs.py`, once CI adds it) on the tree and on the commit messages; nothing site-specific is ever committed.

@@ -452,12 +452,13 @@ class EngineAdapter:
     default_url = ""
     key_required = False
     prefix = ""                # every engine metric starts with this (checked: a body without it is not this engine)
+    metrics_path = "/metrics"  # where the engine serves its Prometheus text
     mapping = {}
 
     def scrape(self, base_url, key_file, timeout):
         deadline = time.monotonic() + timeout
         key = read_key(key_file) if key_file else None
-        families = parse_exposition(scrape_text(base_url, "/metrics", key, deadline))
+        families = parse_exposition(scrape_text(base_url, self.metrics_path, key, deadline))
         if not any(s[0].startswith(self.prefix) for fam in families for s in fam.samples):
             raise ParseError("bad body: no %s metrics" % self.prefix)
         return [], map_engine_metrics(families, self.mapping)
@@ -531,6 +532,22 @@ class SglangAdapter(EngineAdapter):
     }
 
 
+class TrtllmAdapter(EngineAdapter):
+    name = "trtllm"
+    default_url = "http://127.0.0.1:8000"
+    prefix = "trtllm_"
+    metrics_path = "/prometheus/metrics"
+    # Names from a live TensorRT-LLM 1.3.0 (trtllm-serve, PyTorch backend, started with `return_perf_metrics: true` in the extra options
+    # file, which is what mounts this route; checked 2026-12-11, testdata/trtllm_metrics_live.txt). 1.3.0 exposes counters and histograms
+    # only: no running, waiting or KV cache gauge, so those three normalized series stay empty. The token counters exist since 1.3.0
+    # (1.1 and 1.2 have the histograms only). The route is /prometheus/metrics; /metrics of trtllm-serve is a JSON list of iteration stats.
+    mapping = {
+        "prompt_tokens": ("trtllm_prompt_tokens_total", "sum"),
+        "generation_tokens": ("trtllm_generation_tokens_total", "sum"),
+        "e2e": ("trtllm_e2e_request_latency_seconds", "sum"),
+    }
+
+
 class GenericAdapter(EngineAdapter):
     """Any OpenAI-compatible server: no engine series, only up and the latency of one GET (default /v1/models)."""
 
@@ -546,7 +563,7 @@ class GenericAdapter(EngineAdapter):
         return [], {"probe_seconds": time.monotonic() - started}
 
 
-ENGINE_ADAPTERS = {a.name: a() for a in (LlamaCppAdapter, VllmAdapter, SglangAdapter, GenericAdapter)}
+ENGINE_ADAPTERS = {a.name: a() for a in (LlamaCppAdapter, VllmAdapter, SglangAdapter, TrtllmAdapter, GenericAdapter)}
 DEFAULT_ENGINE = "llamacpp"
 
 

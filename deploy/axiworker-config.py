@@ -32,7 +32,7 @@ COND_RE = re.compile(r"^@@(?:IF ([A-Z][A-Z0-9_]*)|(ELSE)|(END))@@\s*$")
 
 # name: (default, kind, description). default None = required; a callable default is derived from the other values.
 # Order is the order of axiworker.conf.example.
-ENGINE_KINDS = ("llamacpp", "vllm", "sglang", "generic")   # the adapters of exporter/axiworker_exporter.py
+ENGINE_KINDS = ("llamacpp", "vllm", "sglang", "trtllm", "generic")   # the adapters of exporter/axiworker_exporter.py
 NOT_USED = "/not-used"   # MODEL_FILE and ENGINE_BIN of an ENGINE_KIND other than llamacpp: only the gpu step reads them, and that step is llama.cpp only
 KEYS = [
     ("MODEL_FILE", None, "path", "GGUF model file (llama.cpp only)"),

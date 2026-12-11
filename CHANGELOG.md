@@ -3,6 +3,17 @@
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+### Added
+- Benchmark of TensorRT-LLM 1.3.0 (NVIDIA's container, `trtllm-serve`, attach mode) on Qwen3-4B-Instruct-2507 in BF16, RTX PRO 4000 Blackwell, with its own row in the benchmark pages: 3.65 yes/no checks per second and 1.22 summaries per second with 8 clients (vLLM 3.93 and 1.31, SGLang 3.85 and 0.54), 227 answer tokens per second for summaries. `dispatcher/tools/engine_check.py` passed on vLLM, SGLang and TensorRT-LLM with `parallel` 1 and 4.
+- TensorRT-LLM: `ENGINE_KIND=trtllm` (installer and exporter). The exporter reads `/prometheus/metrics` of `trtllm-serve` (it exists only when the server starts with `return_perf_metrics: true`): `axiworker_engine_prompt_tokens_total`, `_generation_tokens_total` and `axiworker_engine_request_e2e_seconds`; TensorRT-LLM 1.3.0 has no running, waiting or KV cache series, so those panels of "Axiworker (other engines)" stay empty. Names checked on a live 1.3.0 (`exporter/testdata/trtllm_metrics_live.txt`).
+
+- `dispatcher/tools/engine_check.py`: runs the real dispatcher in front of an engine you started and checks the limit (`parallel`), that every request is answered, fairness between clients, the health probe and the token counters; exit 1 when a check fails.
+
+### Changed
+- Verification of the other engines (2026-12-11), written in `docs/install.md`: the dispatcher was run in front of vLLM 0.35.0, SGLang 1.0.0 and TensorRT-LLM 1.3.0 with `parallel` 1 and 4 (limit, fairness, token counters hold), and the metric names the exporter reads were checked in the source of ten vLLM and eight SGLang releases.
+- Install guide: step 8 now installs the `axiworker` command from npm, allows `Bash(axiworker:*)` and holds the prompt block for your `CLAUDE.md` (it was a separate page that the install steps never mentioned). `docs/claude-md.md` keeps the changes for MCP as the fallback, MCP only and Jev; the README points to both.
+- README: bitnet.cpp is in the table of inference engines (benchmarks only, on the CPU; the installer does not support it) and BitNet b1.58 2B4T in the list of models with a result. The time to run the benchmarks is stated per part: the three speed tests take about half an hour for a model of 8B or less, the two quality runs 8 to 13 minutes each on the reference GPU for 4B to 9B models, 31 minutes for the 27B, 65 to 90 minutes on a CPU.
+- CI: a pull request that changes only Markdown files (outside `mcp/`) skips the heavy jobs. The new required checks "Changed files" and "Changed files (CodeQL)" decide, and the first also checks the generated benchmark pages; "Private references scan" always runs.
 
 ## 0.4.0 - 2026-12-11
 ### Changed

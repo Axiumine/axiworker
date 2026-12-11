@@ -76,7 +76,7 @@ check "the dispatcher and metrics steps are still planned" bash -c "grep -q '^==
 rm -f "$T/engine.key"
 bash "$INSTALL" --dry-run --config "$T/vllm.conf" > "$T/vllm-nokey.txt" 2>&1 || true
 check "without ENGINE_KEY_FILE a non-llama.cpp install says to create it" grep -q 'ENGINE_KIND=vllm: ENGINE_KEY_FILE' "$T/vllm-nokey.txt"
-check_not "an unknown ENGINE_KIND is refused" bash -c "{ cat '$T/axiworker.conf'; echo ENGINE_KIND=trtllm; } > '$T/badkind.conf'; bash '$INSTALL' --dry-run --config '$T/badkind.conf'"
+check_not "an unknown ENGINE_KIND is refused" bash -c "{ cat '$T/axiworker.conf'; echo ENGINE_KIND=tgi; } > '$T/badkind.conf'; bash '$INSTALL' --dry-run --config '$T/badkind.conf'"
 
 echo "dry run"
 if bash "$INSTALL" --dry-run --config "$T/axiworker.conf" > "$T/dry.txt" 2>&1; then ok "--dry-run exits 0 as a normal user"; else bad "--dry-run exits 0 as a normal user"; fi

@@ -1,7 +1,7 @@
 # Install Axiworker on a clean machine
 
 This installs the model (llama.cpp on the GPU), the queue in front of it (the dispatcher), the metrics exporter and, on the client side,
-the MCP server that agent sessions use (Claude Code is the reference client). Everything that differs from machine to machine (model file, engine binary, key files,
+the `axiworker` command that agent sessions use (or the MCP server; Claude Code is the reference client). Everything that differs from machine to machine (model file, engine binary, key files,
 ports, users, folders, GPU) is in one file, `/etc/axiworker/axiworker.conf`; the installer renders the systemd units from templates
 and changes nothing else. Plan for about 30 minutes, most of it building llama.cpp.
 
@@ -15,7 +15,7 @@ and changes nothing else. Plan for about 30 minutes, most of it building llama.c
 | A GGUF model file | Any model llama.cpp can load. The setup measured in `docs/runbook.md` runs Bonsai-8B in the 1-bit `Q1_0` format with PrismML's llama.cpp build b12303; that quantization needs a build that supports it. |
 | `python3` | The system `/usr/bin/python3` (Debian and Ubuntu: `apt install python3`; the dispatcher itself needs only the standard library). The dispatcher and the installer use it; a Python from a version manager does not work for the units. |
 | `curl`, `useradd`, `getent` | Normally already there. |
-| Node.js | Only on the machines where the agent runs (the MCP client). A current LTS release. |
+| Node.js | Only on the machines where the agent runs (the client). A current LTS release. |
 | node_exporter with the textfile collector | Only for metrics. Start it with `--collector.textfile.directory=<dir>` and give the same folder as `TEXTFILE_DIR`. Without node_exporter, install with `--skip-metrics`. |
 
 Ports 8090 (queue) and 8091 (model) are used on `127.0.0.1` only; change them with `QUEUE_PORT` and `MODEL_PORT` if they are taken.
@@ -112,7 +112,7 @@ flowchart TD
     GPU -->|"probe fails or speed below MIN_DECODE_TPS"| RB["Roll back everything<br/>GPU RULE NOT MET"]
     GPU -->|ok| DISP["2. dispatcher: users, keys, modules,<br/>kept config.json, one request through the queue"]
     DISP --> MET["3. metrics: exporter and 15 s timer,<br/>textfile reports the model as up"]
-    MET --> CLI["4. clients: point the MCP client at the queue"]
+    MET --> CLI["4. clients: point the client at the queue"]
     CLI --> DONE["Print the backup folder"]
 ```
 
@@ -141,19 +141,48 @@ Use your `MODEL_ALIAS`, `QUEUE_PORT`, `CLIENT_KEY_FILE` and `TEXTFILE_DIR` if yo
 substitution, so it does not appear in the process list. `journalctl -u axiworker-llm -u dispatcher -n 50` shows the logs; they hold
 ids, times and counts, never prompts or answers.
 
-## 8. Connect your agent (MCP client; Claude Code shown)
+## 8. Connect your agent (Claude Code shown)
 
-On each machine where sessions run, as the user who runs them:
+On each machine where sessions run, as the user who runs them, three small steps.
+
+**1. The command** (Node.js 18 or newer):
 
 ```
-install -d ~/.claude/hooks/axiworker
-cp -a mcp/. ~/.claude/hooks/axiworker/
-claude mcp add --scope user axiworker -- "$(command -v node)" "$HOME/.claude/hooks/axiworker/axiworker-mcp.cjs"
+npm install -g @axiumine/axiworker
+axiworker status          # "reachable": true
 ```
 
-Settings (URL, key file, extra allowed folders, folders that are never read) go in `~/.config/axiworker/config.json`; the
-installer already wrote `url`. `mcp/README.md` lists every key and the `AXIWORKER_*` variables. New sessions pick it up after a
-restart; sessions that were open before keep calling their old URL. Optional: the reminder hook, see `mcp/README.md`.
+The package is signed with npm provenance (`npm audit signatures`). Settings (URL, key file, extra allowed folders, folders that are never read) go in
+`~/.config/axiworker/config.json`; the installer already wrote `url`. `mcp/README.md` lists every key and the `AXIWORKER_*` variables.
+
+**2. The permission.** Allow the command once, instead of a question for every call: add `Bash(axiworker:*)` to `permissions.allow` in the settings of your agent.
+
+**3. The prompt.** Put this block in the `CLAUDE.md` your agent reads (`~/.claude/CLAUDE.md` for every project, or the CLAUDE.md of one project). Change the
+port (`8090`) and the file roots to yours; nothing in it is a secret. Written in caveman ultra style (short fragments, no filler): the model reads it the same and it costs fewer tokens on every session start.
+
+````markdown
+## Axiworker (small local model): Claude plans, the worker executes
+
+Local 1-bit model (llama.cpp, fair queue 127.0.0.1:8090, few requests at once (default 1), shared by all sessions) = free worker. Use CLI `axiworker` via Bash (`axiworker --help`). Orchestrator-worker: you = plan + judge. Worker = repetitive reading.
+
+- Delegate (when up):
+  - Big input summary (logs, diffs, generated files, test output, many files) → `axiworker summarize --instruction "..." --file PATH`. Raw text stays out of your context.
+  - Narrow checks over many files/diffs/items → write precise yes/no Qs first (1 property each, e.g. "Diff builds SQL by string concat?") → `axiworker checklist --check "Q1" --check "Q2" --file 'GLOB'`.
+  - Labels/triage (PR/commit type, "tests missing?", log severity) → `axiworker classify --label a --label b --instruction "..." --file PATH` (or `--items-file F.json`).
+- Never delegate: reasoning, design, debugging, code changes, security verdicts, final decisions, single item (do it yourself), secrets (worker refuses secret files; never paste secrets).
+- Escalation = yours. Answers = unverified hints, fenced untrusted. Read every `yes`/`unsure` yourself before acting/reporting. `no` = "not flagged", not proof. Before merge gate/final verdict: review flagged items yourself. Partial (`not_processed`, busy) = rest unchecked → do yourself or rerun later.
+- Checks: short, concrete, 1 property, answerable from text alone. Vague ("is code good?") = noise.
+- Readable files: session folder + `roots` in `~/.config/axiworker/config.json`. Else refused → read yourself.
+- Queue classes (lower first): 1 = default, you in a session, someone waits (wait ≤5 min). 2 = CI, hooks, pipelines: `--priority 2` (≤15 min). 3 = bulk/nightly loops over many items: `--priority 3` (≤6 h, yields to 1 and 2). Name each job: `--client-id NAME`. A session needs no flag.
+- Down/busy/slow (exit 1, "Axiworker unavailable"): do task yourself. No retry loop.
+````
+
+New sessions read it when they start; sessions that were open before keep calling their old URL. To check it, ask a new session to "summarize this 5,000-line log"
+(give a path): it should run `axiworker summarize`, and `axiworker status` or the dashboard shows the request arriving.
+
+Other setups are in [claude-md.md](claude-md.md): the few lines to change for **MCP as the fallback** or **MCP only** (register the server with
+`claude mcp add --scope user axiworker -- "$(command -v node)" "$(command -v axiworker-mcp)"`), and the line to add if you also run a yes/no gating tool such as Jev.
+Optional: the reminder hook `axiworker-reminder` (a `UserPromptSubmit` hook with `"timeout": 2`), see `mcp/README.md`.
 
 ## 9. Monitoring (optional)
 
@@ -169,13 +198,13 @@ engine **you run the engine yourself** and the installer only does the queue, th
 
 1. Start the engine on `127.0.0.1:MODEL_PORT` (the dispatcher and the exporter both use that port), with `MODEL_ALIAS`
    as its served model name (the dispatcher passes the model name a client sent on unchanged) and an API key if you want one (SGLang: `--api-key`; SGLang
-   needs `--enable-metrics` for `/metrics`; vLLM serves `/metrics` on its API port). Put the key in `ENGINE_KEY_FILE` (root-only, one
+   needs `--enable-metrics` for `/metrics`; vLLM serves `/metrics` on its API port; TensorRT-LLM's `trtllm-serve` serves `/prometheus/metrics` only when its extra options file (`--extra_llm_api_options`) holds `return_perf_metrics: true`; it comes as NVIDIA's container, which needs the NVIDIA Container Toolkit and the GPU given with `--device nvidia.com/gpu=all`: with Docker 29, `--gpus all` fails with "AMD CDI spec not found", and a CDI spec written for an older driver fails too, the toolkit's `nvidia-cdi-refresh` service keeps it current). Put the key in `ENGINE_KEY_FILE` (root-only, one
    line), or any one line when the engine needs none: the installer creates this file only in the llama.cpp model step.
 2. In `/etc/axiworker/axiworker.conf` set the engine and leave `MODEL_FILE` and `ENGINE_BIN` out (they are llama.cpp only):
 
 ```
 ENGINE_KEY_FILE=/etc/axiworker/engine.key
-ENGINE_KIND=vllm              # llamacpp (default) | vllm | sglang | generic
+ENGINE_KIND=vllm              # llamacpp (default) | vllm | sglang | trtllm | generic
 MODEL_PORT=8000
 #ENGINE_URL=http://127.0.0.1:8000   # default: http://127.0.0.1:MODEL_PORT, a local address only
 ```
@@ -192,29 +221,34 @@ What the exporter writes for every engine (`axiworker_engine_*`; llama.cpp fills
 expose is left out, never made up. `generic` has none of these: only `axiworker_engine_up` and `axiworker_engine_probe_seconds`, the
 time of one `GET /v1/models`.
 
-Metric names the adapters read (checked against these pages on 2026-12-09; the `_total` counters are what `/metrics` shows):
+Metric names the adapters read (checked against these pages and on live engines, see below; the `_total` counters are what the metrics route shows):
 
-| Series | vLLM | SGLang | llama.cpp |
-|---|---|---|---|
-| running | `vllm:num_requests_running` | `sglang:num_running_reqs` | `llamacpp:requests_processing` |
-| waiting | `vllm:num_requests_waiting` | `sglang:num_queue_reqs` | `llamacpp:requests_deferred` |
-| prompt tokens | `vllm:prompt_tokens_total` | `sglang:prompt_tokens_total` | `llamacpp:prompt_tokens_total` |
-| generated tokens | `vllm:generation_tokens_total` | `sglang:generation_tokens_total` | `llamacpp:tokens_predicted_total` |
-| KV cache usage | `vllm:kv_cache_usage_perc` (0 to 1) | `sglang:token_usage` (ratio of the token pool) | not mapped (not in its `/metrics`) |
-| end-to-end latency | `vllm:e2e_request_latency_seconds` (histogram) | `sglang:e2e_request_latency_seconds` (histogram) | none |
+| Series | vLLM | SGLang | TensorRT-LLM | llama.cpp |
+|---|---|---|---|---|
+| running | `vllm:num_requests_running` | `sglang:num_running_reqs` | none in 1.3.0 | `llamacpp:requests_processing` |
+| waiting | `vllm:num_requests_waiting` | `sglang:num_queue_reqs` | none in 1.3.0 | `llamacpp:requests_deferred` |
+| prompt tokens | `vllm:prompt_tokens_total` | `sglang:prompt_tokens_total` | `trtllm_prompt_tokens_total` (since 1.3.0) | `llamacpp:prompt_tokens_total` |
+| generated tokens | `vllm:generation_tokens_total` | `sglang:generation_tokens_total` | `trtllm_generation_tokens_total` (since 1.3.0) | `llamacpp:tokens_predicted_total` |
+| KV cache usage | `vllm:kv_cache_usage_perc` (0 to 1) | `sglang:token_usage` (ratio of the token pool) | none in 1.3.0 | not mapped (not in its `/metrics`) |
+| end-to-end latency | `vllm:e2e_request_latency_seconds` (histogram) | `sglang:e2e_request_latency_seconds` (histogram) | `trtllm_e2e_request_latency_seconds` (histogram) | none |
 
 Sources: vLLM <https://github.com/vllm-project/vllm/blob/main/vllm/v1/metrics/loggers.py> and <https://docs.vllm.ai/en/latest/design/metrics.html>;
 SGLang <https://docs.sglang.io/references/production_metrics.html> and
 <https://docs.nvidia.com/aiperf/latest/server-metrics/ai-perf-server-metrics-reference.md> (meaning of `token_usage`, `num_queue_reqs`,
 `num_running_reqs`); llama.cpp: the recorded `exporter/testdata/llama_metrics_sample.txt`. Counters and histograms with several label
 sets (vLLM engines, SGLang `is_streaming`) are summed; SGLang gauges repeat per rank (`tp_rank`...), so the largest is used.
-TensorRT-LLM is not mapped: its metric names were not verified. To add an engine (or TensorRT-LLM once you have checked its names), add a class
-in `exporter/axiworker_exporter.py` (a mapping of a few names), a recorded sample in `exporter/testdata/` and a test.
+TensorRT-LLM: `trtllm-serve` (PyTorch backend, 1.3.0) exposes counters and histograms only at `/prometheus/metrics`, so the dashboard "Axiworker (other engines)" shows its running, waiting and KV panels empty; its `/metrics` is a JSON list of iteration stats, not Prometheus text, and stayed empty under load. To add an engine, add a class
+in `exporter/axiworker_exporter.py` (a mapping of a few names, and `metrics_path` when it is not `/metrics`), a recorded sample in `exporter/testdata/` and a test.
 
-**What is verified, and what is not.** The metric names were checked against a live vLLM 0.35.0 and a live SGLang 1.0.0 on the reference machine (2026-12-09): `exporter/testdata/vllm_metrics_live.txt` and `sglang_metrics_live.txt` are their `/metrics` output taken under load, not edited, and the tests run the exporter on them. `*_constructed.txt` are written from the documentation with several engine indexes or ranks, only to test the summing; one GPU cannot produce them. TensorRT-LLM was not run. A different engine version may name a metric differently (the series is then missing, and the exporter still works).
+**What is verified, and what is not.** Checked on the reference machine (RTX PRO 4000 Blackwell, Qwen3-4B-Instruct-2507, 2026-12-09 and 2026-12-11):
+
+- **Metric names, live.** `exporter/testdata/vllm_metrics_live.txt` and `sglang_metrics_live.txt` are the metrics of a live vLLM 0.35.0 and SGLang 1.0.0 under load, `trtllm_metrics_live.txt` that of a live TensorRT-LLM 1.3.0 (NGC container, `trtllm-serve`), all not edited; the tests run the exporter on them, and the exporter was also run against the live TensorRT-LLM.
+- **Metric names, other versions (source only).** The names the exporter reads are defined in the source of vLLM 0.10.0 to 0.35.0 (ten releases) and SGLang 0.4.0 to 1.0.0 (eight), read from each tag. In TensorRT-LLM the token counters appear in 1.3.0; 1.1.0 and 1.2.x have the histograms only. That is "defined in the source", not "served live": a different version may still differ.
+- **The dispatcher in front of vLLM, SGLang and TensorRT-LLM** (run it on your engine with `dispatcher/tools/engine_check.py`, which exits 1 when a check fails). With `parallel` 1 and 4 and 31 requests from 8 client ids: every request answered, the engine never held more than `parallel` requests (vLLM and SGLang: their own running gauge, sampled; TensorRT-LLM has none, so its average number of requests inside the engine was 1.0 and 3.45), the client that came late was served before the flood from another client ended, and the dispatcher's token counters equal the engine's `usage` (with TensorRT-LLM's prefix reuse the counted prompt tokens plus the cached ones are the `usage` number).
+- **Not verified.** `*_constructed.txt` are written from the documentation with several engine indexes or ranks, only to test the summing; one GPU cannot produce them. Other engine versions were not run. SGLang needed `ninja` on its PATH and a `libcudart.so` link on the linker path (its kernel compiler) to start here, and vLLM needed a working directory its user can enter; that is the engines' setup, not the queue's.
+
 Also, with another engine: the per-request speed panels of the dispatcher stay empty (the speeds come from llama.cpp's `timings`; the
-dispatcher then counts tokens from `usage` only), the dispatcher's burst and slot logic was only tested against llama.cpp, and the alert
-`AxiworkerSlowDecode` is llama.cpp only (`docs/alerts.md`).
+dispatcher then counts tokens from `usage` only), and the alert `AxiworkerSlowDecode` is llama.cpp only (`docs/alerts.md`).
 
 ## With the audit log (PostgreSQL, optional)
 
