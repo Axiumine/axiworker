@@ -7,6 +7,7 @@
 [![Grafana Dashboard: Axiworker](https://img.shields.io/badge/Grafana-26189-orange?logo=grafana)](https://grafana.com/grafana/dashboards/26189)
 [![Grafana Dashboard: every request](https://img.shields.io/badge/Grafana-26190-orange?logo=grafana)](https://grafana.com/grafana/dashboards/26190)
 [![Grafana Dashboard: other engines](https://img.shields.io/badge/Grafana-26192-orange?logo=grafana)](https://grafana.com/grafana/dashboards/26192)
+[![npm](https://img.shields.io/npm/v/@axiumine/axiworker)](https://www.npmjs.com/package/@axiumine/axiworker)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-2563eb.svg)](LICENSE)
 
 ![The Axiworker dashboard: queue wait, load and problems over five minutes](screenshots/axiworker/1.png)
@@ -15,7 +16,7 @@
 
 [Install](docs/install.md) · [Runbook](docs/runbook.md) · [Alerts](docs/alerts.md) · [Dashboards](#dashboards) · [Audit log](docs/audit.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
 
-> **Status: pre-release** (no tagged version yet). Everything site-specific is configuration: the installer reads `/etc/axiworker/axiworker.conf`, the dashboards take generator options.
+> **Status: early releases (0.x).** Every release is on the [releases page](https://github.com/Axiumine/axiworker/releases) and on npm as `@axiumine/axiworker`; until 1.0, read the [changelog](CHANGELOG.md) before you upgrade. Everything site-specific is configuration: the installer reads `/etc/axiworker/axiworker.conf`, the dashboards take generator options.
 
 ## The idea
 
