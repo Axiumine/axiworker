@@ -1,6 +1,7 @@
 # Axiworker
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Axiumine/axiworker/badge)](https://scorecard.dev/viewer/?uri=github.com/Axiumine/axiworker)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17793/badge)](https://www.bestpractices.dev/projects/17793)
 [![CodeQL](https://github.com/Axiumine/axiworker/actions/workflows/codeql.yml/badge.svg)](https://github.com/Axiumine/axiworker/actions/workflows/codeql.yml)
 [![CI](https://github.com/Axiumine/axiworker/actions/workflows/ci.yml/badge.svg)](https://github.com/Axiumine/axiworker/actions/workflows/ci.yml)
 [![Grafana Dashboard: Axiworker](https://img.shields.io/badge/Grafana-26189-orange?logo=grafana)](https://grafana.com/grafana/dashboards/26189)
