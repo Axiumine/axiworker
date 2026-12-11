@@ -1,0 +1,61 @@
+#!/bin/sh
+#
+# tidy-logs.sh - weekly housekeeping of the application logs under /var/log/portal.
+# Compresses the logs of the last days, removes the compressed ones after
+# 30 days and trims the request traces to the newest 500 files.
+#
+# Careful when changing this: an earlier version ran "rm -rf $LOG_DIR/$SUBDIR"
+# with SUBDIR unset and emptied the whole log directory. Nothing here removes
+# a directory any more; files are removed one by one.
+
+set -u
+
+LOG_DIR=/var/log/portal
+TRACE_DIR=${LOG_DIR}/traces
+COMPRESS_AFTER_DAYS=2
+REMOVE_AFTER_DAYS=30
+KEEP_TRACES=500
+
+if [ ! -d "$LOG_DIR" ]; then
+  echo "tidy-logs: ${LOG_DIR} does not exist" >&2
+  exit 1
+fi
+
+status=0
+
+# 1. compress plain logs that were not written to for a while
+find "$LOG_DIR" -maxdepth 1 -type f -name '*.log.*' ! -name '*.gz' -mtime "+${COMPRESS_AFTER_DAYS}" |
+while read -r file; do
+  if ! gzip --quiet "$file"; then
+    echo "tidy-logs: could not compress ${file}" >&2
+  fi
+done
+
+# 2. remove compressed logs that are old enough
+removed=$(find "$LOG_DIR" -maxdepth 1 -type f -name '*.gz' -mtime "+${REMOVE_AFTER_DAYS}" -print -delete | wc -l)
+echo "tidy-logs: ${removed} compressed log(s) removed"
+
+# 3. keep only the newest traces
+if [ -d "$TRACE_DIR" ]; then
+  listing=$(mktemp) || exit 1
+  trap 'rm -f "$listing"' EXIT
+  ls -1t "$TRACE_DIR" > "$listing"
+  total=$(wc -l < "$listing")
+  if [ "$total" -gt "$KEEP_TRACES" ]; then
+    tail -n "+$((KEEP_TRACES + 1))" "$listing" | while read -r name; do
+      rm -f "${TRACE_DIR}/${name}"
+    done
+    echo "tidy-logs: $((total - KEEP_TRACES)) trace file(s) removed, ${KEEP_TRACES} kept"
+  else
+    echo "tidy-logs: ${total} trace file(s), nothing to trim"
+  fi
+fi
+
+# 4. warn when the directory is still large
+used_mb=$(du -sm "$LOG_DIR" | cut -f1)
+if [ "$used_mb" -gt 2048 ]; then
+  echo "tidy-logs: ${LOG_DIR} still holds ${used_mb} MB" >&2
+  status=1
+fi
+
+exit "$status"

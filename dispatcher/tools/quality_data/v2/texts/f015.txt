@@ -1,0 +1,35 @@
+# Report exporter: renders the monthly PDF reports from the warehouse.
+# Base images are pinned by version; never track the latest tag here, the
+# font metrics changed between two minor releases once and broke every layout.
+FROM python:3.12.7-slim-bookworm AS build
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential libpango1.0-dev \
+ && apt-get clean
+
+WORKDIR /app
+COPY . /app
+RUN pip wheel --wheel-dir /wheels .
+
+FROM python:3.12.7-slim-bookworm
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core \
+ && apt-get clean \
+ && useradd --system --create-home --uid 10020 report
+
+COPY --from=build /wheels /wheels
+RUN pip install --no-index --find-links /wheels report-exporter
+
+ENV REPORT_OUTPUT_DIR=/var/lib/report/out \
+    REPORT_TEMPLATE_DIR=/usr/local/share/report/templates \
+    REPORT_LOCALE=en_GB
+COPY templates/ /usr/local/share/report/templates/
+
+VOLUME ["/var/lib/report/out"]
+USER report
+ENTRYPOINT ["report-exporter"]
+CMD ["--month", "previous", "--format", "pdf"]

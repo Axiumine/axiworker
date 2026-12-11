@@ -1,0 +1,49 @@
+async function handle0(msg) {
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;   // null, numbers, strings, batches: ignored, never a crash
+  const { id, method } = msg; const params = msg.params && typeof msg.params === 'object' ? msg.params : {};
+  const isReq = id !== undefined && id !== null && (typeof id === 'string' || typeof id === 'number');
+  try {
+    if (method === 'notifications/cancelled') { const c = calls.get(String(params.requestId)); if (c) c.cancel(); return; }
+    if (method === 'initialize') return send({ jsonrpc: '2.0', id, result: { protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'axiworker', version: '0.2.0' }, instructions: INSTRUCTIONS } });
+    if (method === 'ping') return isReq && send({ jsonrpc: '2.0', id, result: {} });
+    if (method === 'tools/list') return send({ jsonrpc: '2.0', id, result: { tools: TOOLS } });
+    if (method === 'tools/call') {
+      const h = typeof params.name === 'string' && Object.prototype.hasOwnProperty.call(HANDLERS, params.name) ? HANDLERS[params.name] : null;
+      if (!h) return send({ jsonrpc: '2.0', id, error: { code: -32602, message: 'unknown tool' } });
+      const call = L.makeCall(); if (isReq) calls.set(String(id), call);
+      let r;
+      try { r = await h(params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments) ? params.arguments : {}, ctx, call); }
+      catch (e) { r = { isError: true, text: `${params.name} internal error: ${String(e && e.message).slice(0, 120)}. Do the task yourself.` }; }
+      finally { if (isReq) calls.delete(String(id)); }
+      if (call.cancelled) return;   // a cancelled request gets no answer
+      return send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: cutOutput(String(r.text)) }], isError: !!r.isError } });
+    }
+    if (isReq) return send({ jsonrpc: '2.0', id, error: { code: -32601, message: 'method not found' } });
+  } catch (e) { if (isReq) send({ jsonrpc: '2.0', id, error: { code: -32603, message: 'internal error' } }); }
+}
+
+// stdin: newline-delimited JSON, one line at most LINE_MAX characters (longer lines are dropped, with an error when the id can be seen).
+const { StringDecoder } = require('string_decoder');
+const dec = new StringDecoder('utf8'); let buf = '', dropping = false, head = '';
+function onLine(line) { if (!line.trim()) return; let m; try { m = JSON.parse(line); } catch { return; } handle(m); }
+function dropped() {
+  log(`dropped an input line over ${LINE_MAX} characters`);
+  const m = head.match(/"id"\s*:\s*(\d+|"[^"]{0,64}")/); if (m) { try { send({ jsonrpc: '2.0', id: JSON.parse(m[1]), error: { code: -32600, message: 'request too large' } }); } catch {} }
+}
+process.stdin.on('data', (chunk) => {
+  let s = dec.write(chunk);
+  while (s.length) {
+    const nl = s.indexOf('\n');
+    const piece = nl < 0 ? s : s.slice(0, nl); s = nl < 0 ? '' : s.slice(nl + 1);
+    if (!dropping) { if (!buf) head = piece.slice(0, 600); buf += piece; if (buf.length > LINE_MAX) { buf = ''; dropping = true; dropped(); } }
+    if (nl >= 0) { if (!dropping) onLine(buf); buf = ''; dropping = false; }
+  }
+});
+const shortId = (text) => require('crypto').createHash('md5').update(String(text)).digest('hex').slice(0, 12);   // a short name for a request in the log
+let closing = false;
+function shutdown() {   // session closed: free the slot at once, then leave
+  if (closing) return; closing = true;
+  for (const c of calls.values()) c.cancel();
+  const t0 = Date.now(); const iv = setInterval(() => { if (inflight === 0 || Date.now() - t0 > 2000) { clearInterval(iv); ctx.close(); process.exit(0); } }, 25);
+}
+process.stdin.on('end', shutdown); process.stdin.on('close', shutdown);

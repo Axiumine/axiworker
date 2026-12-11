@@ -1,0 +1,71 @@
+render
+  ok   --render-to writes the five files
+  ok   no @PLACEHOLDER@ is left in the rendered files
+  ok   ports and names from the config reach the units
+  ok   the rendered dispatcher config is JSON
+  ok   the dispatcher accepts the rendered config
+  ok   systemd-analyze finds no syntax problem in the units
+  ok   the rendered files hold no private reference
+  ok   the default renders one slot: -c 16384 -np 1, and the dispatcher gets parallel 1
+  ok   MODEL_PARALLEL=4 renders -c 32768 -np 4 (the context is per slot) and parallel 4 in the dispatcher config
+  ok   the dispatcher accepts the config rendered with parallel 4
+  ok   MODEL_PARALLEL=17 is refused
+  ok   the installer help says MODEL_PARALLEL also needs the gpu step
+  ok   the metrics unit reads the llama.cpp engine by default
+another engine: only the queue and the metrics apply
+  ok   ENGINE_KIND=vllm needs neither MODEL_FILE nor ENGINE_BIN (render works)
+  ok   the metrics unit gets --engine vllm and the URL of MODEL_PORT
+  ok   no @PLACEHOLDER@ is left in the vllm files
+  ok   the dry run skips the gpu step by itself and says why
+  ok   and plans no model unit
+  ok   the dispatcher and metrics steps are still planned
+  ok   without ENGINE_KEY_FILE a non-llama.cpp install says to create it
+  ok   an unknown ENGINE_KIND is refused
+dry run
+  ok   --dry-run exits 0 as a normal user
+  ok   the dry run lists the steps
+  ok   the dry run says nothing was changed
+  ok   the dry run lists every dispatcher module (timings.py too)
+  ok   the dry run created no backup folder
+  ok   the dry run created no key file
+  ok   the dry run printed no key value
+  ok   with every step skipped the dry run plans no change
+an existing dispatcher config is kept; the audit variant
+  ok   an existing config.json is kept
+  ok   the dry run plans no write of config.json
+  ok   --update-limits keeps the config and writes only its limits
+  ok   --update-limits backs the old config up
+  ok   --update-limits sets queues.LIGHT.parallel from MODEL_PARALLEL
+  ok   --update-limits with --skip-gpu says the model unit is not touched
+  ok   without --update-limits the limits stay as they are
+  ok   --replace-config backs the old config up
+  ok   --replace-config writes the rendered config
+  ok   a kept config with audit on and AUDIT=no is a problem (the unit would lack the credentials)
+  ok   with AUDIT=yes the same kept config is no problem
+an older layout: the kept config names other credential files
+  ok   a kept config that reads server-ca.crt, with the default db-ca.crt, is a problem
+  ok   the matching password name is no problem
+  ok   with AUDIT_CA_FILE on that file the kept config is no problem
+  ok   the unit hands the CA over under the name the kept config reads
+  ok   AUDIT=yes renders the credentials and the database address into the unit
+  ok   the dispatcher accepts the rendered audit config
+  ok   AUDIT=no renders no database credentials
+  ok   AUDIT=yes without AUDIT_HOST is refused
+a dry run as a normal user cannot see a root-only config folder
+  ok   it says so instead of listing missing audit files
+  ok   and it reports no missing audit file
+config errors stop before any change
+  ok   an unknown key is refused
+  ok   a missing required key is refused
+  ok   a port out of range is refused
+  ok   a missing config file is refused
+  ok   an unknown option is refused
+rollback
+  ok   --rollback of a folder that does not exist fails
+  ok   rollback listing exits 0
+  ok   rollback restores the old unit
+  ok   rollback stops and removes a unit the install created
+  ok   rollback restarts a unit that existed before
+
+installer tests: 60 passed, 0 failed
+exit 0

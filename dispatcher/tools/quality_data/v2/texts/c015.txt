@@ -1,0 +1,118 @@
+//! Storage of the task lists (SQLite through rusqlite).
+
+use rusqlite::{params, Connection, OptionalExtension, Result};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TodoItem {
+    pub id: i64,
+    pub list_id: i64,
+    pub title: String,
+    pub done: bool,
+    pub position: i64,
+}
+
+pub struct Store {
+    conn: Connection,
+}
+
+impl Store {
+    pub fn open(path: &str) -> Result<Store> {
+        let conn = Connection::open(path)?;
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "foreign_keys", "ON")?;
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS lists (
+                 id    INTEGER PRIMARY KEY,
+                 name  TEXT NOT NULL UNIQUE
+             );
+             CREATE TABLE IF NOT EXISTS todo_items (
+                 id        INTEGER PRIMARY KEY,
+                 list_id   INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+                 title     TEXT NOT NULL,
+                 done      INTEGER NOT NULL DEFAULT 0,
+                 position  INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS todo_items_by_list ON todo_items (list_id, position);",
+        )?;
+        Ok(Store { conn })
+    }
+
+    /// The id of the list with this name; the list is made when it is new.
+    pub fn list_id(&self, name: &str) -> Result<i64> {
+        self.conn.execute("INSERT OR IGNORE INTO lists (name) VALUES (?1)", params![name])?;
+        self.conn.query_row("SELECT id FROM lists WHERE name = ?1", params![name], |row| row.get(0))
+    }
+
+    /// Adds an item at the end of its list.
+    pub fn add(&self, list_id: i64, title: &str) -> Result<TodoItem> {
+        let last: Option<i64> = self
+            .conn
+            .query_row("SELECT MAX(position) FROM todo_items WHERE list_id = ?1", params![list_id], |row| row.get(0))?;
+        let position = last.unwrap_or(0) + 1;
+        self.conn.execute(
+            "INSERT INTO todo_items (list_id, title, done, position) VALUES (?1, ?2, 0, ?3)",
+            params![list_id, title.trim(), position],
+        )?;
+        Ok(TodoItem { id: self.conn.last_insert_rowid(), list_id, title: title.trim().to_string(), done: false, position })
+    }
+
+    pub fn get(&self, id: i64) -> Result<Option<TodoItem>> {
+        self.conn
+            .query_row("SELECT id, list_id, title, done, position FROM todo_items WHERE id = ?1", params![id], row_to_item)
+            .optional()
+    }
+
+    /// The items of a list in their order; with `open_only`, without the finished ones.
+    pub fn items(&self, list_id: i64, open_only: bool) -> Result<Vec<TodoItem>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, list_id, title, done, position FROM todo_items
+             WHERE list_id = ?1 AND (?2 = 0 OR done = 0)
+             ORDER BY position",
+        )?;
+        let rows = stmt.query_map(params![list_id, open_only], row_to_item)?;
+        rows.collect()
+    }
+
+    /// Marks an item as done or not done. False when there is no such item.
+    pub fn set_done(&self, id: i64, done: bool) -> Result<bool> {
+        let changed = self.conn.execute("UPDATE todo_items SET done = ?2 WHERE id = ?1", params![id, done])?;
+        Ok(changed == 1)
+    }
+
+    /// Titles that hold the text, in any list. `%` and `_` in the text are
+    /// taken literally.
+    pub fn search(&self, text: &str) -> Result<Vec<TodoItem>> {
+        let pattern = format!("%{}%", text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+        let mut stmt = self.conn.prepare(
+            "SELECT id, list_id, title, done, position FROM todo_items
+             WHERE title LIKE ?1 ESCAPE '\\' ORDER BY list_id, position",
+        )?;
+        let rows = stmt.query_map(params![pattern], row_to_item)?;
+        rows.collect()
+    }
+
+    /// How many items of the list are still open.
+    pub fn todo_count(&self, list_id: i64) -> Result<i64> {
+        self.conn.query_row("SELECT COUNT(*) FROM todo_items WHERE list_id = ?1 AND done = 0", params![list_id], |row| row.get(0))
+    }
+
+    /// Removes the finished items of a list and closes the gaps in the order.
+    pub fn purge_done(&mut self, list_id: i64) -> Result<usize> {
+        let tx = self.conn.transaction()?;
+        let removed = tx.execute("DELETE FROM todo_items WHERE list_id = ?1 AND done = 1", params![list_id])?;
+        let ids: Vec<i64> = {
+            let mut stmt = tx.prepare("SELECT id FROM todo_items WHERE list_id = ?1 ORDER BY position")?;
+            let rows = stmt.query_map(params![list_id], |row| row.get(0))?;
+            rows.collect::<Result<Vec<i64>>>()?
+        };
+        for (index, id) in ids.iter().enumerate() {
+            tx.execute("UPDATE todo_items SET position = ?2 WHERE id = ?1", params![id, index as i64 + 1])?;
+        }
+        tx.commit()?;
+        Ok(removed)
+    }
+}
+
+fn row_to_item(row: &rusqlite::Row<'_>) -> Result<TodoItem> {
+    Ok(TodoItem { id: row.get(0)?, list_id: row.get(1)?, title: row.get(2)?, done: row.get(3)?, position: row.get(4)? })
+}

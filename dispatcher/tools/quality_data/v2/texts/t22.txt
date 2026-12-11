@@ -1,0 +1,28 @@
+2026-11-03T22:00:01Z INFO  launcher  job=reindex-catalog run=8841 started by schedule "nightly-reindex"
+2026-11-03T22:00:01Z INFO  launcher  parameters: source=pg://catalog-ro/catalog target_index=catalog-v37 batch_size=2000 workers=6 refresh=false
+2026-11-03T22:00:01Z INFO  launcher  parameters: bulk_timeout_s=45 max_retries=3 checkpoint_every=500000 since=full
+2026-11-03T22:00:01Z INFO  launcher  limits: memory=6Gi cpu=4 deadline=7200s
+2026-11-03T22:00:02Z INFO  reindex   connected to source, server version 15.8
+2026-11-03T22:00:03Z INFO  reindex   target cluster "search-b", 5 data nodes, index catalog-v37 created with 12 shards
+2026-11-03T22:00:03Z INFO  reindex   rows to copy: 4,812,650 (estimate from statistics)
+2026-11-03T22:04:11Z INFO  reindex   checkpoint 500000 rows, 2031 rows/s
+2026-11-03T22:08:27Z INFO  reindex   checkpoint 1000000 rows, 1950 rows/s
+2026-11-03T22:11:40Z WARN  bulk      batch 612 rejected by node search-b-3 (queue full), retry 1 of 3 in 2s
+2026-11-03T22:11:42Z INFO  bulk      batch 612 accepted on retry 1
+2026-11-03T22:12:49Z INFO  reindex   checkpoint 1500000 rows, 1912 rows/s
+2026-11-03T22:17:02Z INFO  reindex   checkpoint 2000000 rows, 1975 rows/s
+2026-11-03T22:19:30Z WARN  source    statement took 38.2s (cursor fetch), slow-query threshold is 30s
+2026-11-03T22:21:26Z INFO  reindex   checkpoint 2500000 rows, 1893 rows/s
+2026-11-03T22:25:44Z INFO  reindex   checkpoint 3000000 rows, 1938 rows/s
+2026-11-03T22:30:09Z INFO  reindex   checkpoint 3500000 rows, 1886 rows/s
+2026-11-03T22:33:51Z WARN  bulk      batch 1894 rejected by node search-b-1 (queue full), retry 1 of 3 in 2s
+2026-11-03T22:33:53Z WARN  bulk      batch 1894 rejected by node search-b-1 (queue full), retry 2 of 3 in 4s
+2026-11-03T22:33:57Z INFO  bulk      batch 1894 accepted on retry 2
+2026-11-03T22:34:30Z INFO  reindex   checkpoint 4000000 rows, 1915 rows/s
+2026-11-03T22:38:52Z INFO  reindex   checkpoint 4500000 rows, 1908 rows/s
+2026-11-03T22:41:37Z INFO  reindex   copied 4,809,114 rows in 2,494 s; 3,536 rows skipped (deleted during the run)
+2026-11-03T22:41:38Z INFO  reindex   refresh and force-merge to 1 segment per shard
+2026-11-03T22:49:05Z INFO  reindex   force-merge done
+2026-11-03T22:49:06Z INFO  alias     alias "catalog" moved from catalog-v36 to catalog-v37
+2026-11-03T22:49:06Z INFO  launcher  job=reindex-catalog run=8841 finished status=ok duration=2945s peak_memory=4.1Gi
+2026-11-03T22:49:07Z INFO  launcher  next run: 2026-11-04T22:00:00Z

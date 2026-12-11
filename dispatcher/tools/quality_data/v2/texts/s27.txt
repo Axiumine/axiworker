@@ -1,0 +1,47 @@
+Subject: Orders API v2 will be switched off - what you need to change
+Sent: 2026-05-04
+To: all integration contacts
+
+Dear integrator,
+
+version 3 of the Orders API has been generally available since 2026-03-02. With this notice
+we announce the end of version 2.
+
+DATES
+- 2026-10-06, 14:00 to 16:00 UTC: brownout. Every call to v2 fails during these two hours,
+  so that integrations nobody remembers show up before the real switch-off.
+- 2026-11-30: sunset. From this day on v2 is gone for good. Every path under /v2/ answers
+  HTTP 410 with a body that points to this notice. It will not answer 404, so please do
+  not read the new status as "order not found".
+There will be no extension. Keys that still call v2 in November get a reminder every week.
+
+WHAT CHANGES FOR YOUR CODE
+1. Base path. /v2/orders becomes /v3/orders. The host, api.shop.example.com, stays.
+
+2. Authentication. v2 took the API key in the query string (?key=...) or in a header. v3
+   takes OAuth access tokens only, from the client-credentials flow. Your client needs the
+   scope orders:manage to create or change orders. Ask your account contact to turn the
+   client-credentials flow on; this takes about two working days.
+
+3. Paging. v2 used page and per_page. v3 uses a cursor: every list answer carries
+   next_cursor, and you pass it back as ?cursor=... to get the next part. An answer
+   without it means that you have everything. Page numbers do not exist in v3.
+
+4. Money fields. total_cents is renamed to total_minor, because not every currency has
+   cents. The value is the same for the currencies that do. tax_cents keeps its name
+   until version 4.
+
+5. Rate limit. v2 allowed 600 requests per minute for each key. v3 allows 300 per minute
+   for each client, but one list call now returns up to 500 orders instead of 100, so most
+   integrations need fewer calls than before. The headers RateLimit-Remaining and
+   RateLimit-Reset tell you where you stand.
+
+WHAT DOES NOT CHANGE
+- Order ids, webhooks and the sandbox host.
+- The fields of an order other than the one named above.
+
+HELP
+The migration guide is at https://docs.shop.example.com/orders/v3/migrate. Questions go to
+integrations@shop.example.com; please name your client id.
+
+The Orders API team

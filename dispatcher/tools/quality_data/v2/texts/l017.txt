@@ -1,0 +1,26 @@
+198.51.100.23 - - [10/Dec/2026:08:14:03 +0000] "GET / HTTP/1.1" 200 18211 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Firefox/133.0" rt=0.041s
+198.51.100.23 - - [10/Dec/2026:08:14:04 +0000] "GET /static/app.3f9a1c.js HTTP/1.1" 200 241880 "https://shop.example.com/" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Firefox/133.0" rt=0.012s
+198.51.100.23 - - [10/Dec/2026:08:14:07 +0000] "GET /static/app.77c0de.css HTTP/1.1" 200 31204 "https://shop.example.com/" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Firefox/133.0" rt=0.004s
+203.0.113.140 - - [10/Dec/2026:08:14:09 +0000] "GET /products/4411 HTTP/1.1" 200 9120 "-" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Mobile/15E148" rt=0.118s
+198.51.100.87 - - [10/Dec/2026:08:14:09 +0000] "GET /api/cart HTTP/1.1" 200 502 "https://shop.example.com/products/88" "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) Safari/605.1.15" rt=0.027s
+203.0.113.140 - - [10/Dec/2026:08:14:11 +0000] "GET /static/img/p/4411-1.webp HTTP/1.1" 200 81220 "https://shop.example.com/products/4411" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Mobile/15E148" rt=0.009s
+192.0.2.61 - - [10/Dec/2026:08:14:12 +0000] "GET /healthz HTTP/1.1" 200 2 "-" "curl/8.5.0" rt=0.001s
+198.51.100.87 - - [10/Dec/2026:08:14:16 +0000] "POST /api/cart/items HTTP/1.1" 201 644 "https://shop.example.com/products/88" "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) Safari/605.1.15" rt=0.212s
+203.0.113.5 - - [10/Dec/2026:08:14:17 +0000] "GET /orders/500 HTTP/1.1" 200 7741 "https://shop.example.com/account" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Firefox/133.0" rt=0.164s
+198.51.100.201 - - [10/Dec/2026:08:14:20 +0000] "GET /search?q=lamp+shade HTTP/1.1" 200 14412 "-" "okhttp/4.12.0" rt=0.388s
+203.0.113.5 - - [10/Dec/2026:08:14:22 +0000] "GET /orders/500/invoice.pdf HTTP/1.1" 200 118204 "https://shop.example.com/orders/500" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Firefox/133.0" rt=1.412s
+198.51.100.23 - - [10/Dec/2026:08:14:25 +0000] "GET /favicon.ico HTTP/1.1" 304 0 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Firefox/133.0" rt=0.001s
+198.51.100.87 - - [10/Dec/2026:08:14:29 +0000] "POST /checkout HTTP/1.1" 302 0 "https://shop.example.com/cart" "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) Safari/605.1.15" rt=4.982s
+198.51.100.87 - - [10/Dec/2026:08:14:30 +0000] "GET /checkout/thanks HTTP/1.1" 200 6120 "https://shop.example.com/cart" "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) Safari/605.1.15" rt=0.052s
+192.0.2.61 - - [10/Dec/2026:08:14:31 +0000] "GET /healthz HTTP/1.1" 200 2 "-" "curl/8.5.0" rt=0.001s
+198.51.100.201 - - [10/Dec/2026:08:14:31 +0000] "GET /products/9 HTTP/1.1" 200 8833 "-" "okhttp/4.12.0" rt=0.094s
+203.0.113.77 - - [10/Dec/2026:08:14:33 +0000] "GET /wp-login.php HTTP/1.1" 404 153 "-" "curl/8.5.0" rt=0.002s
+203.0.113.140 - - [10/Dec/2026:08:14:35 +0000] "POST /api/cart/items HTTP/1.1" 201 648 "https://shop.example.com/products/4411" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Mobile/15E148" rt=0.240s
+198.51.100.201 - - [10/Dec/2026:08:14:36 +0000] "GET /api/stock?sku=LS-5003 HTTP/1.1" 200 88 "-" "okhttp/4.12.0" rt=0.019s
+198.51.100.23 - - [10/Dec/2026:08:14:37 +0000] "GET /login?next=%2Faccount HTTP/1.1" 200 5402 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Firefox/133.0" rt=0.031s
+198.51.100.23 - - [10/Dec/2026:08:14:40 +0000] "POST /login HTTP/1.1" 302 0 "https://shop.example.com/login?next=%2Faccount" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Firefox/133.0" rt=0.412s
+198.51.100.23 - - [10/Dec/2026:08:14:42 +0000] "GET /account HTTP/1.1" 200 12044 "https://shop.example.com/login?next=%2Faccount" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Firefox/133.0" rt=0.088s
+203.0.113.5 - - [10/Dec/2026:08:14:46 +0000] "GET /products?page=3 HTTP/1.1" 200 22180 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Firefox/133.0" rt=0.301s
+203.0.113.140 - - [10/Dec/2026:08:14:50 +0000] "GET /cart HTTP/1.1" 200 7102 "https://shop.example.com/products/4411" "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Mobile/15E148" rt=0.077s
+198.51.100.201 - - [10/Dec/2026:08:14:51 +0000] "DELETE /api/cart/items/3 HTTP/1.1" 204 0 "-" "okhttp/4.12.0" rt=0.058s
+198.51.100.87 - - [10/Dec/2026:08:14:53 +0000] "GET /orders/5121 HTTP/1.1" 200 7802 "https://shop.example.com/checkout/thanks" "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) Safari/605.1.15" rt=0.171s

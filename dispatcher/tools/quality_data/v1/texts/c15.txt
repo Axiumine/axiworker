@@ -1,0 +1,55 @@
+def esc(v):
+    return str(v).replace("\\", "\\\\").replace("\n", "\\n").replace('"', '\\"')
+
+
+def fmt_labels(labels):
+    return "{" + ",".join(f'{k}="{esc(v)}"' for k, v in labels) + "}" if labels else ""
+
+
+def fmt_num(x):
+    if isinstance(x, float):
+        if x == int(x) and abs(x) < 1e15:
+            return str(int(x))
+        return repr(round(x, 6))
+    return str(x)
+
+
+class Metrics:
+    def disk_free_kb(self, path):
+        out = subprocess.run(["df", "-k", path], capture_output=True, text=True, timeout=15).stdout
+        return int(out.splitlines()[-1].split()[3])
+
+    def __init__(self):
+        self.counters = {}      # (name, labels) -> value
+        self.hists = {}         # (name, labels) -> [bucket_edges, counts, sum, count]
+        self.clients = set()
+
+    def client_label(self, client):
+        """Client ids come from the callers: past MAX_CLIENT_LABELS distinct ones they share the label "other"."""
+        if client in self.clients:
+            return client
+        if len(self.clients) < MAX_CLIENT_LABELS:
+            self.clients.add(client)
+            return client
+        return "other"
+
+    def touch(self, name, **labels):
+        self.counters.setdefault((name, tuple(labels.items())), 0)
+
+    def inc(self, name, n=1, **labels):
+        k = (name, tuple(labels.items()))
+        self.counters[k] = self.counters.get(k, 0) + n
+
+    def observe(self, name, value, buckets, **labels):
+        k = (name, tuple(labels.items()))
+        h = self.hists.get(k)
+        if h is None:
+            h = self.hists[k] = [buckets, [0] * len(buckets), 0.0, 0]
+        for i, edge in enumerate(buckets):
+            if value <= edge:
+                h[1][i] += 1
+        h[2] += value
+        h[3] += 1
+
+    def value(self, name, **labels):
+        return self.counters.get((name, tuple(labels.items())), 0)

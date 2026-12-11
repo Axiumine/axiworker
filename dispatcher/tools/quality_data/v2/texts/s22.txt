@@ -1,0 +1,57 @@
+POST-MORTEM INC-2291: backlog on the orders-events queue
+=========================================================
+
+Incident date: 2026-02-24        Review meeting: 2026-02-26
+Written by Anton, reviewed by the billing and the platform team. Blameless format.
+
+1. What the customers saw
+-------------------------
+Invoices for orders placed between 13:05 and 18:20 were created late. 1,840 invoices went out
+the next morning instead of the same day. No order and no message was lost, and no invoice
+was created twice.
+
+2. What happened
+----------------
+The billing-worker consumers read order events from the queue orders-events. At 13:05 the
+checkout client of a partner sent an order whose `currency` field was null. The consumer
+that picked the message up crashed on it with a NullPointerException before it could
+acknowledge it. The broker gave the message to the next consumer, which crashed the same way.
+
+The queue was declared without max_deliveries, so the broker never gave up on the message.
+All six consumers spent the afternoon in a crash loop: start, take the poison message or
+wait behind it, crash, restart after the back-off of 20 seconds. Almost nothing behind the
+message was processed. The backlog grew to 212,000 messages at its peak at 18:20.
+
+The payments-worker, which reads the orders-refunds queue, was not affected.
+
+3. Detection
+------------
+Nobody was paged. The only alert on this queue fired at a lag of 50,000 messages and went
+to a chat channel that most of the team has muted. A support agent opened a ticket at 16:40
+after three customers had asked for their invoices. The on-call engineer found the crash
+loop at 17:55 and moved the poison message to a file by hand at 18:20. The consumers had
+drained the backlog by 21:10.
+
+4. Root cause
+-------------
+A message that can never be processed blocked the queue, because redelivery was unlimited
+(max_deliveries was not set) and there was no dead-letter queue to park the message in.
+
+Contributing: the consumer does not validate an event before it uses it; the lag alert was
+set far too high and did not page anybody.
+
+5. What went well
+-----------------
+- A message is acknowledged only after its invoice is stored, so nothing was lost.
+- The invoice job is idempotent: working through the backlog created no duplicates.
+
+6. Action items
+---------------
+AI-1  Declare max_deliveries = 5 on orders-events and add the dead-letter queue
+      orders-events.dlq, with an alert on every message that lands there.
+      Owner: Kofi. Due: 2026-03-06.
+AI-2  Page the on-call when the consumer lag is above 5,000 messages for 10 minutes.
+      This replaces the chat alert. Owner: Ines. Due: 2026-03-06.
+AI-3  Validate every event against the schema in the consumer and reject a bad one
+      without a crash. Owner: Anton. Due: 2026-03-20.
+AI-4  Ask the partner to fix the checkout client. Ticket opened; no date from them yet.

@@ -1,0 +1,71 @@
+package com.example.reports.web;
+
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.FilterConfig;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
+/**
+ * Guards the JSON endpoints under /api: answers the CORS preflight of the
+ * reporting front end and lets a request through only with the service key.
+ */
+public class ApiFilter implements Filter {
+
+    private static final String FRONT_END = "https://reports.example.com";
+
+    private byte[] serviceKey;
+
+    @Override
+    public void init(FilterConfig config) throws ServletException {
+        String key = config.getInitParameter("serviceKey");
+        if (key == null) {
+            throw new ServletException("the init parameter serviceKey is missing");
+        }
+        serviceKey = key.getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Override
+    public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain) throws IOException, ServletException {
+        HttpServletRequest request = (HttpServletRequest) req;
+        HttpServletResponse response = (HttpServletResponse) res;
+
+        response.setHeader("Access-Control-Allow-Origin", FRONT_END);
+        response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        response.setHeader("Access-Control-Allow-Headers", "*");
+        response.setHeader("Access-Control-Max-Age", "600");
+        response.setHeader("Vary", "Origin");
+
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            return;
+        }
+        if (!hasServiceKey(request)) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+            response.getWriter().write("{\"error\":\"a valid X-Service-Key header is required\"}");
+            return;
+        }
+        chain.doFilter(req, res);
+    }
+
+    /** True when the request carries the service key. */
+    private boolean hasServiceKey(HttpServletRequest request) {
+        String given = request.getHeader("X-Service-Key");
+        if (given == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8), serviceKey);
+    }
+
+    @Override
+    public void destroy() {
+        serviceKey = null;
+    }
+}

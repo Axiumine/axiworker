@@ -1,0 +1,46 @@
+#!/bin/bash
+# Tests of deploy-grafana.sh that touch nothing outside a temporary folder: no root, no Grafana, no network. The Grafana host is a
+# folder; "ssh" is a stand-in that runs the command line on this machine. The API mode is tested in test_grafana_api.py.
+# Run from anywhere:   bash grafana/deploy/test-deploy.sh
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+DEPLOY="$HERE/deploy-grafana.sh"
+T=$(mktemp -d)
+trap 'rm -rf "${T:?}"' EXIT
+export TMPDIR="$T/tmp"
+mkdir -p "$TMPDIR" "$T/bin"
+pass=0; fail=0
+ok() { pass=$((pass + 1)); echo "  ok   $1"; }
+bad() { fail=$((fail + 1)); echo "  FAIL $1"; }
+check() { # check NAME COMMAND...: the command must succeed
+  local name=$1; shift
+  if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name"; fi
+}
+check_not() { # check_not NAME COMMAND...: the command must fail
+  local name=$1; shift
+  if "$@" >/dev/null 2>&1; then bad "$name"; else ok "$name"; fi
+}
+mode_of() { stat -c %a "$1"; }
+
+# a stand-in for ssh: drop the options and the target, run the rest of the command line here
+cat > "$T/bin/ssh" <<'FAKE'
+#!/bin/bash
+while [ $# -gt 0 ]; do
+  case "$1" in -p) shift 2 ;; -*) shift ;; *) break ;; esac
+done
+shift
+exec bash -c "$*"
+FAKE
+chmod 755 "$T/bin/ssh"
+
+# the fixture: a "Grafana host" under $T/graf, the secrets the operator would hand over
+GRAF="$T/graf"
+mkdir -p "$GRAF/provisioning"
+printf 'reader-password-0001\n' > "$T/pw"
+printf -- '-----BEGIN CERTIFICATE-----\nMIIBfakefakefake\n-----END CERTIFICATE-----\n' > "$T/ca.crt"
+printf -- '-----BEGIN CERTIFICATE-----\nMIIBfake\n-----END CERTIFICATE-----\n-----BEGIN %s-----\nMIIBsecret\n-----END %s-----\n' 'PRIVATE KEY' 'PRIVATE KEY' > "$T/ca-with-key.crt"
+ME=$(id -un); MYGROUP=$(id -gn)
+COMMON=(--provisioning-dir "$GRAF/provisioning" --secrets-dir "$GRAF/secrets" --dashboards-dir "$GRAF/dash" --backup-dir "$GRAF/backup"
+  --file-owner "$ME" --file-group "$MYGROUP" --reload-cmd "echo reloaded >> $T/reload.log")
+ARGS=("${COMMON[@]}" --pg-url db.test.example:5432 --pg-password-file "$T/pw" --ca-file "$T/ca.crt")
+reloads() { if [ -e "$T/reload.log" ]; then wc -l < "$T/reload.log"; else echo 0; fi; }

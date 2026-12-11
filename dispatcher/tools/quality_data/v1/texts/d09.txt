@@ -1,0 +1,133 @@
+diff --git a/dispatcher/tools/slot_bench.py b/dispatcher/tools/slot_bench.py
+--- a/dispatcher/tools/slot_bench.py
++++ b/dispatcher/tools/slot_bench.py
+@@ -11,6 +11,19 @@ JSON line per slot count. The prompts are chunks of text files under --root (abo
+ --mode summary a summary of about 150 words per chunk, answer up to 300 tokens (decode-bound, like local_summarize)
+ --run-as USER  start the engine through `sudo -n -u USER` (when the engine files belong to another user); the engine's folder is added to
+                LD_LIBRARY_PATH. The context of the test server is 8,192 tokens per slot. Standard library only.
++
++ATTACH mode: test ANOTHER engine (vLLM, SGLang, TensorRT-LLM, any server that speaks the OpenAI chat-completions API). The script then starts
++and stops nothing: you start the engine yourself and give its address. It sweeps --clients only, because such engines batch requests
++continuously and have no fixed slot count; the engine decides its own concurrency (say how you set it in --settings).
++
++    python3 -I dispatcher/tools/slot_bench.py --attach http://127.0.0.1:8000 --request-model MODEL_NAME_THE_SERVER_EXPECTS \
++      --engine-name vLLM --engine-version 0.x.y --settings "max-num-seqs 32" --quantization Q4_K_M --model-name MyModel \
++      --root . --mode yesno --clients 1,2,4,8 --api-key-file key.txt --out result-yesno.json
++
++For numbers that can be compared, start the engine with its PREFIX CACHING OFF: the script sends no llama.cpp `cache_prompt` field in attach
++mode (the report says "prompt_cache": "engine default"). --vram-pid PID adds the GPU memory of that process (and its child processes) from
++nvidia-smi; without it the report has no VRAM. The attach address, the key and every path stay out of the report.
+ """
+ import argparse
+ import glob
++import requests
+@@ -30,8 +42,9 @@ QUESTIONS = ("Does this text contain a hard-coded password, API key or token?",
+              "Does this text swallow an exception silently?", "Does this text contain a shell command with sudo?")
+ 
+ 
+-def hardware(engine, run_as=""):
+-    """GPU model, memory and driver, and the engine's version line: what makes results comparable. No host name, user name, path or address."""
++def hardware(engine, run_as="", version=None):
++    """GPU model, memory and driver, and the engine's version line: what makes results comparable. No host name, user name, path or address.
++    version: a text given by the user (attach mode): the engine is not run then."""
+     info = {}
+     try:
+         out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader"], capture_output=True, text=True, timeout=15).stdout
+@@ -39,6 +52,9 @@ def hardware(engine, run_as=""):
+         info.update({"gpu": name, "gpu_memory": mem, "driver": drv})
+     except Exception:
+         info["gpu"] = "unknown (nvidia-smi not available)"
++    if version is not None:
++        info["engine_version"] = version[:120] or "unknown"
++        return info
+     try:
+         lib = os.path.dirname(os.path.abspath(engine)) + ":/usr/local/cuda/lib64"
+         cmd = (["sudo", "-n", "-u", run_as, "env", "LD_LIBRARY_PATH=" + lib] if run_as else []) + [engine, "--version"]
+@@ -70,6 +86,38 @@ def vram_of_port(port):
+         return None
+ 
+ 
++def vram_of_pid(pid):
++    """GPU memory in MiB of this process and its child processes (vLLM and SGLang run one worker process per GPU), or None."""
++    try:
++        parents = {}
++        for d in os.listdir("/proc"):
++            if d.isdigit():
++                try:
++                    with open("/proc/%s/stat" % d) as f:
++                        parents[int(d)] = int(f.read().rsplit(")", 1)[1].split()[1])
++                except (OSError, ValueError, IndexError):
++                    pass
++
++        def mine(p):
++            for _ in range(64):
++                if p == pid:
++                    return True
++                p = parents.get(p, 0)
++                if p <= 1:
++                    return False
++            return False
++        out = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"], capture_output=True,
++                             text=True, timeout=15).stdout
++        total = 0
++        for line in out.splitlines():
++            p, mem = [x.strip() for x in line.split(",")]
++            if mine(int(p)):
++                total += int(mem)
++        return total or None
++    except Exception:
++        return None
++
++
+ def guess_quant(path):
+     """The quantization named in a GGUF file name (Q1_0, PQ2_0, Q4_K_M, IQ3_XS, BF16 ...), or "unknown"."""
+     m = re.search(r"(?<![A-Za-z0-9])((?:[IP]?Q\d(?:_[A-Z0-9]+)*)|BF16|F16|F32)(?![A-Za-z0-9])", os.path.basename(path), re.I)
+@@ -85,17 +133,27 @@ def load_text(root):
+     return text
+ 
+ 
+-def request(url, prompt, max_tokens, cache_prompt=True):
+-    body = json.dumps({"model": "bench", "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0,
+-                       "cache_prompt": cache_prompt}).encode()
++def request(url, prompt, max_tokens, cache_prompt=True, model="bench", key=""):
++    """One chat completion. cache_prompt None: the field is not sent (attach mode: it is llama.cpp specific). key: Bearer key, never printed."""
++    fields = {"model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "temperature": 0}
++    if cache_prompt is not None:
++        fields["cache_prompt"] = cache_prompt
++    headers = {"Content-Type": "application/json"}
++    if key:
++        headers["Authorization"] = "Bearer " + key
+     t0 = time.time()
+-    with urllib.request.urlopen(urllib.request.Request(url, body, {"Content-Type": "application/json"}), timeout=300) as r:
++    with urllib.request.urlopen(urllib.request.Request(url, json.dumps(fields).encode(), headers), timeout=300) as r:
+         d = json.load(r)
+-    return time.time() - t0, d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
++    try:
++        return time.time() - t0, d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
++    except (KeyError, TypeError):
++        raise RuntimeError("the answer has no usage.prompt_tokens / usage.completion_tokens")
+ 
+ 
+-def run(url, text, mode, case, clients, per, shared):
+-    lat, toks, outs, lock = [], [], [], threading.Lock()
++def run(target, text, mode, case, clients, per, shared):
++    """target: {"url", "model", "key", "cache": True/False, or None to send no cache_prompt field}."""
++    url = target["url"]
++    lat, toks, outs, errors, lock = [], [], [], [], threading.Lock()
+     max_tokens = 4 if mode == "yesno" else 300
+ 
+     def chunk(rng):
+@@ -111,7 +169,12 @@ def run(url, text, mode, case, clients, per, shared):
+             if not shared:
+                 c = chunk(rng)
+             ask = QUESTIONS[k % len(QUESTIONS)] + " Answer YES or NO." if mode == "yesno" else "Summarize the text above in about 150 words."
+-            dt, pt, ct = request(url, c + "\n\n" + ask, max_tokens, cache_prompt=shared)
++            try:
++                dt, pt, ct = request(url, c + "\n\n" + ask, max_tokens, None if target["cache"] is None else shared, target["model"], target["key"])
++            except Exception as e:
++                with lock:
++                    errors.append("%s: %s" % (type(e).__name__, e))
++                return
+             with lock:
+                 lat.append(dt)
+                 toks.append(pt)

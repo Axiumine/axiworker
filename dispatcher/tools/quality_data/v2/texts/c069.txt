@@ -1,0 +1,45 @@
+def server_is_up(base, timeout=5):
+    """True when the server answers its health check. A test server may sit behind a self-signed certificate."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    try:
+        with urllib.request.urlopen(base + "/health", timeout=timeout, context=ctx) as r:
+            return r.status == 200
+    except OSError:
+        return False
+
+
+def request(target, system, user, max_tokens, schema=None):
+    """One chat completion, the way the client sends it: a system and a user message, temperature 0, and the answer format as a JSON schema when
+    the job has one. A server that refuses the schema gets the plainer forms the client falls back to (json_object, then none), for the rest of
+    the run. Returns (answer text, prompt tokens or None). target: {"url", "model", "key", "level"}; the key is never printed."""
+    while True:
+        level = target["level"] if schema else 2
+        fields = {"model": target["model"], "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0,
+                  "max_tokens": max_tokens, "stream": False}
+        if level == 0:
+            fields["response_format"] = {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}}
+        elif level == 1:
+            fields["response_format"] = {"type": "json_object", "schema": schema}
+        headers = {"Content-Type": "application/json"}
+        if target["key"]:
+            headers["Authorization"] = "Bearer " + target["key"]
+        try:
+            with urllib.request.urlopen(urllib.request.Request(target["url"], json.dumps(fields).encode(), headers), timeout=target.get("timeout", 600)) as r:
+                d = json.load(r)
+        except urllib.error.HTTPError as e:
+            body = e.read().decode(errors="replace")
+            too_long = re.search(r"context|too long|exceed|n_ctx|n_keep|prompt.*token", body, re.I)
+            if e.code in (400, 422) and schema and level < 2 and not too_long:
+                target["level"] = max(target["level"], level + 1)
+                continue
+            raise RuntimeError("context" if too_long else "http %d" % e.code)
+        try:
+            text = d["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError):
+            text = ""
+        if not isinstance(text, str) or not text.strip():
+            raise RuntimeError("empty")
+        usage = d.get("usage") if isinstance(d, dict) else None
+        return text, (usage or {}).get("prompt_tokens")

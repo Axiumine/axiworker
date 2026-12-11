@@ -1,0 +1,48 @@
+test_idle_connections_are_evicted_oldest_first (test_security.HttpHardening.test_idle_connections_are_evicted_oldest_first)
+YELLOW 7: idle sockets used up max_connections and locked real callers out. ... ok
+test_the_path_is_matched_exactly (test_security.HttpHardening.test_the_path_is_matched_exactly)
+YELLOW 8: '//x/metrics' and '/me<TAB>trics' reached /metrics (and so bypassed a proxy's deny rules). ... ok
+test_a_flooding_key_file_cannot_push_other_keys_out (test_security.KeyConnectionShare.test_a_flooding_key_file_cannot_push_other_keys_out) ... ok
+test_cancel_and_cached_reads_work_when_the_key_is_at_its_limit (test_security.KeyConnectionShare.test_cancel_and_cached_reads_work_when_the_key_is_at_its_limit) ... ok
+test_the_defaults_leave_most_connections_to_everybody_else (test_security.KeyConnectionShare.test_the_defaults_leave_most_connections_to_everybody_else) ... ok
+/opt/axiworker/dispatcher/tests/helpers.py:72: DeprecationWarning: There is no current event loop
+  loop = asyncio.get_event_loop()
+test_the_share_is_per_key_file_not_per_client_id_or_queue (test_security.KeyConnectionShare.test_the_share_is_per_key_file_not_per_client_id_or_queue) ... ok
+test_the_slot_is_released_whatever_ends_the_request (test_security.KeyConnectionShare.test_the_slot_is_released_whatever_ends_the_request) ... ok
+test_a_bad_line_does_not_revoke_the_good_ones_on_reload_but_stops_a_start (test_security.KeyRevocation.test_a_bad_line_does_not_revoke_the_good_ones_on_reload_but_stops_a_start) ... ok
+test_a_comment_only_file_revokes_too (test_security.KeyRevocation.test_a_comment_only_file_revokes_too) ... ok
+test_deleting_a_key_file_revokes_its_keys_and_recreating_restores (test_security.KeyRevocation.test_deleting_a_key_file_revokes_its_keys_and_recreating_restores) ... ok
+test_emptying_a_key_file_revokes_its_keys (test_security.KeyRevocation.test_emptying_a_key_file_revokes_its_keys)
+YELLOW 9: an empty file kept the old keys valid (the reload failed and 'kept the old keys'). ... ok
+test_every_key_revoked_means_everything_is_refused (test_security.KeyRevocation.test_every_key_revoked_means_everything_is_refused) ... ok
+test_start_needs_at_least_one_key_but_not_in_every_file (test_security.KeyRevocation.test_start_needs_at_least_one_key_but_not_in_every_file) ... ok
+test_sighup_after_emptying_the_key_file_refuses_the_old_key (test_security.KeyRevocationInTheServer.test_sighup_after_emptying_the_key_file_refuses_the_old_key) ... ok
+test_n_is_clamped_to_one (test_security.OneAnswerOnly.test_n_is_clamped_to_one)
+Round 2 GREEN: n=1000 asked the model for 1000 answers in one slot. ... ok
+test_fresh_client_ids_do_not_jump_the_queue (test_security.QueueCaps.test_fresh_client_ids_do_not_jump_the_queue)
+YELLOW 5: a new X-Client-Id on every request always beat every client that had been served before. ... ok
+test_one_client_cannot_fill_the_queue (test_security.QueueCaps.test_one_client_cannot_fill_the_queue)
+YELLOW 5. ... ok
+test_one_key_file_cannot_fill_the_queue (test_security.QueueCaps.test_one_key_file_cannot_fill_the_queue)
+YELLOW 5: callers sharing the job key share one cap. ... ok
+test_slots_and_props_never_show_a_prompt (test_security.RelayedUpstreamState.test_slots_and_props_never_show_a_prompt)
+YELLOW 12: /slots relayed whatever llama-server sent, including the prompt being processed. ... ok
+test_the_slot_allow_list (test_security.RelayedUpstreamState.test_the_slot_allow_list) ... ok
+test_content_type_must_be_json (test_security.RequestShape.test_content_type_must_be_json)
+GREEN: content-type validation. ... ok
+test_default_body_limit_is_one_mib (test_security.RequestShape.test_default_body_limit_is_one_mib)
+YELLOW 3: the limit was 4 MiB. ... ok
+test_odd_json_gets_a_400_and_the_connection_goes_on (test_security.RequestShape.test_odd_json_gets_a_400_and_the_connection_goes_on)
+GREEN: RecursionError, invalid UTF-8 and lone surrogates dropped the connection without an answer. ... ok
+test_queued_requests_keep_the_bytes_not_the_parsed_json (test_security.RequestShape.test_queued_requests_keep_the_bytes_not_the_parsed_json)
+YELLOW 3: the parsed body (about 26 times its size) lived for the whole wait. ... ok
+test_max_tokens_is_clamped_or_set (test_security.TokenLimit.test_max_tokens_is_clamped_or_set)
+YELLOW 11: no limit on the length of an answer (a slot could be held for 1800 s). ... ok
+test_the_limit_is_configurable_per_queue (test_security.TokenLimit.test_the_limit_is_configurable_per_queue) ... ok
+test_the_unit_has_its_own_user_and_the_hardening (test_security.UnitFile.test_the_unit_has_its_own_user_and_the_hardening)
+YELLOW 10 and GREEN: own user, root-owned code, credentials, state directory, syscall filter and friends. ... ok
+
+----------------------------------------------------------------------
+Ran 44 tests in 27.852s
+
+OK

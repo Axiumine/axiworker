@@ -1,0 +1,38 @@
+# /etc/systemd/system/smart-exporter.service
+# Reads the health counters of the disks once a minute and offers them to
+# the monitoring server. It needs raw disk access, which comes from the disk
+# group and one capability, not from running as root.
+
+[Unit]
+Description=Disk health (SMART) metrics exporter
+Documentation=https://wiki.example.net/monitoring/smart-exporter
+After=local-fs.target network.target
+
+[Service]
+Type=simple
+User=smartexp
+Group=disk
+AmbientCapabilities=CAP_SYS_RAWIO
+CapabilityBoundingSet=CAP_SYS_RAWIO
+
+# The scrape token is not in this file: systemd hands it over as a credential
+# and the exporter reads it from the path in SMARTEXP_TOKEN_FILE.
+LoadCredential=scrape-token:/etc/smart-exporter/scrape-token
+Environment=SMARTEXP_TOKEN_FILE=%d/scrape-token
+Environment=SMARTEXP_LISTEN=127.0.0.1:9633
+Environment=SMARTEXP_INTERVAL=60s
+ExecStart=/usr/local/bin/smart-exporter --devices-from /etc/smart-exporter/devices.list
+
+# If it dies it stays down and the "exporter absent" alert fires. A blind
+# restart loop on a failing controller has hidden dead disks before.
+Restart=no
+TimeoutStopSec=10
+
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=128M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

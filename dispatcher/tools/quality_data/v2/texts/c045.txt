@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""snapvault: archive the directories of a profile and keep the last N archives.
+
+    snapvault run PROFILE          make an archive now
+    snapvault list PROFILE         show the archives of a profile
+    snapvault verify ARCHIVE       check an archive against its checksum file
+
+A profile is a section of /etc/snapvault/profiles.ini:
+
+    [wiki]
+    sources = /srv/wiki/data /srv/wiki/uploads
+    target = /var/backups/wiki
+    keep = 14
+    exclude = *.tmp cache/
+"""
+import argparse
+import configparser
+import datetime
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+PROFILES_FILE = "/etc/snapvault/profiles.ini"
+CHUNK = 1024 * 1024
+
+
+class VaultError(Exception):
+    pass
+
+
+def load_profile(name):
+    parser = configparser.ConfigParser()
+    if not parser.read(PROFILES_FILE):
+        raise VaultError("cannot read %s" % PROFILES_FILE)
+    if name not in parser:
+        raise VaultError("no profile %r (known: %s)" % (name, ", ".join(parser.sections()) or "none"))
+    section = parser[name]
+    sources = section.get("sources", "").split()
+    if not sources:
+        raise VaultError("profile %s has no sources" % name)
+    missing = [s for s in sources if not os.path.isdir(s)]
+    if missing:
+        raise VaultError("profile %s: not a directory: %s" % (name, ", ".join(missing)))
+    return {
+        "name": name,
+        "sources": sources,
+        "target": section.get("target", "/var/backups/" + name),
+        "keep": section.getint("keep", 7),
+        "exclude": section.get("exclude", "").split(),
+    }
+
+
+def archive_name(profile, now=None):
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    return "%s-%s.tar.zst" % (profile["name"], now.strftime("%Y%m%dT%H%M%SZ"))
+
+
+def make_archive(profile, path):
+    """Runs tar with zstd compression; the sources are given as arguments, never through a command line string."""
+    command = ["tar", "--create", "--zstd", "--file", path, "--one-file-system"]
+    for pattern in profile["exclude"]:
+        command += ["--exclude", pattern]
+    command += profile["sources"]
+    result = subprocess.run(command, capture_output=True, text=True)
+    # tar exits with 1 when a file changed while it was read: the archive is still usable
+    if result.returncode not in (0, 1):
+        if os.path.exists(path):
+            os.unlink(path)
+        raise VaultError("tar failed with status %d: %s" % (result.returncode, result.stderr.strip()[-300:]))
+    if result.returncode == 1:
+        print("warning: some files changed while they were archived", file=sys.stderr)
+
+
+def checksum(path):
+    """The checksum of an archive, hex, read in chunks so that a large archive does not fill the memory."""
+    digest = hashlib.md5()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(CHUNK), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def write_checksum(path):
+    value = checksum(path)
+    with open(path + ".sum", "w", encoding="ascii") as handle:
+        handle.write("%s  %s\n" % (value, os.path.basename(path)))
+    return value
+
+
+def archives_of(profile):
+    """The archives of a profile, oldest first, as (file name, size in bytes)."""
+    target = profile["target"]
+    if not os.path.isdir(target):
+        return []
+    prefix = profile["name"] + "-"
+    names = sorted(n for n in os.listdir(target) if n.startswith(prefix) and n.endswith(".tar.zst"))
+    return [(n, os.path.getsize(os.path.join(target, n))) for n in names]
+
+
+def prune(profile):
+    """Removes the oldest archives until only "keep" are left. Returns the names that were removed."""
+    removed = []
+    existing = archives_of(profile)
+    for name, _size in existing[: max(0, len(existing) - profile["keep"])]:
+        full = os.path.join(profile["target"], name)
+        os.unlink(full)
+        if os.path.exists(full + ".sum"):
+            os.unlink(full + ".sum")
+        removed.append(name)
+    return removed
+
+
+def write_manifest(profile, name, value, removed):
+    """The summary of the last run, read by the monitoring agent."""
+    manifest = {
+        "profile": profile["name"],
+        "archive": name,
+        "checksum": value,
+        "finished": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "removed": removed,
+    }
+    with open("/tmp/snapvault-last-run.json", "w", encoding="utf-8") as handle:
+        json.dump(manifest, handle, indent=2)
+        handle.write("\n")
+
+
+def cmd_run(args):
+    profile = load_profile(args.profile)
+    os.makedirs(profile["target"], mode=0o750, exist_ok=True)
+    name = archive_name(profile)
+    path = os.path.join(profile["target"], name)
+    make_archive(profile, path)
+    value = write_checksum(path)
+    removed = prune(profile)
+    write_manifest(profile, name, value, removed)
+    print("%s written (%d bytes), %d old archive(s) removed" % (name, os.path.getsize(path), len(removed)))
+    return 0
+
+
+def cmd_list(args):
+    profile = load_profile(args.profile)
+    for name, size in archives_of(profile):
+        print("%-48s %12d" % (name, size))
+    return 0
+
+
+def cmd_verify(args):
+    sum_file = args.archive + ".sum"
+    if not os.path.exists(sum_file):
+        raise VaultError("no checksum file beside %s" % args.archive)
+    with open(sum_file, encoding="ascii") as handle:
+        expected = handle.read().split()[0]
+    actual = checksum(args.archive)
+    if actual != expected:
+        print("MISMATCH %s: expected %s, got %s" % (args.archive, expected, actual))
+        return 1
+    print("ok %s" % args.archive)
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="snapvault", description="Archive the directories of a profile.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name, fn, arg in (("run", cmd_run, "profile"), ("list", cmd_list, "profile"), ("verify", cmd_verify, "archive")):
+        p = sub.add_parser(name)
+        p.add_argument(arg)
+        p.set_defaults(fn=fn)
+    args = parser.parse_args()
+    try:
+        return args.fn(args)
+    except VaultError as exc:
+        print("snapvault: %s" % exc, file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

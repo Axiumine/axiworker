@@ -1,0 +1,121 @@
+# docker-compose.yml - the customer portal on the single staging host.
+# The host nginx terminates TLS and proxies to the loopback ports below;
+# nothing here is reachable from outside the machine.
+#
+# Secrets live in ./secrets (not in git) and in the .env file next to this
+# one; README.staging.md says how to create them.
+
+name: portal-staging
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  web:
+    image: registry.example.com/portal/web:3.8.2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - static:/usr/share/nginx/html/static:ro
+      - app-socket:/run/app
+    logging: *default-logging
+
+  app:
+    image: registry.example.com/portal/app:3.8.2
+    restart: unless-stopped
+    command: ["gunicorn", "portal.wsgi", "--bind", "unix:/run/app/app.sock", "--workers", "4"]
+    environment:
+      DJANGO_SETTINGS_MODULE: portal.settings.staging
+      DATABASE_HOST: db
+      DATABASE_NAME: portal
+      DATABASE_USER: portal
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      SESSION_SIGNING_KEY: ${SESSION_SIGNING_KEY}
+      CACHE_URL: redis://cache:6379/1
+      EMAIL_HOST: smtp.example.com
+      EMAIL_HOST_USER: portal-staging
+      EMAIL_HOST_PASSWORD: ${SMTP_PASSWORD:?set SMTP_PASSWORD in .env}
+    secrets:
+      - db_password
+    volumes:
+      - static:/app/static
+      - app-socket:/run/app
+      - uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "python", "-m", "portal.healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    logging: *default-logging
+
+  worker:
+    image: registry.example.com/portal/app:3.8.2
+    restart: unless-stopped
+    command: ["celery", "-A", "portal", "worker", "--concurrency", "2", "--loglevel", "INFO"]
+    environment:
+      DJANGO_SETTINGS_MODULE: portal.settings.staging
+      DATABASE_HOST: db
+      DATABASE_NAME: portal
+      DATABASE_USER: portal
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      CACHE_URL: redis://cache:6379/1
+    secrets:
+      - db_password
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *default-logging
+
+  db:
+    # Keep the version here. Moving this service to the latest tag would pull
+    # a new major release one day, and that needs pg_upgrade by hand first.
+    image: postgres:16.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: portal
+      POSTGRES_USER: portal
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    ports:
+      # For the nightly dump job that runs on the host.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portal -d portal"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    shm_size: 256mb
+    logging: *default-logging
+
+  cache:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    logging: *default-logging
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
+
+volumes:
+  static:
+  app-socket:
+  uploads:
+  db-data:

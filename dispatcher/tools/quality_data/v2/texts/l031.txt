@@ -1,0 +1,23 @@
+[    0.000000] Linux version 6.8.0-49-generic (gcc (Ubuntu 13.2.0-23ubuntu4) 13.2.0, GNU ld 2.42) #49-Ubuntu SMP PREEMPT_DYNAMIC
+[    0.000000] Command line: BOOT_IMAGE=/vmlinuz-6.8.0-49-generic root=/dev/mapper/vg0-root ro quiet
+[    0.004118] DMI: Example Systems R240/0X1F2C, BIOS 2.14.1 03/11/2026
+[    0.412118] Memory: 32612344K/33451292K available (22528K kernel code, 4428K rwdata, 14412K rodata, 4988K init, 4716K bss, 838948K reserved, 0K cma-reserved)
+[    0.812204] smp: Brought up 1 node, 16 CPUs
+[    1.204118] nvme nvme0: pci function 0000:01:00.0
+[    1.218402] nvme nvme0: Shutdown timeout set to 8 seconds
+[    1.240118] nvme nvme0: 16/0/0 default/read/poll queues
+[    1.612004]  nvme0n1: p1 p2 p3
+[    2.118240] EXT4-fs (dm-0): mounted filesystem 0b84e6c1-3f1c-4a27-9d1a-b0f37c41e9a2 ro with ordered data mode. Quota mode: none.
+[    3.412208] systemd[1]: systemd 255.4-1ubuntu8.4 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +SMACK +SECCOMP)
+[    3.618204] systemd[1]: Detected architecture x86-64.
+[    4.118012] e1000e 0000:00:1f.6 eth0: NIC Link is Up 1000 Mbps Full Duplex, Flow Control: Rx/Tx
+[    4.402118] EXT4-fs (dm-0): re-mounted 0b84e6c1-3f1c-4a27-9d1a-b0f37c41e9a2 r/w. Quota mode: none.
+[    5.004212] Adding 8388604k swap on /dev/mapper/vg0-swap.  Priority:-2 extents:1 across:8388604k SS
+[    6.204118] systemd-journald[412]: Received client request to flush runtime journal.
+[   11.812004] IPv6: ADDRCONF(NETDEV_CHANGE): eth0: link becomes ready
+[ 1204.412118] perf: interrupt took too long (3140 > 3125), lowering kernel.perf_event_max_sample_rate to 63500
+[ 6120.004118] TCP: request_sock_TCP: Possible SYN flooding on port 7801. Sending cookies.
+[ 8841.201144] thumbd[2211]: segfault at 18 ip 00007f3c1a2b4c11 sp 00007ffd0e1a2b40 error 4 in libvips.so.42.17.1[7f3c1a1f0000+1b2000] likely on CPU 3 (core 3, socket 0)
+[ 8841.201160] Code: 48 8b 47 18 48 85 c0 74 0b 48 8b 40 08 c3 0f 1f 44 00 00 31 c0 c3 66 2e 0f 1f 84 00 00 00 00 00 <48> 8b 47 18 48 39 c6
+[ 8902.118204] thumbd[2260]: segfault at 18 ip 00007f81c02b4c11 sp 00007ffc41e7d0c0 error 4 in libvips.so.42.17.1[7f81c01f0000+1b2000] likely on CPU 9 (core 1, socket 0)
+[ 8902.118221] Code: 48 8b 47 18 48 85 c0 74 0b 48 8b 40 08 c3 0f 1f 44 00 00 31 c0 c3 66 2e 0f 1f 84 00 00 00 00 00 <48> 8b 47 18 48 39 c6

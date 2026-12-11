@@ -1,0 +1,44 @@
+# /etc/systemd/system/thumbnailer.service
+# Worker that takes image jobs from the queue and writes thumbnails to the
+# shared media volume. One instance per host; scale by adding hosts.
+
+[Unit]
+Description=Thumbnail worker for the media library
+Documentation=https://docs.example.com/media/thumbnailer
+After=network-online.target srv-media.mount
+Wants=network-online.target
+Requires=srv-media.mount
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=thumbs
+Group=media
+WorkingDirectory=/opt/thumbnailer
+EnvironmentFile=/etc/thumbnailer/env
+ExecStart=/opt/thumbnailer/bin/thumbnailer --queue amqps://mq.example.com:5671/media --concurrency 6
+ExecReload=/bin/kill -HUP $MAINPID
+
+# The converter binary is setuid to the sandbox user it drops to, so the
+# usual hardening switch cannot be used here. Never run this unit as root to
+# work around it: the converter refuses to start with uid 0 anyway.
+NoNewPrivileges=no
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/media/thumbs /var/cache/thumbnailer
+
+MemoryMax=2G
+CPUQuota=300%
+TimeoutStopSec=45
+KillSignal=SIGTERM
+
+# A crash on a broken image must not stop the queue: come back after a short
+# pause, but give up when it fails five times within two minutes (see the
+# start limits in the Unit section).
+Restart=on-failure
+RestartSec=8
+
+[Install]
+WantedBy=multi-user.target

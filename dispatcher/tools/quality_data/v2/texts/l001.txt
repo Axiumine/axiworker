@@ -1,0 +1,47 @@
+test_engine_families_are_valid_and_unique (__main__.TestAdapterUnits.test_engine_families_are_valid_and_unique) ... ok
+test_every_mapped_key_is_a_normalized_series (__main__.TestAdapterUnits.test_every_mapped_key_is_a_normalized_series) ... ok
+test_mapping_of_the_recorded_samples (__main__.TestAdapterUnits.test_mapping_of_the_recorded_samples) ... ok
+test_registry_and_defaults (__main__.TestAdapterUnits.test_registry_and_defaults) ... ok
+test_atomic_replace_of_existing_file_and_stale_tmp (__main__.TestBothOk.test_atomic_replace_of_existing_file_and_stale_tmp) ... ok
+test_both_ok (__main__.TestBothOk.test_both_ok) ... ok
+test_dispatcher_url_alone_sends_no_key (__main__.TestBothOk.test_dispatcher_url_alone_sends_no_key) ... ok
+test_file_mode_and_no_tmp_left (__main__.TestBothOk.test_file_mode_and_no_tmp_left) ... ok
+test_no_colon_anywhere_and_family_rules (__main__.TestBothOk.test_no_colon_anywhere_and_family_rules) ... ok
+test_promtool_check_metrics (__main__.TestBothOk.test_promtool_check_metrics) ... ok
+test_engine_from_environment_and_bad_values (__main__.TestEngineAdapters.test_engine_from_environment_and_bad_values) ... ok
+test_failures_give_up_zero_and_no_engine_series (__main__.TestEngineAdapters.test_failures_give_up_zero_and_no_engine_series) ... ok
+test_generic_probe (__main__.TestEngineAdapters.test_generic_probe) ... ok
+test_generic_probe_failure (__main__.TestEngineAdapters.test_generic_probe_failure) ... ok
+test_llamacpp_fills_the_normalized_series_too (__main__.TestEngineAdapters.test_llamacpp_fills_the_normalized_series_too) ... ok
+test_llamacpp_output_is_the_old_output_plus_lines_at_the_end (__main__.TestEngineAdapters.test_llamacpp_output_is_the_old_output_plus_lines_at_the_end)
+The text before the normalized block equals what the exporter wrote before engines existed (recorded from the ... ok
+test_missing_series_are_left_out_not_made_up (__main__.TestEngineAdapters.test_missing_series_are_left_out_not_made_up) ... ok
+test_sglang (__main__.TestEngineAdapters.test_sglang) ... ok
+test_sglang_live_capture (__main__.TestEngineAdapters.test_sglang_live_capture) ... ok
+test_vllm (__main__.TestEngineAdapters.test_vllm) ... ok
+test_vllm_key_is_sent_as_bearer (__main__.TestEngineAdapters.test_vllm_key_is_sent_as_bearer) ... ok
+test_vllm_live_capture (__main__.TestEngineAdapters.test_vllm_live_capture) ... ok
+test_duplicate_help_type_series_and_name_clash (__main__.TestExpositionRules.test_duplicate_help_type_series_and_name_clash) ... ok
+test_label_value_with_spaces_and_braces_is_copied_verbatim (__main__.TestExpositionRules.test_label_value_with_spaces_and_braces_is_copied_verbatim) ... ok
+test_dispatcher_bad_answers (__main__.TestFailures.test_dispatcher_bad_answers) ... ok
+test_dispatcher_down_connection_refused (__main__.TestFailures.test_dispatcher_down_connection_refused) ... ok
+test_dispatcher_wrong_key_401 (__main__.TestFailures.test_dispatcher_wrong_key_401) ... ok
+test_key_file_missing_or_empty (__main__.TestFailures.test_key_file_missing_or_empty) ... ok
+test_llama_401 (__main__.TestFailures.test_llama_401) ... ok
+test_llama_bad_bodies (__main__.TestFailures.test_llama_bad_bodies) ... ok
+test_llama_down_and_dispatcher_down (__main__.TestFailures.test_llama_down_and_dispatcher_down) ... ok
+test_llama_slots_failure_fails_the_target (__main__.TestFailures.test_llama_slots_failure_fails_the_target) ... ok
+test_output_cannot_be_written_exits_1 (__main__.TestFailures.test_output_cannot_be_written_exits_1) ... ok
+test_read_only_directory_exits_1_and_leaves_no_tmp (__main__.TestFailures.test_read_only_directory_exits_1_and_leaves_no_tmp) ... ok
+test_redirect_is_not_followed (__main__.TestFailures.test_redirect_is_not_followed) ... ok
+test_timeout (__main__.TestFailures.test_timeout) ... ok
+test_no_dispatcher_configured (__main__.TestNoDispatcher.test_no_dispatcher_configured) ... ok
+test_llama_rename_and_retype (__main__.TestParser.test_llama_rename_and_retype) ... ok
+test_rejects_garbage (__main__.TestParser.test_rejects_garbage) ... ok
+test_sample_file_roundtrips (__main__.TestParser.test_sample_file_roundtrips) ... ok
+test_slot_label_escaping_and_duplicates (__main__.TestParser.test_slot_label_escaping_and_duplicates) ... ok
+
+----------------------------------------------------------------------
+Ran 41 tests in 3.517s
+
+OK

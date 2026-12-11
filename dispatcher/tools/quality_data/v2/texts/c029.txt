@@ -1,0 +1,74 @@
+package com.example.shop.coupons
+
+import java.security.SecureRandom
+import java.time.LocalDate
+
+/** A coupon of a campaign. */
+data class Coupon(val code: String, val percent: Int, val validUntil: LocalDate)
+
+/**
+ * Makes and checks the coupon codes of the shop. A code is a campaign prefix,
+ * a dash and ten characters; letters and digits that are easy to mix up
+ * (0 and O, 1 and I) are left out.
+ */
+class Coupons(private val prefix: String) {
+
+    private val random = SecureRandom()
+    private val issued = mutableMapOf<String, Coupon>()
+
+    private fun randomPart(length: Int): String {
+        val chars = CharArray(length) { ALPHABET[random.nextInt(ALPHABET.length)] }
+        return String(chars)
+    }
+
+    /** Issues count new coupons. A code that was issued before is never issued again. */
+    fun issue(count: Int, percent: Int, validUntil: LocalDate): List<Coupon> {
+        require(count in 1..10_000) { "count must be between 1 and 10000" }
+        require(percent in 1..90) { "percent must be between 1 and 90" }
+        val made = mutableListOf<Coupon>()
+        while (made.size < count) {
+            val code = "$prefix-${randomPart(10)}"
+            if (code in issued) {
+                continue
+            }
+            val coupon = Coupon(code, percent, validUntil)
+            issued[code] = coupon
+            made += coupon
+        }
+        return made
+    }
+
+    /**
+     * Reads the percent a customer typed after the code, as in "SPRING-AB12CD34EF 15".
+     * Returns the percent of the coupon when the customer gave none.
+     */
+    fun percentOf(input: String): Int? {
+        val words = input.trim().split(Regex("\\s+"))
+        val coupon = issued[words[0].uppercase()] ?: return null
+        var percent = coupon.percent
+        if (words.size > 1) {
+            try {
+                percent = minOf(percent, words[1].toInt())
+            } catch (e: NumberFormatException) {
+            }
+        }
+        return percent
+    }
+
+    /** The coupon of a code that is still valid on the given day, or null. */
+    fun redeem(code: String, today: LocalDate): Coupon? {
+        val coupon = issued[code.trim().uppercase()] ?: return null
+        if (today.isAfter(coupon.validUntil)) {
+            return null
+        }
+        issued.remove(coupon.code)
+        return coupon
+    }
+
+    fun outstanding(): Int = issued.size
+
+    companion object {
+        // TODO: make the alphabet a setting of the campaign
+        const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    }
+}

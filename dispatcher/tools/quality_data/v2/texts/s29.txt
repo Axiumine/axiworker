@@ -1,0 +1,69 @@
+# Migrating from cronwheel 1.x to 2.0
+
+cronwheel 2.0 cleans up names that grew over five years and changes three defaults that
+surprised people. This guide lists everything a project has to do. Most of it is done by
+the codemod; the changes in behaviour are not, so read section 3 even when the codemod
+reports that nothing is left to do.
+
+## 1. Requirements
+
+- Node 20 or newer. Node 18 was the minimum of 1.x and is no longer supported: 2.0 uses
+  the built-in `node:sqlite` module for the job store.
+- TypeScript users need TypeScript 5.4 or newer for the new job types.
+
+## 2. Run the codemod
+
+    npx cronwheel-codemod v2 src/
+
+It rewrites imports and calls in place, and prints the files it changed and the places it
+was not sure about. What it does:
+
+| 1.x | 2.0 |
+|---|---|
+| `scheduleJob(name, cron, fn)` | `defineJob({ name, cron, run: fn })` |
+| `options.timezone` | `options.tz` |
+| `import cronwheel from 'cronwheel'` | `import { createWheel } from 'cronwheel'` |
+
+`runJob(name)`, which starts a job by hand, is unchanged.
+
+## 3. Changed behaviour (the codemod cannot do this for you)
+
+### Time zone
+
+1.x read cron expressions in the local time zone of the server. 2.0 reads them in UTC
+unless a job sets `tz`. A job written as `0 3 * * *` on a server in Berlin ran at 03:00
+Berlin time and now runs at 03:00 UTC. Either add `tz: 'Europe/Berlin'` to such jobs, or
+set `defaultTz` once when you create the wheel.
+
+### Missed runs
+
+When a 1.x process started, it ran every job whose time had passed while the process was
+down, once. People with a nightly import got a surprise import at 10:00 after a deploy.
+2.0 skips missed runs. A job that really must catch up sets `catchUp: true`.
+
+### Overlapping runs
+
+In 1.x a job could start again while its last run was still going (`allowOverlap` was
+`true` by default). In 2.0 `allowOverlap` is `false` by default: the new run is skipped
+and the event `skipped` is emitted with the reason `overlap`. `maxRetries` still defaults
+to 3.
+
+## 4. Migrate the job store
+
+2.0 keeps the same file (`jobs.db` by default) with a new layout. Stop the 1.x process,
+then run once:
+
+    npx cronwheel migrate ./jobs.db
+
+It first writes a backup, `jobs.db.v1`, beside the file. A 2.0 process refuses to open a
+1.x store and says so; it never migrates on its own.
+
+## 5. How long 1.x lives
+
+- 1.x got its last new feature on 2026-06-30.
+- Security and bug fixes for 1.x end on 2026-12-31.
+
+## 6. Getting help
+
+Open a discussion with the output of the codemod. The full list of the renamed types is
+in `docs/v2-types.md`.

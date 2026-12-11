@@ -1,0 +1,21 @@
+203.0.113.41 - - [10/Dec/2026:11:01:16 +0000] "GET /api/reports HTTP/1.1" 200 2204 "-" "python-requests/2.32.3" rt=0.118s
+198.51.100.9 - - [10/Dec/2026:11:01:20 +0000] "GET /api/health HTTP/1.1" 200 15 "-" "curl/8.5.0" rt=0.002s
+203.0.113.41 - - [10/Dec/2026:11:01:23 +0000] "GET /api/reports/weekly?w=49 HTTP/1.1" 200 48112 "-" "python-requests/2.32.3" rt=1.204s
+198.51.100.66 - - [10/Dec/2026:11:01:26 +0000] "GET / HTTP/1.1" 200 3011 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0" rt=0.006s
+198.51.100.66 - - [10/Dec/2026:11:01:31 +0000] "GET /assets/main.41c9.js HTTP/1.1" 200 180244 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0" rt=0.021s
+2026/12/10 11:01:32 [warn] 31#31: *1712 an upstream response is buffered to a temporary file /var/cache/nginx/proxy_temp/4/01/0000000014 while reading upstream, client: 203.0.113.41, server: api.example.com, request: "GET /api/reports/export?y=2026 HTTP/1.1", upstream: "http://127.0.0.1:8000/api/reports/export?y=2026", host: "api.example.com"
+203.0.113.41 - - [10/Dec/2026:11:01:37 +0000] "GET /api/reports/export?y=2026 HTTP/1.1" 200 9412033 "-" "python-requests/2.32.3" rt=3.880s
+198.51.100.9 - - [10/Dec/2026:11:01:41 +0000] "GET /api/health HTTP/1.1" 200 15 "-" "curl/8.5.0" rt=0.001s
+198.51.100.66 - - [10/Dec/2026:11:01:44 +0000] "POST /api/login HTTP/1.1" 200 311 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0" rt=0.240s
+198.51.100.66 - - [10/Dec/2026:11:01:49 +0000] "GET /api/reports HTTP/1.1" 200 2204 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0" rt=0.094s
+2026/12/10 11:01:50 [error] 31#31: *1790 recv() failed (104: Connection reset by peer) while reading response header from upstream, client: 198.51.100.66, server: api.example.com, request: "POST /api/reports/rebuild HTTP/1.1", upstream: "http://127.0.0.1:8000/api/reports/rebuild", host: "api.example.com"
+198.51.100.66 - - [10/Dec/2026:11:01:50 +0000] "POST /api/reports/rebuild HTTP/1.1" 502 157 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0" rt=0.412s
+198.51.100.9 - - [10/Dec/2026:11:01:55 +0000] "GET /api/health HTTP/1.1" 200 15 "-" "curl/8.5.0" rt=0.002s
+198.51.100.66 - - [10/Dec/2026:11:01:58 +0000] "GET /api/reports/daily?d=2026-12-09 HTTP/1.1" 200 6120 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0" rt=0.301s
+203.0.113.88 - - [10/Dec/2026:11:02:02 +0000] "GET /api/reports/daily?d=2026-12-09 HTTP/1.1" 200 6120 "-" "python-requests/2.32.3" rt=0.288s
+2026/12/10 11:03:01 [error] 31#31: *1841 upstream timed out (110: Connection timed out) while reading response header from upstream, client: 203.0.113.41, server: api.example.com, request: "GET /api/reports/monthly?m=2026-11 HTTP/1.1", upstream: "http://127.0.0.1:8000/api/reports/monthly?m=2026-11", host: "api.example.com"
+203.0.113.41 - - [10/Dec/2026:11:03:01 +0000] "GET /api/reports/monthly?m=2026-11 HTTP/1.1" 504 167 "-" "python-requests/2.32.3" rt=60.001s
+198.51.100.9 - - [10/Dec/2026:11:03:02 +0000] "GET /api/health HTTP/1.1" 200 15 "-" "curl/8.5.0" rt=0.001s
+198.51.100.66 - - [10/Dec/2026:11:03:04 +0000] "GET /assets/logo.svg HTTP/1.1" 304 0 "-" "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0" rt=0.001s
+203.0.113.88 - - [10/Dec/2026:11:03:07 +0000] "GET /api/reports/weekly?w=49 HTTP/1.1" 200 48112 "-" "python-requests/2.32.3" rt=1.118s
+198.51.100.9 - - [10/Dec/2026:11:03:09 +0000] "GET /api/health HTTP/1.1" 200 15 "-" "curl/8.5.0" rt=0.002s

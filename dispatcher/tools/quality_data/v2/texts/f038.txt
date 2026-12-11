@@ -1,0 +1,57 @@
+; indexer.ini - settings of the catalogue search indexer.
+; A value written as ${NAME} is taken from the environment of the service.
+
+[general]
+instance_name = catalogue-indexer-2
+data_dir = /var/lib/indexer
+workers = 6
+profiling = off
+
+[logging]
+; Levels: error, warn, info, debug. Use debug on the staging instance only:
+; it writes every indexed document to the log.
+level = warn
+;level = debug
+file = /var/log/indexer/indexer.log
+rotate_mb = 100
+keep_files = 8
+
+[http]
+bind = 127.0.0.1:9412
+; The catalogue admin pages and the shop front end call the suggest API
+; from the browser. No other site may.
+cors_allow_origin = https://admin.catalogue.example.com, https://shop.example.com
+cors_allow_methods = *
+cors_max_age = 600
+request_timeout = 15
+
+[source]
+type = postgres
+host = catalogue-db.example.com
+database = catalogue
+user = indexer
+password = ${INDEXER_DB_PASSWORD}
+poll_interval = 20
+batch_size = 500
+
+[search_cluster]
+urls = https://search-1.example.com:9200, https://search-2.example.com:9200
+username = indexer
+api_key_file = /etc/indexer/search-api-key
+ca_file = /etc/indexer/search-ca.pem
+verify_certificates = true
+; "verify_certificates = false" was for the self-signed test cluster, which
+; is gone. Do not bring it back.
+index_prefix = catalogue_
+shards = 3
+replicas = 1
+refresh_interval = 30s
+
+[synonyms]
+file = /etc/indexer/synonyms.txt
+reload_on_change = true
+
+[alerts]
+webhook = https://hooks.example.com/services/indexer
+token = ${INDEXER_ALERT_TOKEN}
+lag_threshold_s = 300

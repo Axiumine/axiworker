@@ -1,0 +1,42 @@
+test_the_answer_text_cannot_fake_timings (test_requestlog.TimingsExtract.test_the_answer_text_cannot_fake_timings)
+A quote inside a JSON string is escaped, so text of the model that looks like a timings object is never found. ... ok
+test_the_last_chunk_of_a_stream (test_requestlog.TimingsExtract.test_the_last_chunk_of_a_stream) ... ok
+test_the_numbers_are_plain_python_types (test_requestlog.TimingsExtract.test_the_numbers_are_plain_python_types) ... ok
+test_the_tail_is_enough_for_a_long_answer (test_requestlog.TimingsExtract.test_the_tail_is_enough_for_a_long_answer) ... ok
+test_the_usage_chunk_at_the_end_of_a_stream (test_requestlog.TimingsExtract.test_the_usage_chunk_at_the_end_of_a_stream) ... ok
+test_the_work_is_bounded (test_requestlog.TimingsExtract.test_the_work_is_bounded) ... ok
+test_timings_without_numbers_fall_back_to_usage (test_requestlog.TimingsExtract.test_timings_without_numbers_fall_back_to_usage) ... ok
+test_usage_is_the_fallback_and_has_no_speeds (test_requestlog.TimingsExtract.test_usage_is_the_fallback_and_has_no_speeds) ... ok
+test_wrong_types_are_not_numbers (test_requestlog.TimingsExtract.test_wrong_types_are_not_numbers) ... ok
+test_comment_keys_are_allowed (test_scheduler.TestConfig.test_comment_keys_are_allowed) ... ok
+test_parallel_key_default_range_and_type (test_scheduler.TestConfig.test_parallel_key_default_range_and_type) ... FAIL
+test_rejects_non_loopback_listen_and_upstream (test_scheduler.TestConfig.test_rejects_non_loopback_listen_and_upstream) ... ok
+test_rejects_typos_duplicates_and_bad_values (test_scheduler.TestConfig.test_rejects_typos_duplicates_and_bad_values) ... ok
+test_the_deprecated_yaml_repair_key_is_accepted_and_ignored (test_scheduler.TestConfig.test_the_deprecated_yaml_repair_key_is_accepted_and_ignored)
+Older configs carry `yaml_repair`: they must still load; the key does nothing (a warning when it is true). ... ok
+test_valid_minimal_config (test_scheduler.TestConfig.test_valid_minimal_config) ... ok
+test_class_rules_hold_under_random_traffic (test_scheduler.TestFuzz.test_class_rules_hold_under_random_traffic) ... ok
+test_random_traffic_keeps_the_invariants (test_scheduler.TestFuzz.test_random_traffic_keeps_the_invariants) ... ok
+test_a_client_cannot_take_both_slots_while_another_waits (test_scheduler.TestParallel.test_a_client_cannot_take_both_slots_while_another_waits) ... ok
+test_close_leaves_running_tickets_running (test_scheduler.TestParallel.test_close_leaves_running_tickets_running) ... ok
+test_deadline_of_a_waiting_ticket_does_not_touch_running_slots (test_scheduler.TestParallel.test_deadline_of_a_waiting_ticket_does_not_touch_running_slots) ... ok
+test_default_is_one_slot_and_in_flight_view_matches (test_scheduler.TestParallel.test_default_is_one_slot_and_in_flight_view_matches) ... ok
+test_ending_one_running_ticket_frees_only_its_own_slot (test_scheduler.TestParallel.test_ending_one_running_ticket_frees_only_its_own_slot) ... ok
+test_fairness_across_clients_with_two_slots (test_scheduler.TestParallel.test_fairness_across_clients_with_two_slots) ... ok
+test_never_more_than_parallel_and_all_slots_fill_when_enough_wait (test_scheduler.TestParallel.test_never_more_than_parallel_and_all_slots_fill_when_enough_wait) ... ok
+test_no_burst_hold_with_parallel_above_one (test_scheduler.TestParallel.test_no_burst_hold_with_parallel_above_one) ... ok
+test_one_slot_keeps_the_burst_and_the_grace_hold (test_scheduler.TestParallel.test_one_slot_keeps_the_burst_and_the_grace_hold) ... ok
+test_priority_classes_and_class_2_turn_rule_with_two_slots (test_scheduler.TestParallel.test_priority_classes_and_class_2_turn_rule_with_two_slots) ... ok
+
+======================================================================
+FAIL: test_parallel_key_default_range_and_type (test_scheduler.TestConfig.test_parallel_key_default_range_and_type)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/axiworker/dispatcher/tests/test_scheduler.py", line 412, in test_parallel_key_default_range_and_type
+    self.assertEqual(q.waiting, 0)
+AssertionError: 1 != 0
+
+----------------------------------------------------------------------
+Ran 308 tests in 141.207s
+
+FAILED (failures=1, skipped=11)

@@ -1,0 +1,65 @@
+{
+  "name": "@example/route-planner",
+  "version": "5.3.2",
+  "description": "Route planning service: matrix, isochrone and snapping endpoints",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/server.js",
+  "bin": {
+    "route-planner": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "packageManager": "pnpm@9.4.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "lint": "eslint src test",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "bench": "node bench/matrix.mjs --rounds 25",
+    "migrate": "node dist/cli.js migrate"
+  },
+  "dependencies": {
+    "fastify": "4.28.1",
+    "@fastify/rate-limit": "9.1.0",
+    "pg": "8.12.0",
+    "pino": "9.3.2",
+    "undici": "6.19.2",
+    "zod": "3.23.8",
+    "h3-js": "4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.14.10",
+    "@types/pg": "8.11.6",
+    "eslint": "9.7.0",
+    "tsx": "4.16.2",
+    "typescript": "5.5.3",
+    "vitest": "2.0.3"
+  },
+  "optionalDependencies": {
+    "bufferutil": "4.0.8"
+  },
+  "pnpm": {
+    "overrides": {
+      "semver": "7.6.3"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://git.example.com/maps/route-planner.git"
+  },
+  "bugs": {
+    "url": "https://git.example.com/maps/route-planner/issues"
+  },
+  "publishConfig": {
+    "registry": "https://npm.example.com/"
+  }
+}

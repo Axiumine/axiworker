@@ -1,0 +1,40 @@
+#!/bin/bash
+# Tests of install-axiworker.sh that touch nothing on the machine: rendering, dry run, rollback listing, and the scrub of the output.
+# Run from anywhere:   bash deploy/test-installer.sh
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+REPO=$(cd "$HERE/.." && pwd)
+INSTALL="$HERE/install-axiworker.sh"
+T=$(mktemp -d)
+trap 'rm -rf "${T:?}"' EXIT
+pass=0; fail=0
+ok() { pass=$((pass + 1)); echo "  ok   $1"; }
+bad() { fail=$((fail + 1)); echo "  FAIL $1"; }
+check() { # check NAME COMMAND...: the command must succeed
+  local name=$1; shift
+  if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name"; fi
+}
+check_not() { # check_not NAME COMMAND...: the command must fail
+  local name=$1; shift
+  if "$@" >/dev/null 2>&1; then bad "$name"; else ok "$name"; fi
+}
+
+# a fixture machine: every path lives under $T
+mkdir -p "$T/engine" "$T/conf/keys" "$T/textfile"
+printf '#!/bin/sh\n' > "$T/engine/llama-server"; chmod 755 "$T/engine/llama-server"
+: > "$T/model.gguf"; echo test-key-0123456789abcdef > "$T/conf/keys/claude.key"; echo test-key-0123456789abcdef > "$T/conf/up-light.key"
+cat > "$T/axiworker.conf" <<CONF
+MODEL_FILE=$T/model.gguf
+ENGINE_BIN=$T/engine/llama-server
+ENGINE_KEY_FILE=$T/engine.key
+MODEL_PORT=18091
+QUEUE_PORT=18090
+MODEL_ALIAS=test-model
+DISPATCHER_CONF_DIR=$T/conf
+DISPATCHER_DIR=$T/code/dispatcher
+EXPORTER_DIR=$T/code/exporter
+TEXTFILE_DIR=$T/textfile
+CLIENT_KEY_FILE=$T/client.key
+BACKUP_DIR=$T/backups
+CLIENT_USER=nobody
+CONF

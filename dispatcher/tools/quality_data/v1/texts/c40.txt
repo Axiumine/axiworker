@@ -1,0 +1,154 @@
+    def test_priority_order_and_class_3_last(self):
+        s = Sim(burst_grace_s=0)
+        z = s.submit("Z")
+        c3 = s.submit("c3", 3)
+        c2 = s.submit("c2", 2)
+        c1 = s.submit("c1", 1)
+        s.drain()
+        self.assertEqual(s.order, [z, c1, c2, c3])
+
+    def test_class_2_gets_one_turn_in_four(self):
+        s = Sim(burst_grace_s=0)
+        z = s.submit("Z")
+        [s.submit(f"p{i}", 1, name=f"P{i}") for i in range(1, 9)]
+        [s.submit(f"q{i}", 2, name=f"Q{i}") for i in range(1, 3)]
+        s.drain()
+        self.assertEqual(s.order, [z, "P1", "P2", "P3", "Q1", "P4", "P5", "P6", "Q2", "P7", "P8"])
+
+    def test_class_2_alone_is_served_and_class_1_arrival_preempts_next_turn(self):
+        s = Sim(burst_grace_s=0)
+        z = s.submit("Z")
+        s.submit("q1", 2, name="Q1")
+        s.submit("q2", 2, name="Q2")
+        s.complete()                              # Q1 runs
+        s.submit("p", 1, name="P")
+        s.complete()
+        self.assertEqual(s.order, [z, "Q1", "P"])
+
+    def test_round_robin_by_client_least_recently_served_first(self):
+        s = Sim(burst_max_requests=1, burst_grace_s=0)
+        s.submit("Z")
+        for i in range(20):
+            s.submit("A", name=f"A{i}")
+        s.submit("B", name="B0")
+        s.submit("B", name="B1")
+        s.drain()
+        self.assertEqual(s.order[1:7], ["A0", "B0", "A1", "B1", "A2", "A3"])
+
+    def remove_stale(self, path):
+        try:
+            os.unlink(path)
+        except OSError as e:
+            log.warning("cannot remove %s: %s", path, e.strerror)
+
+    def test_round_robin_three_clients(self):
+        s = Sim(burst_max_requests=1, burst_grace_s=0)
+        s.submit("Z")
+        for c in "ABC":
+            for i in range(3):
+                s.submit(c, name=f"{c}{i}")
+        s.drain()
+        self.assertEqual(s.order[1:], ["A0", "B0", "C0", "A1", "B1", "C1", "A2", "B2", "C2"])
+
+    def test_newcomer_takes_its_place_in_the_round_at_its_arrival(self):
+        s = Sim(burst_max_requests=1, burst_grace_s=0)
+        s.submit("Z")
+        for i in range(5):
+            s.submit("A", name=f"A{i}")
+        s.complete()                              # A0 runs
+        s.submit("N", name="N0")                  # arrives after A was served: behind A's next turn, ahead of A's later ones
+        s.drain()
+        self.assertEqual(s.order[1:5], ["A0", "A1", "N0", "A2"])
+
+    def test_a_fresh_client_id_does_not_jump_ahead_of_clients_already_waiting(self):
+        """Review finding: a new X-Client-Id on every request used to beat every client that had been served before."""
+        s = Sim(burst_max_requests=1, burst_grace_s=0)
+        s.submit("legit", name="L0")
+        s.complete()                              # legit was served once
+        s.submit("Z", name="Z0")                  # the slot is busy
+        s.submit("legit", name="L1")              # legit waits (served before, so its place is old)
+        for i in range(4):                        # the attacker arrives later, with a new id each time
+            s.submit(f"evil-{i}", name=f"E{i}")
+        s.drain()
+        self.assertEqual(s.order[2:], ["L1", "E0", "E1", "E2", "E3"])     # in arrival order, legit first
+
+    def test_newcomers_keep_their_arrival_order(self):
+        s = Sim(burst_max_requests=1, burst_grace_s=0)
+        s.submit("Z")
+        for c in "XYW":
+            s.submit(c, name=f"{c}0")
+        s.drain()
+        self.assertEqual(s.order[1:], ["X0", "Y0", "W0"])
+
+    def test_cap_on_queued_requests_per_client(self):
+        s = Sim(client_max_queue=3, burst_grace_s=0)
+        s.submit("Z")
+        for i in range(3):
+            s.submit("one", name=f"O{i}")
+        with self.assertRaises(QueueFull) as cm:
+            s.submit("one", name="O3")
+        self.assertEqual(cm.exception.reason, "client_limit")
+        s.submit("other", name="P0")              # somebody else still gets in
+        s.drain()
+        self.assertEqual(s.sched.by_client, {})
+        s.submit("one", name="O4")                # the count went back to zero
+        self.assertEqual(s.sched.by_client, {"one": 1} if s.sched.in_flight is None else {})
+
+    def test_cap_on_queued_requests_per_owner_and_it_is_freed_by_drops(self):
+        s = Sim(key_max_queue=4, burst_grace_s=0)
+        s.submit("Z", owner="k0")
+        names = [s.submit(f"c{i}", name=f"K{i}", owner="k1") for i in range(4)]
+        with self.assertRaises(QueueFull) as cm:
+            s.submit("c9", owner="k1")
+        self.assertEqual(cm.exception.reason, "key_limit")
+        s.submit("c9", name="Other", owner="k2")  # another key file is not affected
+        s.sched.finish(s.tickets[names[0]])       # a queued request is withdrawn (caller hung up): its place is free again
+        s.submit("c10", name="K9", owner="k1")
+        s.drain()
+        self.assertEqual(s.sched.by_owner, {})
+
+    def test_burst_up_to_max_requests(self):
+        s = Sim(burst_max_requests=4, burst_overdue_factor=1000, burst_grace_s=0)
+        s.submit("Z")
+        for i in range(1, 7):
+            s.submit("A", name=f"A{i}")
+        s.submit("B", name="B1")
+        s.drain()
+        self.assertEqual(s.order[1:], ["A1", "A2", "A3", "A4", "B1", "A5", "A6"])
+        self.assertIn("max_requests", s.burst_reasons())
+        self.assertEqual(len([h for h in s.hooks if h[0] == "burst_continue"]), 4)    # A2 A3 A4 and A6
+
+    def test_burst_up_to_max_seconds(self):
+        s = Sim(burst_max_requests=10, burst_max_seconds=2.5, burst_overdue_factor=1000, burst_grace_s=0)
+        s.submit("Z")
+        for i in range(1, 7):
+            s.submit("A", name=f"A{i}")
+        s.submit("B", name="B1")
+        s.drain(dur=1.0)
+        self.assertEqual(s.order[1:6], ["A1", "A2", "A3", "B1", "A4"])
+        self.assertIn("max_seconds", s.burst_reasons())
+
+    def test_burst_cut_when_another_client_waited_longer_than_its_share(self):
+        # service time 1 s, 2 waiting clients, factor 1.5: B is overdue after waiting more than 3 s
+        s = Sim(burst_max_requests=10, burst_overdue_factor=1.5, burst_grace_s=0)
+        s.submit("Z")
+        for i in range(1, 9):
+            s.submit("A", name=f"A{i}")
+        s.complete(1.0)                           # Z done, A1 runs; B arrives only now and has waited 0
+        s.submit("B", name="B1")
+        s.drain(dur=1.0)
+        order = s.order
+        self.assertEqual(order[1:5], ["A1", "A2", "A3", "A4"])
+        self.assertEqual(order[5], "B1")
+        self.assertIn("overdue", s.burst_reasons())
+
+    def test_burst_not_cut_for_a_class_it_outranks_but_cut_for_a_higher_class(self):
+        s = Sim(burst_max_requests=10, burst_overdue_factor=1000, burst_grace_s=0)
+        s.submit("Z")
+        for i in range(1, 5):
+            s.submit("A", 2, name=f"A{i}")
+        s.complete()                              # A1 runs (class 2)
+        s.submit("P", 1, name="P1")               # a class-1 request cuts A's burst
+        s.complete()
+        self.assertEqual(s.order[1:3], ["A1", "P1"])
+        self.assertIn("priority", s.burst_reasons())

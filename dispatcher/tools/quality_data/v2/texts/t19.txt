@@ -1,0 +1,47 @@
+Billing API - integration notes (v2)
+
+Base URL: https://api.billing.example.com/v2
+Auth: every call carries an API key in the header `X-Api-Key`. Keys are
+issued per integration; a key of the sandbox does not work in production.
+
+Endpoints and limits
+
+| Endpoint                  | Method | Limit (per key)   | Max page size | Idempotent |
+|---------------------------|--------|-------------------|---------------|------------|
+| /invoices                 | GET    | 300 / minute      | 200           | yes        |
+| /invoices                 | POST   | 60 / minute       | -             | with key   |
+| /invoices/{id}/pdf        | GET    | 30 / minute       | -             | yes        |
+| /customers                | GET    | 240 / minute      | 500           | yes        |
+| /customers/{id}           | PATCH  | 120 / minute      | -             | no         |
+| /payments                 | POST   | 90 / minute       | -             | with key   |
+| /payments/{id}/refund     | POST   | 20 / minute       | -             | with key   |
+| /reports/revenue          | GET    | 6 / hour          | -             | yes        |
+| /webhooks                 | GET    | 45 / minute       | 100           | yes        |
+
+Notes
+- "with key" means the call is idempotent when it carries the header
+  `Idempotency-Key`; the server remembers a key for 24 hours.
+- A call over the limit gets HTTP 429 with the header `Retry-After` in
+  seconds. Limits of the sandbox are one tenth of the table.
+- Lists are paged with `page[size]` and `page[after]`. Without a size the
+  server returns 50 items.
+- Amounts are integers in the minor unit of the currency (cents). The
+  largest amount of one payment is 250,000.00 in the major unit.
+- Timestamps are RFC 3339 in UTC.
+
+Webhooks
+- Events: invoice.finalized, invoice.paid, payment.failed, refund.created.
+- Delivery is retried 8 times over 36 hours with exponential back-off; then
+  the endpoint is marked as failing and the owner gets a mail.
+- Each delivery is signed with HMAC-SHA256 over the raw body; the signature
+  is in the header `X-Billing-Signature`. Reject a delivery older than 5
+  minutes.
+
+Errors
+- 400 validation (the field is named in `error.field`), 401 unknown key,
+  403 key without the scope, 404, 409 conflict of an idempotency key with
+  another body, 422 business rule, 429, 5xx.
+
+Changes since v1
+- `/charges` became `/payments`; v1 stays until 2027-03-31.
+- The PDF endpoint is new.

@@ -1,0 +1,12 @@
+## Why not only the public benchmarks
+
+Public sets are useful and we will run a few of them as a sanity check, so a model can be compared with the numbers its authors publish:
+
+- BoolQ and SST-2 for yes/no and labelling, IFEval for following instructions, MMLU for general knowledge, CNN/DailyMail with ROUGE for summaries.
+
+They cannot be the score, for four reasons:
+
+1. **They test something else.** None asks "does this diff build SQL by string concatenation?" or "which tests fail in this log, and why?". The text is news, reviews and Wikipedia, not code, diffs and logs. A model can be good at one and weak at the other, and small 1-bit and ternary models often are.
+2. **They do not weigh errors the way we do.** One accuracy number treats a missed problem and a false alarm alike. For a flagging worker the recall of `yes` matters most, and the share of `unsure` matters too.
+3. **ROUGE does not measure a good summary.** It counts shared words, so a summary that drops the one failing test can score well. We need to know whether the facts that matter survived and none was invented.
+4. **Public sets leak into training data.** A small model trained on them looks better than it is on new text. Our items are written from this repository and from logs it produced, and new ones can be added at any time.

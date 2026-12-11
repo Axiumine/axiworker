@@ -1,0 +1,43 @@
+Harborline 7.3 release meeting - minutes
+Thursday 2026-04-09, 14:00-14:40
+Present: Mara (release manager), Tobias, Lena, Anton, Yusuf (QA), Priya (support)
+Absent: Kofi
+
+1. State of the release candidate
+Yusuf: RC2 failed the 48-hour soak test. The memory of the sync service grew from 1.1 GB
+to 3.4 GB and the service was killed after 31 hours. Everything else on the checklist is
+green: the upgrade test from 7.2, the installer on all four platforms, performance within
+2% of 7.2.
+
+2. Open issues marked as blockers
+- HL-3299 (wrong time zone in exported reports): fixed and verified in RC2. Closed.
+- HL-3310 (memory growth in the sync service): this is what killed the soak test. Tobias
+  found the cause on Wednesday, a cache of folder listings that is never trimmed. A fix
+  is in review. Stays a blocker.
+- HL-3342 (the new dark theme has table headers nobody can read): Priya says support can
+  live with it, since the dark theme is opt-in and marked as a preview. Agreed: the
+  blocker flag comes off and it is fixed in 7.3.1.
+
+3. Release date
+The planned date, 2026-04-14, cannot be kept: a new candidate needs a full soak test.
+Mara proposed 2026-04-21. Anton asked whether 2026-04-16 would do with a soak test
+shortened to 24 hours; Yusuf was against it, because the failure showed only after 31
+hours. Decision: the release moves to 2026-04-21. Priya tells the two customers who were
+promised the old date.
+
+4. Plan until then
+- Tobias: merge the fix for HL-3310 by Friday. He owns the issue until the soak test has
+  passed.
+- Mara: build RC3 on Monday 2026-04-13 and start the soak test the same day.
+- Yusuf: soak test and the short regression run on RC3; result by Wednesday evening.
+- Lena: finish the upgrade notes, with HL-3342 as a known issue, before the weekend.
+  Anton was asked first but is on leave next week.
+- Go/no-go call: Monday 2026-04-20, 10:00, same group. If RC3 fails the soak test there
+  is no time for an RC4, and the date moves again.
+
+5. Other
+- Kofi's request to include the new export format was declined for 7.3: it is not
+  finished. Candidate for 7.4.
+- The next regular meeting is replaced by the go/no-go call.
+
+Minutes: Lena

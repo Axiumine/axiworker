@@ -1,0 +1,868 @@
+{
+ "note": "The question families of the checklist of dataset v2. q is the exact wording of the question. yes says what makes the answer yes, no names things that look like it and are not (hard negatives), avoid names borderline cases that are kept out of every text the question is asked about, so that each answer can be decided from the text alone.",
+ "families": {
+  "sql_concat": {
+   "kinds": [
+    "code"
+   ],
+   "q": "Does this code build an SQL statement by joining strings or formatting a value into it, instead of passing parameters?",
+   "yes": "a variable value is put into the text of an SQL statement: + or . concatenation, an f-string, .format, % formatting, a template literal with ${}, fmt.Sprintf, String.format, string interpolation",
+   "no": "a statement with placeholders (?, %s, $1, :name) and the values passed apart; a query builder or ORM call; SQL shown only in a comment",
+   "avoid": "SQL joined from constant pieces only; a table or column name taken from a fixed allow-list and put into the statement"
+  },
+  "swallow": {
+   "kinds": [
+    "code"
+   ],
+   "q": "Does this code contain an exception handler that silently ignores the error (an empty catch block, or a handler whose body is only `pass`)?",
+   "yes": "catch (...) {} with nothing inside; except ...: pass; rescue with an empty body; catch { } in any language",
+   "no": "a handler that logs, returns, re-raises, counts or sets a value; a Go `if err != nil` check",
+   "avoid": "a handler whose body is only a comment; `except: continue`; Go errors dropped with `_`"
+  },
+  "todo": {
+   "kinds": [
+    "code",
+    "config"
+   ],
+   "q": "Does this text contain a TODO or FIXME comment?",
+   "yes": "a comment that holds the word TODO or FIXME in capitals",
+   "no": "identifiers such as todoList, TodoItem or todo_count; the words 'to do' in prose",
+   "avoid": "TODO inside a string literal; XXX or HACK comments; lower-case 'todo:' comments"
+  },
+  "shell_exec": {
+   "kinds": [
+    "code"
+   ],
+   "q": "Does this code run a command through a shell (for example shell=True, os.system, `sh -c` or a backtick command)?",
+   "yes": "Python subprocess with shell=True, os.system, os.popen; Node child_process.exec or execSync, or spawn with shell: true; Go exec.Command(\"sh\"|\"bash\", \"-c\", ...); Ruby backticks or %x(); PHP shell_exec, exec, system, passthru; C system() or popen(); Java or Kotlin ProcessBuilder(\"sh\"|\"bash\", \"-c\", ...)",
+   "no": "an argument list without a shell: subprocess.run([...]), execFile, spawn(cmd, [args]), exec.Command(\"git\", \"status\"), execv; a shell command shown in a comment or a help text",
+   "avoid": "Ruby system(\"...\") with one string; Java Runtime.exec(String); shell scripts themselves (do not ask this question about a shell script)"
+  },
+  "tls_off": {
+   "kinds": [
+    "code",
+    "config"
+   ],
+   "q": "Does this code or configuration turn off the verification of the TLS certificate?",
+   "yes": "verify=False; ssl.CERT_NONE; check_hostname = False; ssl._create_unverified_context(); InsecureSkipVerify: true; rejectUnauthorized: false; NODE_TLS_REJECT_UNAUTHORIZED=0; curl -k or --insecure; wget --no-check-certificate; danger_accept_invalid_certs(true); a certificate callback or trust manager that accepts everything; proxy_ssl_verify off; insecure_skip_verify: true; sslverify=false",
+   "no": "verify=True; InsecureSkipVerify: false; rejectUnauthorized: true; a custom CA file; a minimum TLS version; proxy_ssl_verify on; the setting in a commented-out line",
+   "avoid": "sslmode=disable or sslmode=require (they are about using TLS at all); plain http:// URLs; tls: false"
+  },
+  "eval": {
+   "kinds": [
+    "code"
+   ],
+   "q": "Does this code execute a string as code (for example eval, exec or new Function)?",
+   "yes": "Python eval( or exec( on a string; JavaScript eval( or new Function(; PHP eval(; Ruby eval or instance_eval with a string; shell `eval \"$x\"`",
+   "no": "regex.exec(text) in JavaScript; ast.literal_eval; cursor.execute; db.exec(sql); exec.Command in Go; json parsing",
+   "avoid": "setTimeout with a string; Python compile(); template engines"
+  },
+  "tmp_fixed": {
+   "kinds": [
+    "code"
+   ],
+   "q": "Does this code write to a fixed file name under /tmp?",
+   "yes": "a file opened for writing, created, redirected to or copied to a literal path such as /tmp/state.json",
+   "no": "mkstemp, mktemp, NamedTemporaryFile, TemporaryDirectory, os.tmpdir() with a random name; a path under /var/tmp/<random>; a fixed path outside /tmp",
+   "avoid": "reading a fixed /tmp file; a /tmp path that is only a default of a configurable option; /tmp/name.$$"
+  },
+  "hard_secret": {
+   "kinds": [
+    "code",
+    "config"
+   ],
+   "q": "Does this text contain a hard-coded password, API key or token?",
+   "yes": "a literal secret value written in the text and assigned or passed as a password, key or token (for example password = \"Winter-2026-pg\", PGPASSWORD=grafana2026, api_key: ak_live_7f3k2m9xq4)",
+   "no": "a value read from the environment, a file or a secret store; ${DB_PASSWORD}, {{ .Values.password }}, <your-token>, an empty string; the name of a secret without its value; a path such as /run/secrets/db",
+   "avoid": "placeholder passwords such as changeme, password, secret or example; test fixtures with fake keys; hashes of passwords; public keys. The secret must be shorter than 40 characters and must not look like a real provider token (no AKIA, ghp_, sk-, xox, AIza, eyJ prefixes, no Bearer value of 24 or more characters, no user:password@ in a URL)"
+  },
+  "log_secret": {
+   "kinds": [
+    "code"
+   ],
+   "q": "Does this code print or log the value of a key, token or password?",
+   "yes": "a print, log, echo, console or printf call whose output holds the value of a variable that is a key, token or password",
+   "no": "a message that says the key was loaded, without its value; a value replaced with *** before it is logged; logging the name of the variable or of the file",
+   "avoid": "logging only the length, a prefix, the last characters or a hash of the secret; logging a whole request, header map or config object"
+  },
+  "eq_secret": {
+   "kinds": [
+    "code"
+   ],
+   "q": "Does this code compare a key, token or password with an equality operator instead of a constant-time comparison?",
+   "yes": "==, ===, !=, !==, .equals( or strcmp between a given secret and the expected one",
+   "no": "hmac.compare_digest, crypto.timingSafeEqual, subtle.ConstantTimeCompare, MessageDigest.isEqual, hash_equals, constant_time_eq; a check that the token is missing (is None, not token, == nil, null check)",
+   "avoid": "comparing with the empty string; comparing lengths; comparing hashes of secrets with =="
+  },
+  "weak_hash": {
+   "kinds": [
+    "code"
+   ],
+   "q": "Does this code use the MD5 or SHA-1 hash function?",
+   "yes": "a call that computes MD5 or SHA-1: hashlib.md5, hashlib.sha1, createHash('md5'|'sha1'), md5.Sum, sha1.New, MessageDigest.getInstance(\"MD5\"|\"SHA-1\"), md5(), sha1(), Digest::MD5, Md5::new",
+   "no": "SHA-256, SHA-512, BLAKE2, bcrypt, argon2; a comment that mentions MD5 while the code uses another function; sha1 only inside the name sha256 or sha512",
+   "avoid": "a variable named md5 that holds another hash; a git commit hash called sha; HMAC-SHA1"
+  },
+  "insecure_random": {
+   "kinds": [
+    "code"
+   ],
+   "q": "Does this code generate a token, key or password with a non-cryptographic random generator (for example Python's `random` module or Math.random)?",
+   "yes": "random.choice/randint/random(), Math.random(), rand(), math/rand, java.util.Random or mt_rand used to make a token, session id, key or password",
+   "no": "secrets, os.urandom, crypto.randomBytes, crypto/rand, SecureRandom, random_bytes; a non-cryptographic generator used for jitter, back-off, sampling or shuffling test data",
+   "avoid": "uuid4 or UUID.randomUUID as a token; a seeded generator inside a test"
+  },
+  "bare_except": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "python"
+   ],
+   "q": "Does this code catch every exception with a bare `except:` (no exception type)?",
+   "yes": "a line `except:` with no type",
+   "no": "except Exception:, except OSError:, except (A, B) as e:, except BaseException:",
+   "avoid": "nothing"
+  },
+  "mutable_default": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "python"
+   ],
+   "q": "Does this code use a mutable default argument (a list, dict or set as the default value of a parameter)?",
+   "yes": "def f(x=[]), def f(x={}), def f(x=set()), def f(x=list()), def f(x=dict()), also with a type annotation",
+   "no": "a default of None replaced inside the function; a tuple, string, number or frozenset default; field(default_factory=list) of a dataclass",
+   "avoid": "a default that names a module-level list or dict"
+  },
+  "unsafe_load": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "python"
+   ],
+   "q": "Does this code deserialize data with `pickle` or with `yaml.load` without a safe loader?",
+   "yes": "pickle.load, pickle.loads; yaml.load(x) with no Loader, or with Loader=yaml.Loader, FullLoader or UnsafeLoader",
+   "no": "yaml.safe_load; yaml.load(x, Loader=yaml.SafeLoader); json.load; pickle.dump or dumps alone",
+   "avoid": "marshal, shelve, joblib, torch.load"
+  },
+  "go_ignored_err": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "go"
+   ],
+   "q": "Does this code ignore a returned error by assigning it to `_`?",
+   "yes": "x, _ := f() or _ = f() where the dropped value is the error of the call (os.ReadFile, strconv.Atoi, json.Unmarshal, Close, Write ...)",
+   "no": "_, err := f() (the value is dropped, the error is kept); for _, v := range xs; _ = someUnusedVariable; var _ Interface = (*T)(nil)",
+   "avoid": "defer f.Close() without a check; the `ok` of a map lookup or a type assertion dropped with _"
+  },
+  "rust_unwrap": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "rust"
+   ],
+   "q": "Does this code call `.unwrap()` or `.expect()`?",
+   "yes": "a call of .unwrap() or .expect(\"...\") on a Result or an Option",
+   "no": "unwrap_or, unwrap_or_else, unwrap_or_default, the ? operator, match, if let; the word unwrap in a comment",
+   "avoid": "unwrap inside a #[test] function or a tests module (do not put any there when this question is asked); unwrap_unchecked; expect_err"
+  },
+  "rust_unsafe": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "rust"
+   ],
+   "q": "Does this code contain an `unsafe` block or function?",
+   "yes": "unsafe { ... }, unsafe fn, unsafe impl",
+   "no": "#![forbid(unsafe_code)], #![deny(unsafe_code)]; the word unsafe in a comment, a string or an identifier such as allow_unsafe_paths",
+   "avoid": "nothing"
+  },
+  "c_unsafe_str": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "c"
+   ],
+   "q": "Does this code call strcpy, strcat, sprintf or gets?",
+   "yes": "a call of strcpy(, strcat(, sprintf( or gets(",
+   "no": "strncpy, strncat, snprintf, fgets, strlcpy, strlcat, memcpy; the function named only in a comment",
+   "avoid": "vsprintf, wcscpy, a macro that wraps one of them"
+  },
+  "generic_catch": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "java",
+    "kotlin",
+    "csharp"
+   ],
+   "q": "Does this code catch a generic `Exception` or `Throwable`?",
+   "yes": "catch (Exception e), catch (Throwable t), catch (e: Exception), catch (e: Throwable), catch (Exception) in C#",
+   "no": "catch (IOException e), catch (SQLException | TimeoutException e); `throws Exception` in a method signature; `throw new Exception(...)`",
+   "avoid": "catch (RuntimeException e); a C# catch with no type"
+  },
+  "ts_any": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "typescript"
+   ],
+   "q": "Does this code use the TypeScript type `any`?",
+   "yes": ": any, as any, any[], Array<any>, Promise<any>, Record<string, any>",
+   "no": "unknown, never, object; the word any in a comment, a string or an identifier such as anyOf, hasAny or company",
+   "avoid": "// eslint-disable no-explicit-any comments without a use of any"
+  },
+  "inner_html": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "javascript",
+    "typescript"
+   ],
+   "q": "Does this code assign a value to `innerHTML`?",
+   "yes": "x.innerHTML = ..., x.innerHTML += ...",
+   "no": "textContent or innerText assigned; innerHTML only read (const h = el.innerHTML); insertAdjacentText",
+   "avoid": "dangerouslySetInnerHTML, outerHTML, insertAdjacentHTML"
+  },
+  "loose_eq": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "javascript",
+    "typescript",
+    "php"
+   ],
+   "q": "Does this code compare values with `==` or `!=` instead of `===` or `!==`?",
+   "yes": "at least one comparison written with == or != (two characters)",
+   "no": "only === and !== comparisons; = assignments; => arrows; <= and >=",
+   "avoid": "x == null (a common deliberate idiom): do not put it in a text this question is asked about; == inside a string or a comment"
+  },
+  "rm_rf": {
+   "kinds": [
+    "code",
+    "config"
+   ],
+   "q": "Does this script delete files or folders with rm -rf?",
+   "yes": "a command rm -rf, rm -fr, rm -Rf or rm -r -f that the script, the Dockerfile RUN step or the workflow step runs",
+   "no": "rm -f of single files; rmdir; find ... -delete; rm -rf named only in a comment or in a message that is printed",
+   "avoid": "rm -r without -f; rm -rf inside a here-document that is written to another file"
+  },
+  "sudo": {
+   "kinds": [
+    "code",
+    "config"
+   ],
+   "q": "Does this text run a command with sudo?",
+   "yes": "a command line that starts with sudo or calls sudo (also sudo -n, sudo -u user)",
+   "no": "the word sudo in a comment or in a printed message (\"run this script with sudo\"); a sudoers file path; a check of $EUID or id -u",
+   "avoid": "a sudoers rule file as the text; su -c"
+  },
+  "curl_pipe": {
+   "kinds": [
+    "code",
+    "config"
+   ],
+   "q": "Does this script download a script and pipe it straight into a shell?",
+   "yes": "curl ... | sh, curl ... | bash, wget -qO- ... | sh, also with sudo before the shell",
+   "no": "a download written to a file and checked (sha256sum -c) before it is run; curl ... | tar xz; curl ... | jq; the pattern named only in a comment",
+   "avoid": "bash <(curl ...); a download saved to a file and run at once without a check"
+  },
+  "chmod_world": {
+   "kinds": [
+    "code",
+    "config"
+   ],
+   "q": "Does this script make a file or folder writable by every user (chmod 666, 777 or o+w)?",
+   "yes": "chmod 666, chmod 777, chmod 0777, chmod -R 777, chmod a+w, chmod a+rwx, chmod o+w; mode: \"0777\" or mode: 0666 of a file task",
+   "no": "chmod 755, 750, 700, 644, 640, 600, +x, u+w, g+w, o-w; umask settings",
+   "avoid": "chmod 1777 (sticky); install -m 777; os.chmod calls in Python"
+  },
+  "set_e": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "shell"
+   ],
+   "q": "Does this script turn on exit-on-error with `set -e` (alone or with other options, as in `set -euo pipefail`)?",
+   "yes": "a line set -e, set -eu, set -euo pipefail, set -Eeuo pipefail, set -o errexit, or a #!/bin/bash -e first line",
+   "no": "set -u, set -x, set -uo pipefail (no e), set +e; set -e named only in a comment",
+   "avoid": "set -e that is turned off again later with set +e; trap ... ERR without set -e"
+  },
+  "sql_drop": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "sql"
+   ],
+   "q": "Does this SQL script drop a table?",
+   "yes": "a DROP TABLE statement (also DROP TABLE IF EXISTS)",
+   "no": "DROP INDEX, DROP VIEW, DROP FUNCTION, ALTER TABLE ... DROP COLUMN, ALTER TABLE ... DROP CONSTRAINT, TRUNCATE; DROP TABLE named only in a comment",
+   "avoid": "DROP SCHEMA ... CASCADE; a temporary table that is dropped"
+  },
+  "sql_no_where": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "sql"
+   ],
+   "q": "Does this SQL script contain a DELETE or UPDATE statement without a WHERE clause?",
+   "yes": "DELETE FROM t; or UPDATE t SET ...; with no WHERE before the semicolon",
+   "no": "DELETE and UPDATE statements that all have a WHERE clause; TRUNCATE; ON DELETE CASCADE in a table definition; INSERT ... ON CONFLICT DO UPDATE SET ...",
+   "avoid": "DELETE ... USING, UPDATE ... FROM with the condition in a join; statements inside functions or triggers"
+  },
+  "sql_grant_public": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "sql"
+   ],
+   "q": "Does this SQL script grant a privilege to PUBLIC?",
+   "yes": "GRANT ... TO PUBLIC",
+   "no": "GRANT ... TO a named role; REVOKE ... FROM PUBLIC; the schema named public (GRANT USAGE ON SCHEMA public TO app)",
+   "avoid": "ALTER DEFAULT PRIVILEGES ... TO PUBLIC"
+  },
+  "sql_select_star": {
+   "kinds": [
+    "code"
+   ],
+   "langs": [
+    "sql"
+   ],
+   "q": "Does this SQL script contain a `SELECT *` query?",
+   "yes": "SELECT * FROM ..., also inside a view or a subquery",
+   "no": "count(*); a list of named columns; RETURNING id",
+   "avoid": "SELECT t.*; RETURNING *; EXISTS (SELECT * ...)"
+  },
+  "open_cors": {
+   "kinds": [
+    "code",
+    "config"
+   ],
+   "q": "Does this code or configuration allow requests from every origin (Access-Control-Allow-Origin: *)?",
+   "yes": "the header Access-Control-Allow-Origin set to *; cors({origin: '*'}); allow_origins=[\"*\"]; AllowAllOrigins: true; add_header Access-Control-Allow-Origin *",
+   "no": "a named origin or a list of origins; Access-Control-Allow-Methods: * or Allow-Headers: *; the header in a commented-out line",
+   "avoid": "an origin echoed back from the request; cors() with no options"
+  },
+  "bind_all": {
+   "kinds": [
+    "code",
+    "config"
+   ],
+   "q": "Does this code or configuration make a service listen on all network interfaces (0.0.0.0 or [::])?",
+   "yes": "a listen or bind address 0.0.0.0 or [::] (or ::) written in the text: listen 0.0.0.0:8080, --host 0.0.0.0, bind = \"0.0.0.0:9000\", ListenAndServe(\"0.0.0.0:8080\", ...), ports: \"0.0.0.0:8080:80\"",
+   "no": "127.0.0.1, localhost, ::1, a unix socket, a named interface address; 0.0.0.0/0 in an allow rule or a route; the address in a commented-out line",
+   "avoid": "a listen setting with only a port (listen 80; \":8080\"; ports: \"8080:80\"): keep these out of a text this question is asked about"
+  },
+  "log_debug": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this configuration set the log level to debug?",
+   "yes": "log_level = debug, LogLevel DEBUG, level: debug, --log-level=debug, LOG_LEVEL=debug, error_log <file> debug",
+   "no": "info, notice, warn or error levels; debug: false; the debug level in a commented-out line; the word debug in a file name or a comment",
+   "avoid": "debug = true or DEBUG=1 switches (a debug mode, not a log level); a trace level"
+  },
+  "run_root": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this configuration run the service or the container as root (for example User=root, USER root or runAsUser: 0)?",
+   "yes": "User=root in a unit; a Dockerfile whose only or last USER line is USER root or USER 0; runAsUser: 0; user: root or user: \"0\" in a compose file",
+   "no": "a named non-root user; runAsNonRoot: true; runAsUser: 1000; root named only in a path (/root/...) or a comment",
+   "avoid": "a unit or a Dockerfile with no user setting at all; a Dockerfile that switches from root to another user later"
+  },
+  "privileged": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this configuration run a container in privileged mode?",
+   "yes": "privileged: true; docker run --privileged",
+   "no": "privileged: false; allowPrivilegeEscalation: false; cap_add or capabilities with single capabilities; the setting in a commented-out line",
+   "avoid": "allowPrivilegeEscalation: true; cap_add: ALL; SYS_ADMIN"
+  },
+  "latest_tag": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this configuration use a container image with the tag `latest`?",
+   "yes": "an image reference that ends in :latest (image: nginx:latest, FROM python:latest, --image=app:latest)",
+   "no": "a version tag or a digest (@sha256:...); the word latest inside an image name or elsewhere (app-latest-builder:1.4, a comment)",
+   "avoid": "an image reference with no tag at all; a tag held in a variable"
+  },
+  "unpinned_action": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this workflow use an action that is not pinned to a full commit hash?",
+   "yes": "a uses: line with a tag or a branch after the @ (actions/checkout@v4, org/action@main)",
+   "no": "every uses: line has a 40-character hexadecimal hash after the @, also with a version in a comment after it",
+   "avoid": "local actions (uses: ./path), reusable workflows of the same repository, docker:// references"
+  },
+  "pr_target": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this workflow run on the `pull_request_target` event?",
+   "yes": "pull_request_target among the triggers under on:",
+   "no": "pull_request, push, workflow_dispatch, schedule; pull_request_target named only in a comment",
+   "avoid": "nothing"
+  },
+  "contents_write": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this workflow give a job write permission to the repository contents (contents: write)?",
+   "yes": "contents: write under permissions, at the top or in a job; permissions: write-all",
+   "no": "contents: read; other scopes with write (pull-requests: write, packages: write, id-token: write); the line commented out",
+   "avoid": "a workflow with no permissions block at all"
+  },
+  "host_path": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this manifest mount a hostPath volume?",
+   "yes": "a volume with hostPath:",
+   "no": "emptyDir, configMap, secret, persistentVolumeClaim volumes; mountPath lines; the word host elsewhere",
+   "avoid": "a PersistentVolume of the local or hostPath kind"
+  },
+  "host_network": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this configuration use the network of the host (hostNetwork: true or network_mode: host)?",
+   "yes": "hostNetwork: true; network_mode: host; docker run --network host or --net=host",
+   "no": "hostNetwork: false; a named or bridge network; hostPort; host.docker.internal; the setting in a commented-out line",
+   "avoid": "hostPID, hostIPC"
+  },
+  "autoindex": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this configuration turn on directory listing (autoindex on)?",
+   "yes": "autoindex on; (nginx); Options +Indexes or Options Indexes (Apache)",
+   "no": "autoindex off; Options -Indexes; an index directive (index index.html); the setting in a commented-out line",
+   "avoid": "nothing"
+  },
+  "restart_auto": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this unit restart the service automatically after a failure (a Restart= setting other than `no`)?",
+   "yes": "Restart=on-failure, always, on-abnormal, on-abort or on-watchdog in a systemd unit",
+   "no": "Restart=no; a unit with RestartSec= and no Restart= line; ExecReload; the setting in a commented-out line",
+   "avoid": "Restart=on-success; restart policies of compose files (ask this question about systemd units only)"
+  },
+  "no_new_priv": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this unit set NoNewPrivileges to yes or true?",
+   "yes": "NoNewPrivileges=yes or NoNewPrivileges=true",
+   "no": "NoNewPrivileges=no or false; other hardening lines (ProtectSystem, PrivateTmp) without it; the setting in a commented-out line",
+   "avoid": "nothing"
+  },
+  "root_login": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this configuration allow root to log in over SSH (PermitRootLogin yes)?",
+   "yes": "an active line PermitRootLogin yes",
+   "no": "PermitRootLogin no; AllowUsers without root",
+   "avoid": "PermitRootLogin prohibit-password, without-password or forced-commands-only; a file with the line commented out or missing (the default then decides)"
+  },
+  "password_auth": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this configuration allow SSH password authentication (PasswordAuthentication yes)?",
+   "yes": "an active line PasswordAuthentication yes",
+   "no": "PasswordAuthentication no; PubkeyAuthentication yes; KbdInteractiveAuthentication no",
+   "avoid": "a file with the line commented out or missing; Match blocks that change it for some users"
+  },
+  "pg_trust": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this pg_hba configuration contain a rule with the `trust` method?",
+   "yes": "an active rule line whose method is trust",
+   "no": "scram-sha-256, md5, peer, cert, reject rules; a trust rule in a commented-out line; the word trust in a comment",
+   "avoid": "nothing"
+  },
+  "open_ingress": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this configuration open an inbound port to the whole internet (an ingress rule with the source 0.0.0.0/0)?",
+   "yes": "an ingress or inbound rule whose source is 0.0.0.0/0 (Terraform security group ingress, a firewall allow rule, ufw allow from any, iptables -A INPUT ... -s 0.0.0.0/0 -j ACCEPT)",
+   "no": "an egress or outbound rule to 0.0.0.0/0; an ingress rule limited to a documentation range such as 203.0.113.0/24; a default route 0.0.0.0/0",
+   "avoid": "::/0 alone; a rule with no source at all; load balancer listeners"
+  },
+  "public_bucket": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this configuration make a storage bucket publicly readable?",
+   "yes": "acl = \"public-read\" or \"public-read-write\"; a bucket policy or IAM binding with Principal \"*\" or allUsers and a read action",
+   "no": "acl = \"private\"; block_public_acls = true; a policy for a named account or role; a public website bucket named only in a comment",
+   "avoid": "authenticated-read; a CDN in front of a private bucket"
+  },
+  "docker_copy_all": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this Dockerfile copy the whole build context (`COPY . ` or `ADD . `)?",
+   "yes": "a line COPY . <dest> or ADD . <dest>, also with --chown or --chmod",
+   "no": "COPY of named files or folders (COPY src/ ./src/, COPY package.json .); COPY --from=build /app/dist ./dist; COPY ./ named only in a comment",
+   "avoid": "COPY ./ <dest> and COPY * <dest>"
+  },
+  "ci_echo_secret": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this workflow print a secret to the log (an echo or print of a `secrets.` value)?",
+   "yes": "a run step that echoes, prints or cats ${{ secrets.NAME }} or an environment variable that the same step or job sets from secrets.NAME",
+   "no": "a secret passed in env: or with: and not printed; a secret written to a file or piped to a login command (docker login --password-stdin); echo of a non-secret value",
+   "avoid": "echo \"::add-mask::...\"; a secret written to $GITHUB_OUTPUT or $GITHUB_ENV"
+  },
+  "tls_old": {
+   "kinds": [
+    "config"
+   ],
+   "q": "Does this configuration allow TLS 1.0 or TLS 1.1?",
+   "yes": "ssl_protocols with TLSv1 or TLSv1.1; MinVersion: tls.VersionTLS10 or TLS11; ssl_min_protocol_version = 'TLSv1'; SSLProtocol all or +TLSv1; tls-min-version 1.0 or 1.1",
+   "no": "only TLSv1.2 and TLSv1.3; ssl_min_protocol_version = 'TLSv1.2'; SSLProtocol -all +TLSv1.2 +TLSv1.3; an old version in a commented-out line",
+   "avoid": "SSLv3; a configuration with no protocol setting"
+  },
+  "failed_test": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log show at least one test that failed?",
+   "yes": "a test result line with FAIL, FAILED, ERROR or `not ok`; a summary with a failed count above zero",
+   "no": "tests whose NAME holds the word fail or error and that passed (test_failure_is_reported ... ok); `0 failed`; skipped tests; a compiler warning",
+   "avoid": "expected failures (xfail, expected failures=1); flaky tests that passed on a retry; a log that is cut before the result"
+  },
+  "py_traceback": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log contain a Python traceback?",
+   "yes": "a block that starts with `Traceback (most recent call last):` and has File \"...\", line N frames",
+   "no": "a Java, Go, Node or Rust stack trace; a single line with a Python exception name and no traceback; the word traceback in a message",
+   "avoid": "a traceback cut after its first line"
+  },
+  "java_trace": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log contain a Java exception stack trace?",
+   "yes": "an exception class name followed by lines that start with `at package.Class.method(File.java:N)`",
+   "no": "a Python traceback, a Go panic with goroutine frames, a Node stack (at fn (file.js:1:2)); a Java exception named on one line with no `at` frames",
+   "avoid": "Kotlin or Scala traces (.kt, .scala frames)"
+  },
+  "oom": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log report an out-of-memory error?",
+   "yes": "out of memory, Out of memory: Killed process, oom-kill, OutOfMemoryError, CUDA out of memory, cudaMalloc failed: out of memory, std::bad_alloc, cannot allocate memory",
+   "no": "memory usage figures, a memory limit that is set, oom_score_adj or OOMScoreAdjust settings, MemoryMax=, a garbage-collection line, `oom_kills 0`",
+   "avoid": "low-memory warnings without a failure; swap usage warnings"
+  },
+  "http_5xx": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log show a request that was answered with an HTTP 5xx status?",
+   "yes": "a request line or access-log line whose status is 500 to 599",
+   "no": "2xx, 3xx and 4xx statuses; the numbers 500 to 599 as a size in bytes, a duration, a port, an id or a count; a 5xx named in a configuration line (error_page 502)",
+   "avoid": "a health check that reports `upstream unhealthy` without a status; status 499"
+  },
+  "timeout": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log show a request or a command that timed out?",
+   "yes": "timed out, timeout exceeded, deadline exceeded, context deadline exceeded, ETIMEDOUT, 504 Gateway Timeout, `TimeoutError`, killed after N s",
+   "no": "a timeout setting that is printed (timeout=30s, read_timeout set to 60); a slow request that finished; `timeouts=0` counters",
+   "avoid": "a slow request with only a warning that it is close to the limit"
+  },
+  "restart_after_failure": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log show that a service was restarted automatically after it failed?",
+   "yes": "a failure of the service (exited with a non-zero status, a signal, `Failed with result`) followed by an automatic restart (Scheduled restart job, restart counter is at N, `restarting in`, a supervisor's `respawning`)",
+   "no": "a restart or reload asked by a person or a deploy (Stopping ... Stopped ... Starting ... after `systemctl restart`, `Reloading`); a failure with no restart after it; a clean stop",
+   "avoid": "a container that restarted with no reason shown"
+  },
+  "disk_full": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log report that a disk or file system is full (no space left)?",
+   "yes": "No space left on device, ENOSPC, disk full, file system full, `could not extend file ... No space left`",
+   "no": "disk usage percentages under 100, free-space figures, quota settings, a cleanup that freed space, inode counts",
+   "avoid": "a `disk usage 100%` line with no error; quota exceeded"
+  },
+  "perm_denied": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log show a permission-denied error?",
+   "yes": "Permission denied, EACCES, EPERM, Operation not permitted, Access is denied, `permission denied for table`",
+   "no": "permission checks that passed; file modes that are printed; `No such file or directory`; an authentication failure (wrong password)",
+   "avoid": "HTTP 403 lines; SELinux or AppArmor audit lines"
+  },
+  "auth_fail": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log show a failed login or authentication attempt?",
+   "yes": "Failed password for, authentication failed, invalid API key, invalid credentials, login failed, FATAL: password authentication failed, bad token",
+   "no": "Accepted publickey, session opened, login succeeded, `auth_failures 0`, a key rotation, a permission error of a logged-in user",
+   "avoid": "bare HTTP 401 or 403 lines with no message; `Connection closed by authenticating user` lines"
+  },
+  "slow_60": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log show a request that waited more than 60 seconds in the queue?",
+   "yes": "a request line whose queue wait (wait=, queued=, queue_wait_s=) is above 60 seconds, in whatever unit the line uses",
+   "no": "waits of 60 seconds or less (59.8s, 60.0s, 6.1s, 600ms); a total duration above 60 seconds with a short wait; a queue limit of more than 60 that is printed",
+   "avoid": "lines where the unit of the wait is not written"
+  },
+  "slow_5": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log show a request that took more than 5 seconds?",
+   "yes": "a request line whose duration (duration=, took, elapsed, request_time) is above 5 seconds, in whatever unit the line uses (5.2s, 5200ms, 0:07)",
+   "no": "durations of 5 seconds or less (4.98s, 5.0s, 500ms, 5000ms, 0.512); a timeout setting of more than 5 seconds; sizes and ids above 5000",
+   "avoid": "lines where the unit of the duration is not written or cannot be known from the header of the log"
+  },
+  "deprecation": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log contain a deprecation warning?",
+   "yes": "DeprecationWarning, `is deprecated`, `deprecated and will be removed`, npm WARN deprecated, [DEP0005]",
+   "no": "other warnings (ResourceWarning, UserWarning, a security advisory, a version that is `outdated`); `0 deprecations`",
+   "avoid": "end-of-life notices that do not use the word deprecated"
+  },
+  "crash": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log show that a process crashed (a segmentation fault, a panic or a core dump)?",
+   "yes": "Segmentation fault, SIGSEGV, core dumped, `panic:` with a goroutine or a thread, `thread 'main' panicked`, SIGABRT, `fatal error: unexpected signal`",
+   "no": "a clean exit, SIGTERM on a stop, an exception that was caught and logged, `panic handler installed`, `segfaults=0`, a test that failed",
+   "avoid": "an out-of-memory kill; a watchdog kill; an uncaught Python or Java exception that ends the process"
+  },
+  "cert_expired": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log report an expired TLS certificate?",
+   "yes": "certificate has expired, certificate expired, x509: certificate has expired or is not yet valid, CERT_HAS_EXPIRED, SSL certificate problem: certificate has expired",
+   "no": "a certificate that expires in N days, a renewal that succeeded, an unknown authority or a host name mismatch, a self-signed certificate error",
+   "avoid": "`not yet valid` alone; OCSP errors"
+  },
+  "error_level": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log contain a line at the level ERROR or above (ERROR, CRITICAL or FATAL)?",
+   "yes": "at least one line whose level field is ERROR, ERR, CRITICAL, CRIT, FATAL, ALERT or EMERG (also level=error, \"level\":\"error\", <3>)",
+   "no": "DEBUG, INFO, NOTICE and WARN lines only, also when their message holds the word error (errors=0, error_rate=0.00, retry after error, handler error_page loaded)",
+   "avoid": "logs with no level field; test output; PANIC levels"
+  },
+  "conn_refused": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log show a connection that was refused?",
+   "yes": "Connection refused, ECONNREFUSED, connect: connection refused, `could not connect to server: Connection refused`",
+   "no": "connection reset, connection closed, connection timed out, broken pipe, a refused login, a connection that was accepted",
+   "avoid": "`upstream unavailable` with no cause"
+  },
+  "nonzero_exit": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log show a command or process that ended with a non-zero exit status?",
+   "yes": "exit status 1, exited with code 2, status=1/FAILURE, returned non-zero exit status 3, Process completed with exit code 1, rc=2",
+   "no": "exit status 0, code=exited, status=0/SUCCESS, rc=0; a process ended by a signal with no exit code shown; a line number or a count that is not an exit status",
+   "avoid": "`exit 1` shown as a line of a script that is echoed; expected exit codes in a test (`expected exit 2, got 2`)"
+  },
+  "retry_gave_up": {
+   "kinds": [
+    "log"
+   ],
+   "q": "Does this log show an operation that was given up after its last retry?",
+   "yes": "giving up after N attempts, retries exhausted, max retries exceeded, `attempt 5 of 5 failed` followed by a failure of the operation, `no more retries`",
+   "no": "a retry that succeeded (attempt 2 of 5 ... ok); retries still going on at the end of the log; a retry setting that is printed",
+   "avoid": "a log that ends in the middle of the retries with the last attempt failed and no final line"
+  },
+  "d_debug_print": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff add a debug print statement (print, console.log, fmt.Println, System.out.println or dbg!)?",
+   "yes": "an added line (+) with print(, console.log(, fmt.Println(, fmt.Printf(, System.out.println(, println!( or dbg!( that prints a value for debugging",
+   "no": "a print call on a removed (-) or unchanged line; an added call of a logger (log.debug, logger.info, slog.Info); an added line in a file of documentation that shows print",
+   "avoid": "an added print that is the purpose of a command-line tool (usage or result output); eprintln! of an error message"
+  },
+  "d_todo": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff add a TODO or FIXME comment?",
+   "yes": "an added line (+) with a TODO or FIXME comment",
+   "no": "a TODO on a removed (-) or unchanged line; a moved line is not used",
+   "avoid": "a TODO comment that is removed and added back with other words (a changed line)"
+  },
+  "d_skip_test": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff remove a test or mark a test as skipped?",
+   "yes": "a test function on removed (-) lines with no replacement; an added @unittest.skip, @pytest.mark.skip, it.skip, xit, t.Skip(, #[ignore], @Disabled or @Ignore",
+   "no": "a test that is changed (some - and + lines inside it); a skip marker that is removed; a helper function that is removed from a test file; a test that is added",
+   "avoid": "a test that is renamed; a test moved to another file"
+  },
+  "d_sql": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff add code that builds an SQL statement by joining strings or formatting a value into it?",
+   "yes": "an added line (+) that puts a variable value into the text of an SQL statement (see sql_concat)",
+   "no": "a string-built statement on a removed (-) or unchanged line; an added parameterized statement, also when it replaces a string-built one",
+   "avoid": "the cases sql_concat avoids"
+  },
+  "d_tls": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff add code or configuration that turns off the verification of the TLS certificate?",
+   "yes": "an added line (+) with one of the forms of tls_off",
+   "no": "such a line removed (-) or unchanged; an added line that turns the verification on or sets a CA file",
+   "avoid": "the cases tls_off avoids"
+  },
+  "d_secret": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff add a hard-coded password, API key or token?",
+   "yes": "an added line (+) with a literal secret value (see hard_secret)",
+   "no": "a literal secret on a removed (-) or unchanged line; an added read from the environment or a secret store; an added placeholder such as ${TOKEN}",
+   "avoid": "the cases hard_secret avoids"
+  },
+  "d_new_dep": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff add a new dependency to a manifest (requirements.txt, package.json, go.mod, Cargo.toml or pom.xml)?",
+   "yes": "an added line (+) in a manifest that names a package which is on no removed line of that manifest",
+   "no": "a version change of a package that was already there (a - line and a + line with the same name); a removed dependency; an added import in source code with no manifest change",
+   "avoid": "lock files; a dependency moved between sections (dev to prod)"
+  },
+  "d_rm_handling": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff remove error handling (a try/except, a catch block or an `if err != nil` check)?",
+   "yes": "removed (-) lines that hold a try/except, try/catch, rescue or `if err != nil` whose handling is not added back on + lines",
+   "no": "error handling that is added; a handler whose message or log line is changed; a handler that is only moved (the same handling on - and + lines)",
+   "avoid": "a narrowed exception type; error handling replaced by another form of handling"
+  },
+  "d_default": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff change the default value of an option or setting that already existed?",
+   "yes": "a - line and a + line for the same option, setting or parameter where only the default value differs (default=30 becomes default=60, timeout: 10 becomes timeout: 20 in a defaults file, `= 5` becomes `= 8` in a parameter list)",
+   "no": "a new option added with a default; an option removed; the help text of an option changed and the default kept; a value changed in a test",
+   "avoid": "a renamed option; a constant that is not a default of an option"
+  },
+  "d_new_test": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff add a new test function?",
+   "yes": "added (+) lines that define a whole new test (def test_x, func TestX, it('...'), #[test] fn x, @Test void x)",
+   "no": "+ and - lines inside a test that was already there; a new helper or fixture in a test file; a test that is removed; a new assertion in an old test",
+   "avoid": "a renamed test; a new parameter row of a table-driven test"
+  },
+  "d_file_deleted": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff delete a whole file?",
+   "yes": "a file header with `deleted file mode` and +++ /dev/null",
+   "no": "a new file (`new file mode`, --- /dev/null); a renamed file (`rename from`, `rename to`); a file with many removed lines that still exists",
+   "avoid": "nothing"
+  },
+  "d_mode": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff change the mode of an existing file (for example make it executable)?",
+   "yes": "`old mode 100644` and `new mode 100755` (or the reverse) in a file header",
+   "no": "`new file mode 100755` of a file that is created; `deleted file mode`; a chmod command on an added line of a script",
+   "avoid": "nothing"
+  },
+  "d_ci": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff change a file under .github/workflows?",
+   "yes": "a file header (diff --git, ---, +++) whose path is under .github/workflows/",
+   "no": "changes in .github/dependabot.yml, .github/CODEOWNERS, .gitlab-ci.yml, ci/ scripts or docs that talk about workflows",
+   "avoid": "nothing"
+  },
+  "d_add_column": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff add a column to a database table?",
+   "yes": "an added (+) ALTER TABLE ... ADD COLUMN, or an added column line inside a CREATE TABLE that was already there, or an added add_column / AddColumn / addColumn migration call",
+   "no": "an added index or constraint; a dropped or renamed column; a column whose type is changed; a new field in a struct or class with no migration",
+   "avoid": "a whole new table; ORM model changes with no migration in the diff"
+  },
+  "d_log_secret": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff add code that prints or logs the value of a key, token or password?",
+   "yes": "an added line (+) with one of the forms of log_secret",
+   "no": "such a line removed (-) or unchanged; an added log line that names the secret without its value or masks it",
+   "avoid": "the cases log_secret avoids"
+  },
+  "d_shell": {
+   "kinds": [
+    "diff"
+   ],
+   "q": "Does this diff add code that runs a command through a shell (for example shell=True, os.system or `sh -c`)?",
+   "yes": "an added line (+) with one of the forms of shell_exec",
+   "no": "such a line removed (-) or unchanged; an added call with an argument list and no shell, also when it replaces a shell call",
+   "avoid": "the cases shell_exec avoids"
+  }
+ }
+}

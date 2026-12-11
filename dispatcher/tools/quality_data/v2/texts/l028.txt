@@ -1,0 +1,21 @@
+2026-12-10 07:58:02.021 UTC [1] LOG:  received SIGHUP, reloading configuration files
+2026-12-10 07:58:02.024 UTC [1] LOG:  parameter "statement_timeout" changed to "30s"
+2026-12-10 07:58:02.024 UTC [1] LOG:  parameter "log_min_duration_statement" changed to "2s"
+2026-12-10 07:58:41.328 UTC [812] LOG:  checkpoint starting: time
+2026-12-10 07:58:43.380 UTC [812] LOG:  checkpoint complete: wrote 412 buffers (2.5%); 0 WAL file(s) added, 0 removed, 1 recycled; write=2.114 s, sync=0.012 s, total=2.140 s
+2026-12-10 07:58:53.275 UTC [8412] app@ledger LOG:  duration: 2204.118 ms  statement: SELECT account_id, sum(amount) FROM entries WHERE booked_on >= '2026-12-01' GROUP BY account_id
+2026-12-10 07:59:33.106 UTC [8433] app@ledger LOG:  duration: 4982.114 ms  execute S_4: UPDATE accounts SET balance = balance + $1 WHERE id = $2
+2026-12-10 07:59:33.106 UTC [8433] app@ledger DETAIL:  parameters: $1 = '120.00', $2 = '4411'
+2026-12-10 07:59:33.106 UTC [8433] app@ledger LOG:  process 8433 acquired ShareLock on transaction 771204 after 4611.208 ms
+2026-12-10 08:00:01.847 UTC [8501] LOG:  connection received: host=198.51.100.14 port=51822
+2026-12-10 08:00:01.897 UTC [8501] app@ledger LOG:  connection authorized: user=app database=ledger SSL enabled (protocol=TLSv1.3)
+2026-12-10 08:00:11.148 UTC [8520] LOG:  connection received: host=198.51.100.77 port=40118
+2026-12-10 08:00:11.197 UTC [8520] report@ledger FATAL:  password authentication failed for user "report"
+2026-12-10 08:00:11.198 UTC [8520] report@ledger DETAIL:  Connection matched file "/etc/postgresql/16/main/pg_hba.conf" line 97: "hostssl ledger report 198.51.100.0/24 scram-sha-256"
+2026-12-10 08:00:25.630 UTC [8412] app@ledger LOG:  duration: 3120.440 ms  statement: REFRESH MATERIALIZED VIEW CONCURRENTLY daily_totals
+2026-12-10 08:00:36.443 UTC [902] LOG:  automatic vacuum of table "ledger.public.entries": index scans: 1, pages: 0 removed, 18211 remain; elapsed: 1.41 s
+2026-12-10 08:00:37.445 UTC [8544] LOG:  connection received: host=198.51.100.14 port=51904
+2026-12-10 08:00:37.477 UTC [8544] app@ledger LOG:  connection authorized: user=app database=ledger SSL enabled (protocol=TLSv1.3)
+2026-12-10 08:02:11.288 UTC [812] LOG:  checkpoint starting: time
+2026-12-10 08:02:15.203 UTC [812] LOG:  checkpoint complete: wrote 1188 buffers (7.2%); 0 WAL file(s) added, 0 removed, 2 recycled; write=3.902 s, sync=0.020 s, total=3.941 s
+2026-12-10 08:02:25.979 UTC [8433] app@ledger LOG:  duration: 2011.006 ms  statement: DELETE FROM sessions WHERE expires_at < now()

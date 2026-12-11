@@ -1,0 +1,85 @@
+diff --git a/grafana/dashlib.py b/grafana/dashlib.py
+--- a/grafana/dashlib.py
++++ b/grafana/dashlib.py
+@@ -22,8 +22,9 @@ PANEL_NAMES = {"stat": "Stat", "timeseries": "Time series", "heatmap": "Heatmap"
+ class Opts:
+     """What the command line said. `ds` is the datasource reference to put in every panel and variable."""
+ 
+-    def __init__(self, library, uid, out, ds, ds_input, gpu=True):
++    def __init__(self, library, uid, out, ds, ds_input, gpu=True, engine="llamacpp"):
+         self.library, self.uid, self.out, self.ds, self.ds_input, self.gpu = library, uid, out, ds, ds_input, gpu
++        self.engine = engine
+ 
+ 
+ def uid_arg(value):
+@@ -32,8 +33,9 @@ def uid_arg(value):
+     return value
+ 
+ 
+-def options(doc, file_name, uid_flag, uid_default, ds_type, ds_input, with_gpu=False, argv=None):
+-    """Parse the command line. `file_name` is the dashboard file (without .json); `ds_input` the library input name."""
++def options(doc, file_name, uid_flag, uid_default, ds_type, ds_input, with_gpu=False, argv=None, engine_file=None):
++    """Parse the command line. `file_name` is the dashboard file (without .json); `ds_input` the library input name.
++    `engine_file`: the generator has a second form for engines other than llama.cpp (--engine normalized) and writes it to this file."""
+     ap = argparse.ArgumentParser(description=(doc or "").strip().splitlines()[0], formatter_class=argparse.RawDescriptionHelpFormatter,
+                                  epilog="Default output: dashboards/%s.json; with --library: dashboards/library/%s.json." % (file_name, file_name))
+     ap.add_argument(uid_flag, dest="uid", type=uid_arg, default=uid_default, metavar="UID",
+@@ -44,10 +46,18 @@ def options(doc, file_name, uid_flag, uid_default, ds_type, ds_input, with_gpu=F
+     if with_gpu:
+         ap.add_argument("--no-gpu", action="store_true",
+                         help="leave out the panels that need the NVIDIA DCGM exporter (GPU memory, utilisation, power, temperature)")
++    if engine_file:
++        ap.add_argument("--engine", choices=("llamacpp", "normalized"), default="llamacpp",
++                        help="llamacpp (default): the dashboard for llama.cpp, from the localworker_llamacpp_* series, written to %s.json; "
++                             "normalized: the dashboard for other engines (vLLM, SGLang, ...), from the engine-independent "
++                             "localworker_engine_* series, written to %s.json" % (file_name, engine_file))
+     a = ap.parse_args(argv)
++    engine = getattr(a, "engine", "llamacpp")
++    if engine == "normalized":
++        file_name = engine_file
+     out = a.out or os.path.join(HERE, "dashboards", *(("library",) if a.library else ()), file_name + ".json")
+     ds = {"type": ds_type, "uid": "${%s}" % ds_input if a.library else a.uid}
+-    return Opts(a.library, a.uid, out, ds, ds_input, gpu=not getattr(a, "no_gpu", False))
++    return Opts(a.library, a.uid, out, ds, ds_input, gpu=not getattr(a, "no_gpu", False), engine=engine)
+ 
+ 
+ def finish(d, opts, panels, plugin_name):
+diff --git a/grafana/deploy/deploy-grafana.sh b/grafana/deploy/deploy-grafana.sh
+--- a/grafana/deploy/deploy-grafana.sh
++++ b/grafana/deploy/deploy-grafana.sh
+@@ -23,7 +23,7 @@
+ #   --provisioning-dir DIR   Grafana's provisioning directory (default /etc/grafana/provisioning)
+ #   --secrets-dir DIR        where the password and the CA go (default /etc/grafana/secrets)
+ #   --dashboards-dir DIR     files mode: where the dashboard JSON goes (default /var/lib/grafana/dashboards/axiworker)
+-#   --dashboards-src DIR     where localworker.json and localworker-requests.json are (default ../dashboards beside this script)
++#   --dashboards-src DIR     where localworker.json and localworker-requests.json (and localworker-engine.json) are (default ../dashboards beside this script)
+ #   --dashboards-mode MODE   files (default: a provisioning provider reads the JSON from --dashboards-dir) or api (POST to Grafana)
+ #   --folder NAME            Grafana folder for the dashboards (default Local worker)
+ #   --api-url URL            api mode: Grafana's base URL, for example https://grafana.example.com
+@@ -38,6 +38,9 @@
+ #   --ssh-target USER@HOST   deploy on that host instead of this one (needs ssh and tar here)
+ #   --ssh-port PORT          SSH port of the target (default 22)
+ #   --priv-cmd CMD           runs the deploy as root on the target (default sudo; use "" when you log in as root)
++#   --engine-dashboard       also install the dashboard "Axiworker (other engines)" (localworker-engine.json, for vLLM, SGLang, ...;
++#                            generate it with make-localworker-dashboard.py --engine normalized). Default: only Axiworker and
++#                            Axiworker: every request
+ #   --skip-datasources, --skip-dashboards     do only the other part
+ #   --dry-run                check everything and print what would change; change nothing
+ # Every option can also come from the environment as AXIWORKER_GRAFANA_<NAME in capitals>, for example AXIWORKER_GRAFANA_PG_URL.
+@@ -49,7 +52,7 @@ set -euo pipefail
+ HERE=$(cd "$(dirname "$0")" && pwd)
+ KEYS="PROVISIONING_DIR SECRETS_DIR DASHBOARDS_DIR DASHBOARDS_SRC DASHBOARDS_MODE FOLDER FILE_OWNER FILE_GROUP RELOAD_CMD HEALTH_URL
+ HEALTH_TIMEOUT BACKUP_DIR PG_URL PG_USER PG_DATABASE PG_SSLMODE PG_VERSION PG_UID PG_PASSWORD_FILE CA_FILE PROM_URL PROM_UID API_URL
+-API_TOKEN_FILE API_CA_FILE API_BACKUP_DIR SSH_TARGET SSH_PORT PRIV_CMD"
++API_TOKEN_FILE API_CA_FILE API_BACKUP_DIR SSH_TARGET SSH_PORT PRIV_CMD ENGINE_DASHBOARD"
+ 
+ PROVISIONING_DIR=/etc/grafana/provisioning
+ SECRETS_DIR=/etc/grafana/secrets
+@@ -80,6 +83,7 @@ API_BACKUP_DIR="${HOME:-/root}/.local/state/axiworker/grafana-backup"
+ SSH_TARGET=
+ SSH_PORT=22
+ PRIV_CMD=sudo
++ENGINE_DASHBOARD=no
+ SKIP_DATASOURCES=0
+ SKIP_DASHBOARDS=0
+ DRY=0

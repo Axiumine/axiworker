@@ -1,0 +1,54 @@
+Orchard 7.2 - release notes
+===========================
+
+Orchard is a connection pooler and query router for PostgreSQL. This note
+covers what changes for operators who upgrade from 7.1.
+
+Highlights
+----------
+* Prepared statements now survive a server failover: the pooler replays them
+  on the new primary. In our tests a failover costs a client 1.4 seconds of
+  waiting instead of an error.
+* The admin console listens on its own port. It moved from the client port
+  to 6433 so that a firewall can treat the two apart.
+* Pool sizing became per database. The old global `pool_size` is still read
+  and is used as the default for a database that sets none.
+
+Upgrade
+-------
+1. Upgrade the poolers of the replicas first, then the pooler of the primary.
+2. The configuration file of 7.1 loads unchanged. Run
+   `orchard check /etc/orchard/orchard.ini` before the restart: it lists
+   the keys that are deprecated.
+3. A rolling restart needs `drain_timeout` to be longer than your longest
+   transaction. The default is 30 seconds.
+4. Downgrading to 7.1 is possible as long as no pool uses the new
+   `reserve_pool_timeout` key.
+
+Changed defaults
+----------------
+| Key                    | 7.1     | 7.2     |
+|------------------------|---------|---------|
+| server_idle_timeout    | 600     | 300     |
+| query_wait_timeout     | 120     | 120     |
+| max_client_conn        | 1000    | 2000    |
+| tcp_keepalive_idle     | (unset) | 60      |
+| log_pooler_errors      | 1       | 1       |
+
+Removed
+-------
+* The `legacy_auth` switch, deprecated since 6.8.
+* Builds for 32-bit platforms.
+
+Known issues
+------------
+* With `server_tls_sslmode = verify-full` and a certificate chain longer
+  than four certificates the first connection after a start can take up to
+  9 seconds. A fix is planned for 7.2.1.
+* The statistics of a database that was renamed stay under the old name
+  until the pooler restarts.
+
+Support
+-------
+7.2 gets fixes for 18 months. Version 7.0 reaches its end of support with
+this release.

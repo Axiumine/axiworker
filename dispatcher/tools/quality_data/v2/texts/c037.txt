@@ -1,0 +1,89 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { Logger } from '../logging';
+import { SessionRepository, StoredSession } from './session-repository';
+
+// Issues and checks the opaque session tokens of the customer portal.
+// The browser holds the token; the database holds only its digest, so a
+// copy of the sessions table is of no use to log in.
+
+const TOKEN_BYTES = 32;
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+const IDLE_LIMIT_MS = 30 * 60 * 1000;
+
+export interface IssuedSession {
+  token: string;
+  expiresAt: Date;
+}
+
+export interface SessionCheck {
+  userId: string;
+  sessionId: string;
+  renewed: boolean;
+}
+
+// Tokens were stored as MD5 hex strings until release 3; migration 0042
+// rehashed the table, and SHA-256 is the only digest that is accepted now.
+function digest(token: string): Buffer {
+  return createHash('sha256').update(token, 'utf8').digest();
+}
+
+export class SessionTokenService {
+  constructor(
+    private readonly sessions: SessionRepository,
+    private readonly logger: Logger,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  async issue(userId: string, userAgent: string): Promise<IssuedSession> {
+    const token = randomBytes(TOKEN_BYTES).toString('base64url');
+    const expiresAt = new Date(this.now() + SESSION_TTL_MS);
+    const sessionId = await this.sessions.insert({
+      userId,
+      tokenDigest: digest(token).toString('hex'),
+      userAgent: userAgent.slice(0, 200),
+      expiresAt,
+      lastSeenAt: new Date(this.now()),
+    });
+    this.logger.info('session token issued', { userId, sessionId, expiresAt: expiresAt.toISOString() });
+    return { token, expiresAt };
+  }
+
+  // Returns the session of a presented token, or null when the token is
+  // missing, unknown, expired or idle for too long.
+  async check(sessionId: string, presented: string | undefined): Promise<SessionCheck | null> {
+    if (!presented) {
+      return null;
+    }
+    const stored = await this.sessions.findById(sessionId);
+    if (!stored) {
+      return null;
+    }
+    if (!this.matches(stored, presented)) {
+      this.logger.warn('session token mismatch', { sessionId, userId: stored.userId });
+      return null;
+    }
+    const now = this.now();
+    if (stored.expiresAt.getTime() <= now || now - stored.lastSeenAt.getTime() > IDLE_LIMIT_MS) {
+      await this.sessions.remove(sessionId);
+      return null;
+    }
+    const renewed = now - stored.lastSeenAt.getTime() > 60 * 1000;
+    if (renewed) {
+      await this.sessions.touch(sessionId, new Date(now));
+    }
+    return { userId: stored.userId, sessionId, renewed };
+  }
+
+  async revokeAll(userId: string, reason: string): Promise<number> {
+    const removed = await this.sessions.removeByUser(userId);
+    this.logger.info('sessions revoked', { userId, removed, reason });
+    return removed;
+  }
+
+  // Both sides are SHA-256 digests of the same size, compared without a
+  // shortcut on the first byte that differs.
+  private matches(stored: StoredSession, presented: string): boolean {
+    const expected = Buffer.from(stored.tokenDigest, 'hex');
+    return timingSafeEqual(expected, digest(presented));
+  }
+}

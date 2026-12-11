@@ -1,0 +1,57 @@
+diff --git a/lib/deliver.js b/lib/deliver.js
+index 4a7d1c9..e30b8f2 100644
+--- a/lib/deliver.js
++++ b/lib/deliver.js
+@@ -1,34 +1,48 @@
+ "use strict";
+ 
+ const crypto = require("node:crypto");
++const fs = require("node:fs");
+ const https = require("node:https");
+ const { logger } = require("./logger");
+ 
+-const agent = new https.Agent({ keepAlive: true });
++// The receivers are inside the company network: their certificates come from the internal CA.
++const agent = new https.Agent({
++  keepAlive: true,
++  ca: fs.readFileSync(process.env.HOOKS_CA_FILE || "/etc/hooks/ca.pem"),
++  rejectUnauthorized: true,
++});
+ 
+ function sign(secret, body) {
+   return crypto.createHmac("sha256", secret).update(body).digest("hex");
+ }
+ 
++function secretOf(hook) {
++  if (!hook.secret) {
++    throw new Error(`hook ${hook.id} has no signing secret`);
++  }
++  logger.info({ hook: hook.id }, "signing secret loaded");
++  return hook.secret;
++}
++
+ function deliver(hook, event) {
+   const body = JSON.stringify(event);
+-  console.log("delivering", hook.url, body.length);
++  logger.debug({ hook: hook.id, bytes: body.length }, "delivering webhook");
+   return new Promise((resolve, reject) => {
+     const req = https.request(hook.url, {
+       method: "POST",
+       agent,
+       timeout: 10000,
+       headers: {
+         "content-type": "application/json",
+         "content-length": Buffer.byteLength(body),
+-        "x-hook-signature": sign(hook.secret, body),
++        "x-hook-signature": sign(secretOf(hook), body),
+       },
+     }, (res) => {
+       res.resume();
+-      resolve(res.statusCode);
++      res.on("end", () => resolve(res.statusCode));
+     });
+     req.on("timeout", () => req.destroy(new Error("receiver did not answer in 10 s")));
+     req.on("error", reject);
+     req.end(body);
+   });
+ }

@@ -1,0 +1,42 @@
+# /etc/ssh/sshd_config - render node rn-07 (farm network, no route outside).
+# Written by the imaging script of 2019. Read the farm handbook before you
+# change anything here: the queue manager logs in to every node with exactly
+# these settings, and a node it cannot reach drops out of the farm.
+
+Port 22
+AddressFamily inet
+HostKey /etc/ssh/ssh_host_ed25519_key
+HostKey /etc/ssh/ssh_host_rsa_key
+
+SyslogFacility AUTH
+LogLevel INFO
+#LogLevel DEBUG
+
+# The queue manager pushes job files as root and restarts the render daemon.
+PermitRootLogin yes
+StrictModes yes
+MaxAuthTries 4
+MaxSessions 20
+LoginGraceTime 30
+
+PubkeyAuthentication yes
+AuthorizedKeysFile .ssh/authorized_keys
+
+X11Forwarding no
+AllowTcpForwarding no
+AllowAgentForwarding no
+PermitTunnel no
+PrintMotd no
+ClientAliveInterval 120
+ClientAliveCountMax 3
+UseDNS no
+
+Subsystem sftp /usr/lib/openssh/sftp-server
+AcceptEnv LANG LC_*
+
+# Artists log in from the workstations with their directory password;
+# nobody ever handed out keys to them.
+UsePAM yes
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+PasswordAuthentication yes

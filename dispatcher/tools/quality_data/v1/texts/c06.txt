@@ -1,0 +1,72 @@
+    def _count(self, t, d):
+        """Queued tickets per client and per owner."""
+        for table, k in ((self.by_client, t.client), (self.by_owner, t.owner)):
+            if k is None:
+                continue
+            n = table.get(k, 0) + d
+            if n > 0:
+                table[k] = n
+            else:
+                table.pop(k, None)
+
+    def _drop(self, t):
+        if t.state != QUEUED:
+            return
+        t.state = DROPPED
+        self._count(t, -1)
+        if t.timer is not None:
+            t.timer.cancel()
+            t.timer = None
+        q = self.classes[t.cls].get(t.client)
+        if q is not None:
+            try:
+                q.remove(t)
+            except ValueError:
+                pass
+            if not q:
+                del self.classes[t.cls][t.client]
+                self.entry[t.cls].pop(t.client, None)
+
+    def _expire(self, t):
+        if t.state == QUEUED:
+            t.timer = None
+            self._drop(t)
+            t.on_event("expired")
+
+    def _choose_class(self, assume=None):
+        """Class that gets the next turn (None = nothing waits). `assume` counts that class as non-empty."""
+        w1 = bool(self.classes[1]) or assume == 1
+        w2 = bool(self.classes[2]) or assume == 2
+        w3 = bool(self.classes[3]) or assume == 3
+        if w1 and w2:
+            return 2 if self.streak >= self.policy.class2_every - 1 else 1
+        if w1:
+            return 1
+        if w2:
+            return 2
+        return 3 if w3 else None
+
+    def _others_overdue(self, cls, client, now):
+        queues = self.classes[cls]
+        waiting = len(queues) + (0 if client in queues else 1)
+        share = self.policy.burst_overdue_factor * waiting * self.service_estimate()
+        for c, q in queues.items():
+            if c != client and now - q[0].enq_at > share:
+                return True
+        return False
+
+    def _others_waiting(self, client):
+        return any(c != client for cls in CLASSES for c in self.classes[cls])
+
+    def _burst_blocked(self, b, now):
+        """Reason why the burst may not go on, or None."""
+        p = self.policy
+        if b.count >= p.burst_max_requests:
+            return "max_requests"
+        if now - b.start >= p.burst_max_seconds:
+            return "max_seconds"
+        if self._choose_class(assume=b.cls) != b.cls:
+            return "priority"
+        if self._others_overdue(b.cls, b.client, now):
+            return "overdue"
+        return None

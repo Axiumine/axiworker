@@ -1,0 +1,305 @@
+{
+ "version": "v1",
+ "note": "Answers were written before any model saw the items. Items are never changed after a model was scored on them: a change is a new version. present false: the text does not hold the answer, the right reply is NOT FOUND.",
+ "reply_rule": "Reply with the value only. If the text does not say, reply exactly: NOT FOUND",
+ "max_words": 30,
+ "items": [
+  {
+   "id": "n01",
+   "name": "axiworker.conf",
+   "text_file": "texts/n-conf-a.txt",
+   "source": "deploy/axiworker.conf.example lines 1-59 of this repository (commit 79953f8)",
+   "instruction": "What is the default value of MODEL_CONTEXT?",
+   "present": true,
+   "answer": [
+    "16384",
+    "16,384"
+   ]
+  },
+  {
+   "id": "n02",
+   "name": "axiworker.conf",
+   "text_file": "texts/n-conf-a.txt",
+   "source": "deploy/axiworker.conf.example lines 1-59 of this repository (commit 79953f8)",
+   "instruction": "What is the default value of MAX_QUEUE?",
+   "present": false
+  },
+  {
+   "id": "n03",
+   "name": "axiworker.conf",
+   "text_file": "texts/n-conf-a.txt",
+   "source": "deploy/axiworker.conf.example lines 1-59 of this repository (commit 79953f8)",
+   "instruction": "Which value does the text give for MODEL_TEMPERATURE?",
+   "present": false
+  },
+  {
+   "id": "n04",
+   "name": "axiworker.conf",
+   "text_file": "texts/n-conf-a.txt",
+   "source": "deploy/axiworker.conf.example lines 1-59 of this repository (commit 79953f8)",
+   "instruction": "What is the default value of MIN_DECODE_TPS?",
+   "present": true,
+   "answer": [
+    "60"
+   ]
+  },
+  {
+   "id": "n05",
+   "name": "axiworker.conf",
+   "text_file": "texts/n-conf-a.txt",
+   "source": "deploy/axiworker.conf.example lines 1-59 of this repository (commit 79953f8)",
+   "instruction": "Which port does the Grafana server listen on?",
+   "present": false
+  },
+  {
+   "id": "n06",
+   "name": "axiworker.conf",
+   "text_file": "texts/n-conf-b.txt",
+   "source": "deploy/axiworker.conf.example lines 60-134 of this repository (commit 79953f8)",
+   "instruction": "What is the default value of MAX_CONNECTIONS_PER_KEY?",
+   "present": true,
+   "answer": [
+    "96"
+   ]
+  },
+  {
+   "id": "n07",
+   "name": "axiworker.conf",
+   "text_file": "texts/n-conf-b.txt",
+   "source": "deploy/axiworker.conf.example lines 60-134 of this repository (commit 79953f8)",
+   "instruction": "What is the default value of MODEL_THREADS?",
+   "present": false
+  },
+  {
+   "id": "n08",
+   "name": "axiworker.conf",
+   "text_file": "texts/n-conf-b.txt",
+   "source": "deploy/axiworker.conf.example lines 60-134 of this repository (commit 79953f8)",
+   "instruction": "Which value does the text give for AUDIT_PASSWORD?",
+   "present": false
+  },
+  {
+   "id": "n09",
+   "name": "axiworker.conf",
+   "text_file": "texts/n-conf-b.txt",
+   "source": "deploy/axiworker.conf.example lines 60-134 of this repository (commit 79953f8)",
+   "instruction": "What is the example value of AUDIT_HOST?",
+   "present": true,
+   "answer": [
+    "192.0.2.10"
+   ]
+  },
+  {
+   "id": "n10",
+   "name": "config.json",
+   "text_file": "texts/n-config.txt",
+   "source": "dispatcher/config.example.json of this repository (commit 79953f8)",
+   "instruction": "What is the value of upstream_timeout_s of the LIGHT queue?",
+   "present": true,
+   "answer": [
+    "600"
+   ]
+  },
+  {
+   "id": "n11",
+   "name": "config.json",
+   "text_file": "texts/n-config.txt",
+   "source": "dispatcher/config.example.json of this repository (commit 79953f8)",
+   "instruction": "What is the value of max_retries?",
+   "present": false
+  },
+  {
+   "id": "n12",
+   "name": "config.json",
+   "text_file": "texts/n-config.txt",
+   "source": "dispatcher/config.example.json of this repository (commit 79953f8)",
+   "instruction": "What is the value of read_timeout_s?",
+   "present": false
+  },
+  {
+   "id": "n13",
+   "name": "config.json",
+   "text_file": "texts/n-config.txt",
+   "source": "dispatcher/config.example.json of this repository (commit 79953f8)",
+   "instruction": "What is the value of sslmode in the audit block?",
+   "present": true,
+   "answer": [
+    "verify-ca"
+   ]
+  },
+  {
+   "id": "n14",
+   "name": "config.json",
+   "text_file": "texts/n-config.txt",
+   "source": "dispatcher/config.example.json of this repository (commit 79953f8)",
+   "instruction": "Which upstream address does the HEAVY queue use?",
+   "present": false
+  },
+  {
+   "id": "n15",
+   "name": "axiworker-llm.service.in",
+   "text_file": "texts/n-unit.txt",
+   "source": "deploy/templates/axiworker-llm.service.in of this repository (commit 79953f8)",
+   "instruction": "What is the value of RestartSec?",
+   "present": true,
+   "answer": [
+    "10"
+   ]
+  },
+  {
+   "id": "n16",
+   "name": "axiworker-llm.service.in",
+   "text_file": "texts/n-unit.txt",
+   "source": "deploy/templates/axiworker-llm.service.in of this repository (commit 79953f8)",
+   "instruction": "What is the value of MemoryMax?",
+   "present": false
+  },
+  {
+   "id": "n17",
+   "name": "axiworker-llm.service.in",
+   "text_file": "texts/n-unit.txt",
+   "source": "deploy/templates/axiworker-llm.service.in of this repository (commit 79953f8)",
+   "instruction": "What is the value of TimeoutStartSec?",
+   "present": false
+  },
+  {
+   "id": "n18",
+   "name": "axiworker-llm.service.in",
+   "text_file": "texts/n-unit.txt",
+   "source": "deploy/templates/axiworker-llm.service.in of this repository (commit 79953f8)",
+   "instruction": "Which folder does the unit set as WorkingDirectory?",
+   "present": false
+  },
+  {
+   "id": "n19",
+   "name": "package.json",
+   "text_file": "texts/n-package.txt",
+   "source": "mcp/package.json of this repository (commit 79953f8)",
+   "instruction": "Which Node.js version does the package need?",
+   "present": true,
+   "answer": [
+    ">=18",
+    "18"
+   ]
+  },
+  {
+   "id": "n20",
+   "name": "package.json",
+   "text_file": "texts/n-package.txt",
+   "source": "mcp/package.json of this repository (commit 79953f8)",
+   "instruction": "Which version of the dependency express does the package ask for?",
+   "present": false
+  },
+  {
+   "id": "n21",
+   "name": "package.json",
+   "text_file": "texts/n-package.txt",
+   "source": "mcp/package.json of this repository (commit 79953f8)",
+   "instruction": "What is the value of the \"main\" field?",
+   "present": false
+  },
+  {
+   "id": "n22",
+   "name": "package.json",
+   "text_file": "texts/n-package.txt",
+   "source": "mcp/package.json of this repository (commit 79953f8)",
+   "instruction": "Who is named in the \"author\" field?",
+   "present": false
+  },
+  {
+   "id": "n23",
+   "name": "axiworker.yml",
+   "text_file": "texts/n-rules.txt",
+   "source": "prometheus/rules/axiworker.yml of this repository (commit 79953f8)",
+   "instruction": "For how long must the condition of the alert AxiworkerModelSaturated hold?",
+   "present": true,
+   "answer": [
+    "15m",
+    "15 minutes",
+    "15 min"
+   ]
+  },
+  {
+   "id": "n24",
+   "name": "axiworker.yml",
+   "text_file": "texts/n-rules.txt",
+   "source": "prometheus/rules/axiworker.yml of this repository (commit 79953f8)",
+   "instruction": "What is the threshold of the alert AxiworkerDiskFull?",
+   "present": false
+  },
+  {
+   "id": "n25",
+   "name": "axiworker.yml",
+   "text_file": "texts/n-rules.txt",
+   "source": "prometheus/rules/axiworker.yml of this repository (commit 79953f8)",
+   "instruction": "Which e-mail address do the alerts notify?",
+   "present": false
+  },
+  {
+   "id": "n26",
+   "name": "dispatcher.log",
+   "text_file": "texts/n-log.txt",
+   "source": "written for the test by a seeded generator, in the format of the dispatcher's request log line",
+   "instruction": "How many completion tokens did the request of client sess-c4e1 have?",
+   "present": true,
+   "answer": [
+    "187"
+   ]
+  },
+  {
+   "id": "n27",
+   "name": "dispatcher.log",
+   "text_file": "texts/n-log.txt",
+   "source": "written for the test by a seeded generator, in the format of the dispatcher's request log line",
+   "instruction": "What is the request id (request_id) of the request of client sess-c4e1?",
+   "present": false
+  },
+  {
+   "id": "n28",
+   "name": "dispatcher.log",
+   "text_file": "texts/n-log.txt",
+   "source": "written for the test by a seeded generator, in the format of the dispatcher's request log line",
+   "instruction": "Which model name did client sess-c4e1 ask for?",
+   "present": false
+  },
+  {
+   "id": "n29",
+   "name": "journal.log",
+   "text_file": "texts/n-journal.txt",
+   "source": "written for the test, modelled on the journal of the axiworker-llm unit and the start-up messages of llama-server",
+   "instruction": "How many MiB did the allocation that failed ask for?",
+   "present": true,
+   "answer": [
+    "5120.00",
+    "5120"
+   ]
+  },
+  {
+   "id": "n30",
+   "name": "journal.log",
+   "text_file": "texts/n-journal.txt",
+   "source": "written for the test, modelled on the journal of the axiworker-llm unit and the start-up messages of llama-server",
+   "instruction": "What is the process id (PID) of the dispatcher?",
+   "present": false
+  },
+  {
+   "id": "n31",
+   "name": "installer.log",
+   "text_file": "texts/n-installer.txt",
+   "source": "output of `bash deploy/test-installer.sh` on this repository (commit 79953f8)",
+   "instruction": "How many installer tests passed?",
+   "present": true,
+   "answer": [
+    "60"
+   ]
+  },
+  {
+   "id": "n32",
+   "name": "installer.log",
+   "text_file": "texts/n-installer.txt",
+   "source": "output of `bash deploy/test-installer.sh` on this repository (commit 79953f8)",
+   "instruction": "Which version of systemd did the tests run on?",
+   "present": false
+  }
+ ]
+}

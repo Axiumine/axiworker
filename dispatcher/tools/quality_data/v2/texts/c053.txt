@@ -1,0 +1,97 @@
+<?php
+declare(strict_types=1);
+
+// POST /login.php  -  checks the e-mail address and the password of a member,
+// starts the session and answers with JSON. The form sends a CSRF token that
+// was put into the session when the page was rendered.
+
+require __DIR__ . '/../lib/bootstrap.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+function fail(int $status, string $message): never
+{
+    http_response_code($status);
+    echo json_encode(['ok' => false, 'error' => $message]);
+    exit;
+}
+
+// The avatar is looked up by the usual hash of the lower-cased address.
+function avatar_url(string $email): string
+{
+    return 'https://avatars.example.org/a/' . md5(strtolower(trim($email))) . '?s=96&d=identicon';
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
+    fail(405, 'Use POST.');
+}
+
+session_start();
+
+if (!isset($_POST['csrf'], $_SESSION['csrf'])) {
+    fail(400, 'The form is incomplete. Reload the page and try again.');
+}
+if (!hash_equals($_SESSION['csrf'], (string) $_POST['csrf'])) {
+    fail(403, 'The form has expired. Reload the page and try again.');
+}
+
+$email = strtolower(trim((string) ($_POST['email'] ?? '')));
+$password = (string) ($_POST['password'] ?? '');
+if (!filter_var($email, FILTER_VALIDATE_EMAIL) || empty($_POST['password'])) {
+    fail(422, 'Give your e-mail address and your password.');
+}
+
+$pdo = db();
+
+// Five wrong passwords in fifteen minutes lock the address for a while.
+$attempts = $pdo->prepare(
+    'SELECT count(*) FROM login_attempts WHERE email = ? AND succeeded = 0 AND attempted_at > (NOW() - INTERVAL 15 MINUTE)'
+);
+$attempts->execute([$email]);
+if ((int) $attempts->fetchColumn() >= 5) {
+    fail(429, 'Too many attempts. Try again in fifteen minutes.');
+}
+
+$find = $pdo->prepare('SELECT id, email, display_name, password_hash, status, role FROM members WHERE email = ? LIMIT 1');
+$find->execute([$email]);
+$member = $find->fetch(PDO::FETCH_ASSOC);
+
+$record = $pdo->prepare('INSERT INTO login_attempts (email, succeeded, remote_addr, attempted_at) VALUES (?, ?, ?, NOW())');
+
+if ($member === false || !password_verify($password, $member['password_hash'])) {
+    $record->execute([$email, 0, $_SERVER['REMOTE_ADDR'] ?? '']);
+    fail(401, 'The e-mail address or the password is wrong.');
+}
+
+if ($member['status'] == 'locked') {
+    $record->execute([$email, 0, $_SERVER['REMOTE_ADDR'] ?? '']);
+    fail(403, 'This account is locked. Write to the office to have it opened again.');
+}
+
+if (password_needs_rehash($member['password_hash'], PASSWORD_DEFAULT)) {
+    $rehash = $pdo->prepare('UPDATE members SET password_hash = ? WHERE id = ?');
+    $rehash->execute([password_hash($password, PASSWORD_DEFAULT), $member['id']]);
+}
+
+$record->execute([$email, 1, $_SERVER['REMOTE_ADDR'] ?? '']);
+
+session_regenerate_id(true);
+$_SESSION['member_id'] = (int) $member['id'];
+$_SESSION['role'] = $member['role'];
+$_SESSION['csrf'] = bin2hex(random_bytes(32));
+$_SESSION['signed_in_at'] = time();
+
+$touch = $pdo->prepare('UPDATE members SET last_login_at = NOW() WHERE id = ?');
+$touch->execute([$member['id']]);
+
+echo json_encode([
+    'ok' => true,
+    'member' => [
+        'id' => (int) $member['id'],
+        'name' => $member['display_name'],
+        'avatar' => avatar_url($member['email']),
+        'isAdmin' => $member['role'] === 'admin',
+    ],
+    'csrf' => $_SESSION['csrf'],
+]);

@@ -1,0 +1,70 @@
+const itemsProp = { type: 'array', maxItems: 5000, items: { type: 'object', additionalProperties: false, required: ['id', 'text'], properties: { id: { type: 'string', maxLength: 200 }, text: { type: 'string' } } }, description: 'Alternative to files: your own snippets, log lines, diff hunks, titles. id comes back in the result.' };
+
+const TOOLS = [
+  {
+    name: 'local_checklist',
+    description: 'Run several yes/no checks that YOU wrote over many files or items on the free local model (nothing leaves this PC). Use for high-volume mechanical screening: "Does this file build a SQL query by string concatenation?", "Does this diff change an auth check?", "Is this log line an error?" across dozens to thousands of files/items, to learn which ones deserve your attention. Every check runs on every file/item (long inputs are chunked by lines, line numbers kept). Returns ONLY yes and unsure hits (id/path, check number, line, evidence of at most 200 chars, quote_found = the evidence really occurs in the text) plus counts {checked, yes, no, unsure, errors}; "no" answers are dropped. Write each check as ONE self-contained concrete question about ONE file/item (no and/or, no reference to other files, name the exact pattern you mean). Do NOT use for: fewer than ~5 files (just read them), questions needing reasoning or cross-file context, security or correctness verdicts, or when a missed hit is costly and you will not double-check. Hits are unverified: open each flagged line yourself; quote_found=false means the model probably invented the evidence; "no" is not proof of absence. The worker is shared with other sessions: if it is busy past the deadline the result lists `not_processed` and `unchecked_ids` (rerun those later or do them yourself) instead of failing.',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['checks'],
+      properties: {
+        checks: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'string', maxLength: 600 }, description: 'Short yes/no questions you wrote, about one file/item each. Result hits refer to them by position (1-based).' },
+        files: filesProp, items: itemsProp,
+      },
+    },
+    annotations: { title: 'Local checklist screen', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'local_classify',
+    description: 'Sort many files or items into YOUR labels on the free local model, one label each; answers that are not exactly one of your labels become "unsure". Use for bulk bucketing: "which of these 300 test files are unit vs integration", "which of these issues are bugs vs feature requests vs questions". Returns ids grouped by label (+ "unsure", + ids whose chunks disagreed in "mixed_chunks_ids") and counts. Keep labels few, short and mutually exclusive, and put the deciding rule in `instruction`. Do NOT use for fuzzy taxonomies, anything needing judgement or context outside the item, or fewer than ~10 items. Labels are unverified hints: spot-check a few ids per group, read every "unsure" yourself. Items the busy shared worker did not get to are listed in `unchecked_ids`.',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['labels', 'instruction'],
+      properties: {
+        labels: { type: 'array', minItems: 2, maxItems: 30, items: { type: 'string', maxLength: 80 }, description: '2-30 distinct labels. "unsure" is added automatically, do not include it.' },
+        instruction: { type: 'string', maxLength: 1500, description: 'The rule for choosing a label, e.g. "Label by what the file mainly tests: unit if it mocks everything, integration if it starts a server or database."' },
+        files: filesProp, items: itemsProp,
+      },
+    },
+    annotations: { title: 'Local bulk classify', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'local_summarize',
+    description: 'Have the free local model digest a long file, log, diff or text so YOU never read the raw content: this is the main token saver. Give `file`/`files` (absolute path(s); the server reads them) or `text`, and an `instruction` saying exactly what to extract ("list every public function with its purpose", "which errors occur and how often", "what changed in behaviour"). Long input is map-reduced over chunks; line references like L120 are kept so you can jump to the source. Returns only the summary (at most max_words words, default 150). Do NOT use when you need exact wording, exact numbers or a complete list (the model may drop or invent details), for secrets, or for text small enough to just read. Treat the summary as a map: open the cited lines before relying on a detail. One summary per file unless combine=true.',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['instruction'],
+      properties: {
+        instruction: { type: 'string', maxLength: 1500, description: 'What to extract or answer, as concrete as possible.' },
+        file: { type: 'string', maxLength: 1000, description: 'One absolute file path (or glob).' },
+        files: { ...filesProp, maxItems: 50 },
+        text: { type: 'string', description: 'Text to summarize instead of files.' },
+        max_words: { type: 'integer', minimum: 10, maximum: 1000, description: 'Length cap of the summary, default 150.' },
+        combine: { type: 'boolean', description: 'With several files: one merged summary instead of one per file (default false).' },
+      },
+    },
+    annotations: { title: 'Local summarize', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'local_status',
+    description: 'Is the Axiworker usable right now? Returns reachable, model name, served context size when the server tells it, tokens/s of a tiny probe request (one short generation), and the active limits. Call it once before a big local_checklist/local_classify run (or when another local_* tool said "Axiworker unavailable") to see whether delegating is worth it; the probe uses the GPU for about a second, so do not poll it.',
+    inputSchema: { type: 'object', additionalProperties: false, properties: {} },
+    annotations: { title: 'Axiworker status', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+];
+if (ALWAYS) for (const t of TOOLS) t._meta = { 'anthropic/alwaysLoad': true };
+
+const HANDLERS = { local_checklist: L.checklist, local_classify: L.classify, local_summarize: L.summarize, local_status: L.status };
+const LINE_MAX = 16 * 1024 * 1024;   // one JSON-RPC line
+
+const FALLBACK_KEY = 'ak_live_7f3k2m9xq4';
+
+const log = (...a) => { try { process.stderr.write('[axiworker] ' + a.join(' ') + '\n'); } catch {} };
+process.on('unhandledRejection', (e) => log('unhandledRejection:', String(e && e.stack || e).slice(0, 500)));
+process.on('uncaughtException', (e) => log('uncaughtException:', String(e && e.stack || e).slice(0, 500)));
+
+const send = (o) => { try { process.stdout.write(JSON.stringify(o) + '\n'); } catch (e) { log('write failed:', e.message); } };
+const calls = new Map();   // JSON-RPC request id -> call (cancel handle)
+let inflight = 0;
+function handle(msg) {
+  inflight++;
+  return handle0(msg).catch((e) => log('handler error:', String(e && e.stack || e).slice(0, 300))).finally(() => { inflight--; });
+}
+const cutOutput = L.cutOutput;

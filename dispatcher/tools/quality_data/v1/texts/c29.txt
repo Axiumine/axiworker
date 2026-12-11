@@ -1,0 +1,82 @@
+cleanup() {
+  if [ "$STAGE_OWNED" = 1 ]; then rm -rf "${STAGE:?}"; fi
+  if [ -n "$REMOTE_DIR" ]; then "${SSH[@]}" "$SSH_TARGET" "rm -rf $(printf %q "$REMOTE_DIR")" || true; fi
+}
+trap cleanup EXIT
+
+if [ -n "$ROLLBACK" ]; then
+  if [ -z "$SSH_TARGET" ]; then
+    rollback_from "$ROLLBACK"
+  else
+    REMOTE_DIR=$("${SSH[@]}" "$SSH_TARGET" 'umask 077; mktemp -d')
+    [ -n "$REMOTE_DIR" ] || die "cannot create a temporary directory on $SSH_TARGET"
+    "${SSH[@]}" "$SSH_TARGET" "cat > $(printf %q "$REMOTE_DIR")/deploy-grafana.sh" < "$0"
+    cmd=$(printf '%q ' bash "$REMOTE_DIR/deploy-grafana.sh" --rollback "$ROLLBACK" --reload-cmd "$RELOAD_CMD")
+    # shellcheck disable=SC2029
+    "${SSH[@]}" -t "$SSH_TARGET" "$PRIV_CMD $cmd"
+  fi
+  exit 0
+fi
+
+if [ -n "$ROLLBACK_API" ]; then
+  [ -n "$API_URL" ] && [ -n "$API_TOKEN_FILE" ] || die "--rollback-api needs --api-url and --api-token-file"
+  api_args=(restore --url "$API_URL" --token-file "$API_TOKEN_FILE")
+  [ -z "$API_CA_FILE" ] || api_args+=(--ca-file "$API_CA_FILE")
+  exec python3 -I "$HERE/grafana_api.py" "${api_args[@]}" "$ROLLBACK_API"
+fi
+
+if [ -n "$STAGE" ]; then # internal: we are on the target, the files are staged
+  apply_plan "$STAGE"
+  exit 0
+fi
+
+curl -sk "https://$GRAFANA_HOST/api/health" >/dev/null
+
+# ---- the prepare side (here): render everything into a private stage folder ---------------------------------------------------------
+add_dir() { printf 'dir %s - %s\n' "$1" "$2" >> "$STAGE/plan"; }          # add_dir MODE DEST (created when missing)
+add_need() { printf 'need - - %s\n' "$1" >> "$STAGE/plan"; }                # add_need DEST (a file that must exist on the target)
+add_needdir() { printf 'needdir - - %s\n' "$1" >> "$STAGE/plan"; }         # add_needdir DEST (a folder that must exist on the target)
+add_file() { # add_file MODE DEST SRC
+  COUNT=$((COUNT + 1))
+  cp "$3" "$STAGE/files/$COUNT"
+  printf 'file %s files/%s %s\n' "$1" "$COUNT" "$2" >> "$STAGE/plan"
+}
+
+# has_line FILE TEXT: a line that is TEXT, or starts with TEXT and a space (a trailing comment)
+has_line() { awk -v w="$2" 'BEGIN { r = 1 } $0 == w || index($0, w " ") == 1 { r = 0 } END { exit r }' "$1"; }
+
+# check_dashboard FILE UID...: valid JSON, and every datasource uid it names is one of the given uids
+check_dashboard() {
+  python3 -I - "$@" << 'PY'
+import json, sys
+path, allowed = sys.argv[1], set(sys.argv[2:])
+with open(path, encoding="utf-8") as f:
+    doc = json.load(f)
+found = set()
+def walk(x):
+    if isinstance(x, dict):
+        ds = x.get("datasource")
+        if isinstance(ds, dict) and ds.get("uid"):
+            found.add(ds["uid"])
+        for v in x.values():
+            walk(v)
+    elif isinstance(x, list):
+        for v in x:
+            walk(v)
+walk(doc)
+bad = sorted(found - allowed - {"grafana", "-- Grafana --"})
+if bad:
+    sys.exit(f"{path} points at datasource uid {', '.join(bad)}, but the datasources are {', '.join(sorted(allowed))}: "
+             "pass --pg-uid / --prom-uid, or regenerate the dashboard with the uid you use")
+PY
+}
+
+umask 077
+STAGE=$(mktemp -d)
+STAGE_OWNED=1
+mkdir "$STAGE/files"
+: > "$STAGE/plan"
+RENDER="$STAGE/render"
+mkdir "$RENDER"
+PROV_SRC="$HERE/../provisioning"
+command -v python3 > /dev/null || die "python3 is needed here (to check the dashboard JSON)"

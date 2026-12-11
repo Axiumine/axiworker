@@ -1,0 +1,87 @@
+diff --git a/internal/api/entries.go b/internal/api/entries.go
+index 51b8e02..c7d91f4 100644
+--- a/internal/api/entries.go
++++ b/internal/api/entries.go
+@@ -22,11 +22,16 @@ func (h *Handler) listEntries(w http.ResponseWriter, r *http.Request) {
+ 	accountID := r.PathValue("account")
+-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+-	if limit == 0 {
+-		limit = 50
++	limit := 50
++	if raw := r.URL.Query().Get("limit"); raw != "" {
++		n, err := strconv.Atoi(raw)
++		if err != nil || n < 1 || n > 500 {
++			http.Error(w, "limit must be a number from 1 to 500", http.StatusBadRequest)
++			return
++		}
++		limit = n
+ 	}
+ 	entries, err := h.store.ListEntries(r.Context(), accountID, limit)
+ 	if err != nil {
+ 		h.log.Error("list entries", "account", accountID, "err", err)
+ 		http.Error(w, "internal error", http.StatusInternalServerError)
+ 		return
+ 	}
+diff --git a/internal/store/entries.go b/internal/store/entries.go
+index 9a04c3d..e18f6b7 100644
+--- a/internal/store/entries.go
++++ b/internal/store/entries.go
+@@ -3,11 +3,13 @@ package store
+ import (
+ 	"context"
+ 	"database/sql"
+ 	"fmt"
++	"log/slog"
+ 	"time"
+ )
+ 
+ // Store reads and writes the ledger tables.
+ type Store struct {
+ 	db  *sql.DB
++	log *slog.Logger
+ }
+@@ -24,22 +26,27 @@ type Entry struct {
+ 	BookedAt    time.Time
+ }
+ 
++const listEntriesSQL = `SELECT id, amount_cents, booked_at FROM entries
++	WHERE account_id = $1 ORDER BY booked_at DESC LIMIT $2`
++
+ // ListEntries returns the newest entries of one account.
+ func (s *Store) ListEntries(ctx context.Context, accountID string, limit int) ([]Entry, error) {
+-	query := fmt.Sprintf("SELECT id, amount_cents, booked_at FROM entries WHERE account_id = '%s' ORDER BY booked_at DESC LIMIT %d", accountID, limit)
+-	fmt.Println("query:", query)
+-	rows, err := s.db.QueryContext(ctx, query)
++	rows, err := s.db.QueryContext(ctx, listEntriesSQL, accountID, limit)
+ 	if err != nil {
+ 		return nil, fmt.Errorf("list entries of %s: %w", accountID, err)
+ 	}
+ 	defer rows.Close()
+ 	var out []Entry
+ 	for rows.Next() {
+ 		var e Entry
+ 		if err := rows.Scan(&e.ID, &e.AmountCents, &e.BookedAt); err != nil {
+ 			return nil, fmt.Errorf("scan entry: %w", err)
+ 		}
+ 		out = append(out, e)
+ 	}
++	if err := rows.Err(); err != nil {
++		return nil, fmt.Errorf("read entries of %s: %w", accountID, err)
++	}
++	s.log.Debug("entries listed", "account", accountID, "rows", len(out))
+ 	return out, nil
+ }
+diff --git a/internal/store/entries_test.go b/internal/store/entries_test.go
+index 0c7be42..5d19a3f 100644
+--- a/internal/store/entries_test.go
++++ b/internal/store/entries_test.go
+@@ -17,7 +17,8 @@ func TestListEntriesNewestFirst(t *testing.T) {
+ 	db, mock := newMock(t)
+-	s := &Store{db: db}
++	s := &Store{db: db, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+ 	mock.ExpectQuery("SELECT id, amount_cents, booked_at FROM entries").
++		WithArgs("acc-17", 2).
+ 		WillReturnRows(sqlmock.NewRows([]string{"id", "amount_cents", "booked_at"}).
+ 			AddRow(31, 1250, day(2031, 5, 2)).
+ 			AddRow(30, -400, day(2031, 5, 1)))
+ 	got, err := s.ListEntries(context.Background(), "acc-17", 2)

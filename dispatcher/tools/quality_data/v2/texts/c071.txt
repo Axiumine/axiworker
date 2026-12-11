@@ -1,0 +1,62 @@
+def replace_text(text, block, start, end):
+    a, b = text.index(start) + len(start), text.index(end)
+    return text[:a] + "\n" + block + text[b:]
+
+
+def replace_block(path, block, quality=None):
+    """The file with its table block rewritten; and its quality block too, when the file has the quality markers and there are scores."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if START not in text or END not in text:
+        raise SystemExit("%s has no %s ... %s block" % (path, START, END))
+    text = replace_text(text, block, START, END)
+    if quality is not None and QSTART in text and QEND in text:
+        text = replace_text(text, quality, QSTART, QEND)
+    return text
+
+
+def page_paths(root, skip=[]):
+    """The generated pages under root, without the file names listed in skip."""
+    return sorted(p for p in glob.glob(os.path.join(root, "*", "*.md")) if os.path.basename(p) not in skip)
+
+
+def read_featured(root):
+    """The model folders listed in <root>/featured.txt, or None when there is no such file (then every model is listed)."""
+    path = os.path.join(root, "featured.txt")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return {l.strip() for l in f if l.strip() and not l.lstrip().startswith("#")}
+
+
+def read_or_empty(path):
+    """The text of a file, or an empty text when it cannot be read."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except:
+        return ""
+
+
+def build(root, readme):
+    """{path: new content} of every generated file."""
+    files, all_rows, featured_rows, scores = {}, [], [], []
+    featured = read_featured(root)
+    for model_dir in sorted(d for d in glob.glob(os.path.join(root, "*")) if os.path.isdir(d)):
+        pages = pages_of(model_dir)
+        if not pages:
+            continue
+        slug = os.path.basename(model_dir)
+        files[os.path.join(model_dir, "README.md")] = model_page(model_dir, pages)
+        for gslug, quants in pages.items():
+            files[os.path.join(model_dir, gslug + ".md")] = gpu_page(gslug, quants)
+        got = rows(slug, pages, "")
+        scores += quality_rows(slug, pages)
+        all_rows += got
+        if featured is None or slug in featured:
+            featured_rows += got
+    files[os.path.join(root, "README.md")] = replace_block(os.path.join(root, "README.md"), index_table(all_rows, True), quality_table(scores) if scores else None)
+    if readme:
+        small = [(m, q, e, g, mem, lab, top, v, "docs/benchmarks/" + l) for m, q, e, g, mem, lab, top, v, l in featured_rows]
+        files[readme] = replace_block(readme, index_table(small, False))
+    return files

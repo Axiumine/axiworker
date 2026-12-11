@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+#
+# deploy.sh - put a release of the booking service on this host.
+#
+#   deploy.sh VERSION            fetch the release, switch to it, restart
+#   deploy.sh --rollback         switch back to the release before the current one
+#
+# The unit file and the release directories belong to root, so the script has
+# to be started with sudo by a member of the deploy group.
+
+set -euo pipefail
+
+APP=booking
+BASE=/opt/${APP}
+RELEASES_DIR=${BASE}/releases
+CURRENT_LINK=${BASE}/current
+ARTIFACT_BASE=${ARTIFACT_BASE:-https://artifacts.example.com/booking}
+KEEP_RELEASES=5
+HEALTH_URL=https://127.0.0.1:8443/healthz
+
+log() {
+  printf '%s deploy: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
+}
+
+die() {
+  log "ERROR: $*" >&2
+  exit 1
+}
+
+if [ "$(id -u)" -ne 0 ]; then
+  die "this script changes ${BASE} and restarts the unit: start it again with sudo"
+fi
+
+current_release() {
+  if [ -L "$CURRENT_LINK" ]; then
+    basename "$(readlink -f "$CURRENT_LINK")"
+  fi
+}
+
+switch_to() {
+  local version=$1
+  ln -sfn "${RELEASES_DIR}/${version}" "${CURRENT_LINK}.new"
+  mv -T "${CURRENT_LINK}.new" "$CURRENT_LINK"
+  systemctl restart "${APP}.service"
+}
+
+wait_healthy() {
+  local tries=0
+  until curl --fail --silent --max-time 3 --cacert "${BASE}/tls/ca.pem" "$HEALTH_URL" >/dev/null; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 20 ]; then
+      return 1
+    fi
+    sleep 2
+  done
+}
+
+fetch_release() {
+  local version=$1
+  local target=${RELEASES_DIR}/${version}
+  if [ -d "$target" ]; then
+    log "release ${version} is already on disk"
+    return 0
+  fi
+  mkdir -p "${target}.partial"
+  log "fetching ${ARTIFACT_BASE}/${APP}-${version}.tar.gz"
+  curl --fail --silent --show-error --location "${ARTIFACT_BASE}/${APP}-${version}.tar.gz" \
+    | tar --extract --gzip --directory "${target}.partial" --strip-components=1
+  [ -x "${target}.partial/bin/${APP}" ] || die "the archive of ${version} holds no bin/${APP}"
+  chown -R root:"${APP}" "${target}.partial"
+  chmod -R u=rwX,g=rX,o= "${target}.partial"
+  mv "${target}.partial" "$target"
+}
+
+previous_release() {
+  # the newest directory that is not the current one
+  find "$RELEASES_DIR" -mindepth 1 -maxdepth 1 -type d -not -name '*.partial' -printf '%T@ %f\n' \
+    | sort -rn | awk -v cur="$(current_release)" '$2 != cur { print $2; exit }'
+}
+
+prune_releases() {
+  local keep=$1 old
+  find "$RELEASES_DIR" -mindepth 1 -maxdepth 1 -type d -not -name '*.partial' -printf '%T@ %f\n' \
+    | sort -rn | awk -v keep="$keep" 'NR > keep { print $2 }' \
+    | while read -r old; do
+        if [ "$old" = "$(current_release)" ]; then
+          continue
+        fi
+        log "removing old release ${old}"
+        rm -rf "${RELEASES_DIR:?}/${old:?}"
+      done
+}
+
+main() {
+  [ $# -eq 1 ] || die "usage: deploy.sh VERSION | --rollback"
+  local before version
+  before=$(current_release)
+
+  if [ "$1" = "--rollback" ]; then
+    version=$(previous_release)
+    [ -n "$version" ] || die "there is no earlier release to go back to"
+  else
+    version=$1
+    fetch_release "$version"
+  fi
+
+  log "switching from ${before:-nothing} to ${version}"
+  switch_to "$version"
+  if ! wait_healthy; then
+    log "release ${version} did not become healthy"
+    if [ -n "$before" ] && [ "$before" != "$version" ]; then
+      log "going back to ${before}"
+      switch_to "$before"
+    fi
+    die "deploy of ${version} failed"
+  fi
+  prune_releases "$KEEP_RELEASES"
+  log "release ${version} is live"
+}
+
+main "$@"

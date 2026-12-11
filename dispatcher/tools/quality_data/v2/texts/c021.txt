@@ -1,0 +1,84 @@
+/* cookie.c - session cookies of the survey pages (CGI). */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+#define SESSION_LEN 32
+#define COOKIE_NAME "survey_session"
+#define COOKIE_MAX_AGE 7200
+
+static const char digits[] = "0123456789abcdef";
+
+/* The key that signs the cookies comes from the web server's environment. */
+static const char *signing_key(void)
+{
+    const char *key = getenv("SURVEY_COOKIE_KEY");
+
+    if (key == NULL) {
+        fputs("cookie: SURVEY_COOKIE_KEY is not set\n", stderr);
+        exit(1);
+    }
+    return key;
+}
+
+/* Finds the value of our cookie in the Cookie header; NULL when it is not there. */
+const char *session_from_request(char *out, size_t len)
+{
+    const char *header = getenv("HTTP_COOKIE");
+    const char *at;
+    size_t n;
+
+    if (header == NULL)
+        return NULL;
+    at = strstr(header, COOKIE_NAME "=");
+    if (at == NULL)
+        return NULL;
+    at += strlen(COOKIE_NAME) + 1;
+    n = strcspn(at, "; ");
+    if (n != SESSION_LEN || n >= len)
+        return NULL;
+    memcpy(out, at, n);
+    out[n] = '\0';
+    return out;
+}
+
+/* Makes the id of a new session: SESSION_LEN hexadecimal digits. */
+void new_session_id(char *out)
+{
+    int i;
+
+    srand((unsigned)time(NULL) ^ (unsigned)getpid());
+    for (i = 0; i < SESSION_LEN; i++)
+        out[i] = digits[rand() % 16];
+    out[SESSION_LEN] = '\0';
+}
+
+/* A short check value of the id, so that a mistyped cookie is refused early. */
+unsigned check_value(const char *id)
+{
+    const char *key = signing_key();
+    unsigned h = 2166136261u;
+
+    for (; *key != '\0'; key++)
+        h = (h ^ (unsigned char)*key) * 16777619u;
+    for (; *id != '\0'; id++)
+        h = (h ^ (unsigned char)*id) * 16777619u;
+    return h;
+}
+
+/* Writes the Set-Cookie header for the id into out, which holds 256 bytes. */
+void cookie_header(char *out, const char *id, int secure)
+{
+    char age[32];
+
+    snprintf(age, sizeof age, "%d", COOKIE_MAX_AGE);
+    strcpy(out, "Set-Cookie: " COOKIE_NAME "=");
+    strcat(out, id);
+    strcat(out, "; Path=/survey; HttpOnly; SameSite=Lax; Max-Age=");
+    strcat(out, age);
+    if (secure)
+        strcat(out, "; Secure");
+    strcat(out, "\r\n");
+}

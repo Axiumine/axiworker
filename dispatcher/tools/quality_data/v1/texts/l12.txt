@@ -1,0 +1,42 @@
+Nov 18 03:41:40 gpu1 systemd[1]: Starting axiworker-llm.service - Axiworker LLM for coding-agent sessions...
+Nov 18 03:41:40 gpu1 nvidia-smi[2198]: GPU 0: NVIDIA RTX PRO 4000 Blackwell (UUID: GPU-00000000-0000-0000-0000-000000000000)
+Nov 18 03:41:40 gpu1 systemd[1]: Started axiworker-llm.service - Axiworker LLM for coding-agent sessions.
+Nov 18 03:41:41 gpu1 llama-server[2211]: build: 12335 (2a9effa) with GNU 14.2.0 for Linux x86_64
+Nov 18 03:41:41 gpu1 llama-server[2211]: system info: n_threads = 4, n_threads_batch = 4, total_threads = 32
+Nov 18 03:41:41 gpu1 llama-server[2211]: main: loading model
+Nov 18 03:41:41 gpu1 llama-server[2211]: srv    load_model: loading model '/opt/axiworker/models/Bonsai-8B-Q1_0.gguf'
+Nov 18 03:41:42 gpu1 llama-server[2211]: llama_model_load_from_file_impl: using device CUDA0 (NVIDIA RTX PRO 4000 Blackwell) - 4871 MiB free
+Nov 18 03:41:42 gpu1 llama-server[2211]: llama_model_loader: loaded meta data with 34 key-value pairs and 399 tensors
+Nov 18 03:41:42 gpu1 llama-server[2211]: load_tensors: offloading 36 repeating layers to GPU
+Nov 18 03:41:42 gpu1 llama-server[2211]: load_tensors: offloaded 37/37 layers to GPU
+Nov 18 03:41:43 gpu1 llama-server[2211]: load_tensors:        CUDA0 model buffer size =  1104.94 MiB
+Nov 18 03:41:43 gpu1 llama-server[2211]: llama_context: n_ctx = 65536, n_batch = 2048, n_seq_max = 4
+Nov 18 03:41:43 gpu1 llama-server[2211]: ggml_backend_cuda_buffer_type_alloc_buffer: allocating 5120.00 MiB on device 0: cudaMalloc failed: out of memory
+Nov 18 03:41:43 gpu1 llama-server[2211]: llama_init_from_model: failed to initialize the context: failed to allocate buffer for kv cache
+Nov 18 03:41:43 gpu1 llama-server[2211]: common_init_from_params: failed to create context with model '/opt/axiworker/models/Bonsai-8B-Q1_0.gguf'
+Nov 18 03:41:43 gpu1 llama-server[2211]: srv    load_model: failed to load model, '/opt/axiworker/models/Bonsai-8B-Q1_0.gguf'
+Nov 18 03:41:43 gpu1 llama-server[2211]: main: exiting due to model loading error
+Nov 18 03:41:43 gpu1 systemd[1]: axiworker-llm.service: Main process exited, code=exited, status=1/FAILURE
+Nov 18 03:41:43 gpu1 systemd[1]: axiworker-llm.service: Failed with result 'exit-code'.
+Nov 18 03:41:53 gpu1 systemd[1]: axiworker-llm.service: Scheduled restart job, restart counter is at 1.
+Nov 18 03:41:53 gpu1 systemd[1]: Starting axiworker-llm.service - Axiworker LLM for coding-agent sessions...
+Nov 18 03:41:53 gpu1 nvidia-smi[2227]: GPU 0: NVIDIA RTX PRO 4000 Blackwell (UUID: GPU-00000000-0000-0000-0000-000000000000)
+Nov 18 03:41:53 gpu1 systemd[1]: Started axiworker-llm.service - Axiworker LLM for coding-agent sessions.
+Nov 18 03:41:54 gpu1 llama-server[2240]: build: 12335 (2a9effa) with GNU 14.2.0 for Linux x86_64
+Nov 18 03:41:54 gpu1 llama-server[2240]: system info: n_threads = 4, n_threads_batch = 4, total_threads = 32
+Nov 18 03:41:54 gpu1 llama-server[2240]: main: loading model
+Nov 18 03:41:54 gpu1 llama-server[2240]: srv    load_model: loading model '/opt/axiworker/models/Bonsai-8B-Q1_0.gguf'
+Nov 18 03:41:55 gpu1 llama-server[2240]: llama_model_load_from_file_impl: using device CUDA0 (NVIDIA RTX PRO 4000 Blackwell) - 4871 MiB free
+Nov 18 03:41:55 gpu1 llama-server[2240]: llama_model_loader: loaded meta data with 34 key-value pairs and 399 tensors
+Nov 18 03:41:55 gpu1 llama-server[2240]: load_tensors: offloading 36 repeating layers to GPU
+Nov 18 03:41:55 gpu1 llama-server[2240]: load_tensors: offloaded 37/37 layers to GPU
+Nov 18 03:41:56 gpu1 llama-server[2240]: load_tensors:        CUDA0 model buffer size =  1104.94 MiB
+Nov 18 03:41:56 gpu1 llama-server[2240]: llama_context: n_ctx = 65536, n_batch = 2048, n_seq_max = 4
+Nov 18 03:41:56 gpu1 llama-server[2240]: ggml_backend_cuda_buffer_type_alloc_buffer: allocating 5120.00 MiB on device 0: cudaMalloc failed: out of memory
+Nov 18 03:41:56 gpu1 llama-server[2240]: llama_init_from_model: failed to initialize the context: failed to allocate buffer for kv cache
+Nov 18 03:41:56 gpu1 llama-server[2240]: common_init_from_params: failed to create context with model '/opt/axiworker/models/Bonsai-8B-Q1_0.gguf'
+Nov 18 03:41:56 gpu1 llama-server[2240]: srv    load_model: failed to load model, '/opt/axiworker/models/Bonsai-8B-Q1_0.gguf'
+Nov 18 03:41:56 gpu1 llama-server[2240]: main: exiting due to model loading error
+Nov 18 03:41:56 gpu1 systemd[1]: axiworker-llm.service: Main process exited, code=exited, status=1/FAILURE
+Nov 18 03:41:56 gpu1 systemd[1]: axiworker-llm.service: Failed with result 'exit-code'.
+Nov 18 03:42:06 gpu1 systemd[1]: axiworker-llm.service: Scheduled restart job, restart counter is at 2.

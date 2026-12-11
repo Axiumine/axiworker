@@ -1,0 +1,55 @@
+# /etc/silo/ingest.conf - limits of the silo-ingest service (production)
+#
+# Every limit in this file exists because something broke without it. The comment above a
+# key says what happens when the limit is reached, and what else must change before the
+# value is raised. Change values through the config repository only: this file is
+# overwritten on every deploy.
+
+[server]
+listen = 127.0.0.1:7443
+# Worker threads. Not a limit to tune: more threads than cores only add lock contention.
+worker_threads = 6
+
+# Largest request body in bytes (8 MiB). A larger batch is refused with HTTP 413 before it
+# is read, so a broken client cannot fill the memory. The agents split their batches at
+# 4 MiB, so a refusal always means a misconfigured or a foreign client.
+max_batch_bytes = 8388608
+
+# Open client connections. Every connection costs one file descriptor, plus one for its
+# spool segment. Do NOT raise this without raising LimitNOFILE in the systemd unit as well
+# (now 1024): in March the value here was 500, the service ran out of descriptors and
+# could not even open its own log file.
+# max_connections = 500
+max_connections = 200
+
+[queue]
+# Batches that wait for the writer. When the queue is full the server answers HTTP 429
+# with a Retry-After header, and the agents back off. (Before version 2.3 it answered 503,
+# which the agents took for an outage and failed over for.)
+# The depth was 20000 until the writer was fixed; a queue that long only hid a slow disk.
+queue_depth = 5000
+retry_after_s = 15
+
+[spool]
+dir = /var/spool/silo
+# Size limit of the spool on disk, in GB. When it is reached the OLDEST segments are
+# deleted to make room, which loses data: the counter ingest_spool_dropped_total counts
+# the deleted segments, and an alert watches it. The volume has 50 GB and the index
+# rebuild needs 10 GB of it free, so do not raise this without a larger volume.
+spool_max_gb = 40
+segment_mb = 64
+fsync = interval
+fsync_interval_ms = 250
+
+[retention]
+# How long data stays searchable. Not enforced by this service: the compactor reads it.
+days = 35
+
+[audit]
+# The audit stream has its own rules, set by the security team for compliance.
+days = 90
+max_batch_bytes = 1048576
+
+[log]
+level = info
+file = /var/log/silo/ingest.log

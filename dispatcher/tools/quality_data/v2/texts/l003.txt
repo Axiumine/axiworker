@@ -1,0 +1,61 @@
+dry run
+  ok   --dry-run exits 0
+  ok   the dry run lists the datasource, the password, the CA and the dashboards
+  ok   the dry run says nothing was changed
+  ok   the dry run created no secrets folder
+  ok   the dry run created no backup folder
+  ok   the dry run did not reload
+  ok   the dry run printed no password
+deploy
+  ok   the datasource file is rendered from the template
+  ok   the secret paths in the datasource point at --secrets-dir
+  ok   no placeholder host is left in the datasource
+  ok   the datasource file is mode 640, the password 640, the CA 644
+  ok   the password file has the password
+  ok   both dashboards are in place, mode 644
+  ok   the dashboard for other engines is not installed unless asked
+  ok   the provider file points at --dashboards-dir
+  ok   no library-form dashboard was installed
+  ok   Grafana was reloaded once
+  ok   the output does not show the password
+  ok   the output names the backup folder and how to undo
+a second run changes nothing
+  ok   it says nothing changed
+  ok   it did not reload again
+a changed file is backed up, then rollback puts it back
+  ok   the new password is installed
+  ok   the old password is in the backup folder (mode 700)
+  ok   the manifest lists the replaced file
+  ok   Grafana was reloaded again
+  ok   rollback restores the old password
+  FAIL rollback reloads Grafana
+  ok   rollback of a folder without manifest fails
+a failing reload or health check rolls the run back by itself
+  ok   a failing reload command makes the run fail
+  ok   ... and the old CA is back
+  ok   an unhealthy Grafana after the reload makes the run fail
+  ok   ... and the old CA is back again
+  ok   a healthy Grafana keeps the new CA
+options: Prometheus datasource, skips, config file, environment
+  ok   --prom-url adds the Prometheus datasource
+  ok   --skip-datasources installs the dashboards only
+  ok   a config file supplies the options
+  ok   an option beats the config file
+  ok   the environment beats the config file, an option beats the environment
+  ok   an unknown config key is refused
+  ok   a config line that is not KEY=VALUE is refused
+  ok   a missing config file is refused
+over SSH
+  ok   a dry run over SSH exits 0 and changes nothing
+  ok   the files arrive over SSH
+  ok   Grafana was reloaded on the target
+  ok   the staging folder was removed on both sides
+  ok   the output does not show the password
+  ok   a rollback over SSH restores the old password
+  ok   the staging folder is gone after the rollback too
+no private reference in what the script wrote
+  ok   the rendered files hold no private address, host or path
+API mode (fake Grafana on 127.0.0.1)
+  ok   test_grafana_api.py passes (Ran 12 tests in 6.246s)
+
+grafana deploy tests: 65 passed, 1 failed

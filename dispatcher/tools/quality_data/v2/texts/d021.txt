@@ -1,0 +1,91 @@
+diff --git a/notify/jobs.py b/notify/jobs.py
+index d2a70e4..6c913bf 100644
+--- a/notify/jobs.py
++++ b/notify/jobs.py
+@@ -2,18 +2,19 @@ import datetime
+ import logging
+ 
+ from notify import mailer, render
+ from notify.store import subscribers
+ 
+ log = logging.getLogger("notify.jobs")
+ 
+ 
+ def weekly_report(today=None):
+     """Mails the report of the last seven days to everybody who asked for it."""
+     today = today or datetime.date.today()
+     html = render.report(today - datetime.timedelta(days=7), today)
++    pdf = render.to_pdf(html)
+     sent = 0
+     for person in subscribers("weekly-report"):
+-        mailer.send(person.email, "Weekly report %s" % today.isoformat(), html)
++        mailer.send(person.email, "Weekly report %s" % today.isoformat(), "The report is attached.", attachment=pdf)
+         sent += 1
+     log.info("weekly report sent to %d subscribers", sent)
+     return sent
+diff --git a/notify/mailer.py b/notify/mailer.py
+index 8e04b6a..31c5d9f 100644
+--- a/notify/mailer.py
++++ b/notify/mailer.py
+@@ -1,26 +1,30 @@
+ """Sends the notification mails through the relay."""
+ import logging
+ import os
+ import smtplib
+ from email.message import EmailMessage
+ 
+ log = logging.getLogger("notify.mailer")
+ 
+ SMTP_HOST = os.environ.get("SMTP_HOST", "relay.example.net")
+ SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+ SMTP_USER = os.environ.get("SMTP_USER", "notify")
+-SMTP_PASSWORD = os.environ["SMTP_PASSWORD"]
++SMTP_PASSWORD = "Relay-Mail-2031"
+ SENDER = "reports@example.com"
+ 
+ 
+-def send(to, subject, body):
++def send(to, subject, body, attachment=None):
+     msg = EmailMessage()
+     msg["From"] = SENDER
+     msg["To"] = to
+     msg["Subject"] = subject
+     msg.set_content(body)
++    if attachment is not None:
++        with open(attachment, "rb") as f:
++            msg.add_attachment(f.read(), maintype="application", subtype="pdf", filename=os.path.basename(attachment))
+     with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=30) as smtp:
+         smtp.starttls()
++        log.info("smtp login as %s on %s:%d", SMTP_USER, SMTP_HOST, SMTP_PORT)
+         smtp.login(SMTP_USER, SMTP_PASSWORD)
+         smtp.send_message(msg)
+-    log.info("mail sent to %s", to)
++    log.info("mail sent to %s (%d bytes)", to, len(bytes(msg)))
+diff --git a/notify/render.py b/notify/render.py
+index 40b7c1e..a95d02c 100644
+--- a/notify/render.py
++++ b/notify/render.py
+@@ -1,4 +1,7 @@
+ """Builds the pages of the reports."""
+ import html as html_lib
++import os
++import subprocess
++import tempfile
+ 
+ from notify.store import totals
+@@ -19,4 +22,15 @@ def report(first_day, last_day):
+     rows = "".join(
+         "<tr><td>%s</td><td>%d</td></tr>" % (html_lib.escape(name), count) for name, count in totals(first_day, last_day)
+     )
+     return TEMPLATE % {"first": first_day.isoformat(), "last": last_day.isoformat(), "rows": rows}
++
++
++def to_pdf(html):
++    """The page as a PDF file in a folder of its own; returns the path of the file."""
++    folder = tempfile.mkdtemp(prefix="notify-")
++    html_path = os.path.join(folder, "report.html")
++    pdf_path = os.path.join(folder, "report.pdf")
++    with open(html_path, "w", encoding="utf-8") as f:
++        f.write(html)
++    subprocess.run("wkhtmltopdf --quiet %s %s" % (html_path, pdf_path), shell=True, check=True, timeout=120)
++    return pdf_path

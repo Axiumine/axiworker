@@ -1,0 +1,88 @@
+diff --git a/deploy/k8s/configmap-legacy.yaml b/deploy/k8s/configmap-legacy.yaml
+deleted file mode 100644
+index 8d1c4e7..0000000
+--- a/deploy/k8s/configmap-legacy.yaml
++++ /dev/null
+@@ -1,9 +0,0 @@
+-apiVersion: v1
+-kind: ConfigMap
+-metadata:
+-  name: api-legacy
+-  namespace: billing
+-data:
+-  DB_USER: "billing_api"
+-  DB_PASSWORD: "billing-2030-pg"
+-  CACHE_TTL_SECONDS: "120"
+diff --git a/deploy/k8s/deployment.yaml b/deploy/k8s/deployment.yaml
+index 3b9e0f5..a14c7d2 100644
+--- a/deploy/k8s/deployment.yaml
++++ b/deploy/k8s/deployment.yaml
+@@ -22,17 +22,23 @@ spec:
+       containers:
+         - name: api
+           image: registry.example.com/billing/api:4.12.0
+           ports:
+             - containerPort: 8080
+-          envFrom:
+-            - configMapRef:
+-                name: api-legacy
+           env:
+             - name: DB_HOST
+               value: db.billing.svc
++            - name: DB_USER
++              value: billing_api
++            - name: DB_PASSWORD
++              valueFrom:
++                secretKeyRef:
++                  name: api-db
++                  key: password
++            - name: CACHE_TTL_SECONDS
++              value: "120"
+             - name: LOG_FORMAT
+               value: json
+           readinessProbe:
+             httpGet:
+               path: /healthz
+               port: 8080
+diff --git a/deploy/k8s/kustomization.yaml b/deploy/k8s/kustomization.yaml
+index c05e2a8..71f9b3d 100644
+--- a/deploy/k8s/kustomization.yaml
++++ b/deploy/k8s/kustomization.yaml
+@@ -3,5 +3,5 @@ kind: Kustomization
+ namespace: billing
+ resources:
+-  - configmap-legacy.yaml
+   - deployment.yaml
+   - service.yaml
++# TODO: add the network policy once the namespace has its default deny rule
+diff --git a/docs/runbook.md b/docs/runbook.md
+index 0c7e4d1..9a2b6f3 100644
+--- a/docs/runbook.md
++++ b/docs/runbook.md
+@@ -21,9 +21,12 @@ ## Configuration of the API
+-The API reads its settings from the ConfigMap `api-legacy`.
++The settings of the API are the `env` entries of its Deployment. The password
++of the database is the key `password` of the Secret `api-db`; the Secret is
++made by the platform team and is not in this repository.
+ 
+ ## Change a setting
+ 
+-1. Edit `deploy/k8s/configmap-legacy.yaml`.
+-2. `kubectl apply -k deploy/k8s`
+-3. Restart the pods: `kubectl -n billing rollout restart deployment/api`
++1. Edit the `env` list in `deploy/k8s/deployment.yaml`.
++2. `kubectl apply -k deploy/k8s` (the pods are replaced one by one).
++3. `scripts/check-rollout.sh` waits for the rollout and asks the health
++   endpoint; it needs the internal CA in `/etc/ssl/certs/internal-ca.pem`.
+ 
+ ## Rotate the database password
+diff --git a/scripts/check-rollout.sh b/scripts/check-rollout.sh
+index 6e2d0b1..f58a3c9 100755
+--- a/scripts/check-rollout.sh
++++ b/scripts/check-rollout.sh
+@@ -4,4 +4,4 @@ set -euo pipefail
+ 
+ kubectl -n billing rollout status deployment/api --timeout=180s
+-curl --fail --silent https://api.billing.example.com/healthz >/dev/null
++curl --fail --silent --cacert /etc/ssl/certs/internal-ca.pem https://api.billing.example.com/healthz >/dev/null
+ echo "rollout finished"

@@ -1,0 +1,39 @@
+{
+  "name": "axiworker",
+  "version": "0.3.0",
+  "description": "Command line and MCP server that hand narrow, high-volume reading work (yes/no checks, classification, summaries) to a small local LLM behind the Axiworker fair queue.",
+  "license": "AGPL-3.0-only",
+  "bin": {
+    "axiworker": "axiworker-cli.cjs",
+    "axiworker-mcp": "axiworker-mcp.cjs",
+    "axiworker-reminder": "reminder.cjs"
+  },
+  "files": [
+    "axiworker-cli.cjs",
+    "axiworker-mcp.cjs",
+    "reminder.cjs",
+    "lib/lwlib.cjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Axiumine/axiworker.git",
+    "directory": "mcp"
+  },
+  "homepage": "https://github.com/Axiumine/axiworker#readme",
+  "bugs": {
+    "url": "https://github.com/Axiumine/axiworker/issues"
+  },
+  "keywords": ["llm", "local-llm", "mcp", "cli", "llama.cpp", "vllm", "sglang", "coding-agent", "claude-code", "queue"],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "test": "node test.cjs && node test-cli.cjs"
+  }
+}

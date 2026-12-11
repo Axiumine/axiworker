@@ -1,0 +1,84 @@
+diff --git a/src/header.rs b/src/header.rs
+index a04e7c1..3b9d2f8 100644
+--- a/src/header.rs
++++ b/src/header.rs
+@@ -18,20 +18,29 @@ pub enum HeaderError {
+     MissingColon(usize),
+     #[error("line {0}: empty header name")]
+     EmptyName(usize),
++    #[error("line {0}: a continuation line with no header before it")]
++    OrphanContinuation(usize),
+ }
+ 
+ /// Parses the header block of a message: `Name: value` lines up to the first empty line.
++/// A line that starts with a space or a tab continues the value of the line before it.
+ pub fn parse_headers(input: &str) -> Result<Vec<Header>, HeaderError> {
+-    let mut headers = Vec::new();
++    let mut headers: Vec<Header> = Vec::new();
+     for (index, raw) in input.lines().enumerate() {
+         if raw.is_empty() {
+             break;
+         }
++        if raw.starts_with(' ') || raw.starts_with('\t') {
++            let last = headers.last_mut().ok_or(HeaderError::OrphanContinuation(index + 1))?;
++            last.value.push(' ');
++            last.value.push_str(raw.trim());
++            continue;
++        }
+         let (name, value) = raw.split_once(':').ok_or(HeaderError::MissingColon(index + 1))?;
+         if name.trim().is_empty() {
+             return Err(HeaderError::EmptyName(index + 1));
+         }
+         headers.push(Header { name: name.trim().to_ascii_lowercase(), value: value.trim().to_string() });
+     }
+     Ok(headers)
+ }
+@@ -61,14 +70,15 @@ mod tests {
+     }
+ 
+     #[test]
+-    #[ignore = "folded headers are not supported yet"]
+     fn parses_a_folded_header() {
+         let h = parse_headers("Content-Type: text/plain;\r\n charset=utf-8\r\n\r\n").unwrap();
+         assert_eq!(h.len(), 1);
++        assert_eq!(h[0].name, "content-type");
++        assert_eq!(h[0].value, "text/plain; charset=utf-8");
+     }
+ 
+     #[test]
+     fn stops_at_the_first_empty_line() {
+-        let h = parse_headers("A: 1\n\nB: 2\n").unwrap();
+-        assert_eq!(h.len(), 1);
++        let h = parse_headers("A: 1\n\nB: 2\n continued\n").unwrap();
++        assert_eq!(h, vec![Header { name: "a".into(), value: "1".into() }]);
+     }
+diff --git a/src/message.rs b/src/message.rs
+index 5e19c7d..08b3f6a 100644
+--- a/src/message.rs
++++ b/src/message.rs
+@@ -9,15 +9,23 @@ pub struct Message {
+ }
+ 
+ impl Message {
+     /// Splits the raw text into its header block and its body.
+     pub fn parse(raw: &str) -> Result<Self, HeaderError> {
+-        let (head, body) = raw.split_once("\n\n").unwrap_or((raw, ""));
++        let normalized = raw.replace("\r\n", "\n");
++        let (head, body) = normalized.split_once("\n\n").unwrap_or((normalized.as_str(), ""));
++        dbg!(head.len(), body.len());
+         Ok(Self { headers: parse_headers(head)?, body: body.to_string() })
+     }
+ 
+-    /// The value of the first header with this name, compared without case.
++    /// The value of the first header with this name, compared without case. A folded value comes back on one line.
+     pub fn header(&self, name: &str) -> Option<&str> {
+         let wanted = name.to_ascii_lowercase();
+         self.headers.iter().find(|h| h.name == wanted).map(|h| h.value.as_str())
+     }
++
++    /// Every value of the headers with this name, in the order of the message.
++    pub fn header_all(&self, name: &str) -> Vec<&str> {
++        let wanted = name.to_ascii_lowercase();
++        self.headers.iter().filter(|h| h.name == wanted).map(|h| h.value.as_str()).collect()
++    }
+ }

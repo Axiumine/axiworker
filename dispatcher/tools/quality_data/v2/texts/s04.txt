@@ -1,0 +1,56 @@
+$ ./build.sh release
+-- The CXX compiler identification is GNU 13.2.0
+-- Build type: Release
+-- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found version "3.0.13")
+-- Configuring done (1.8s)
+-- Generating done (0.1s)
+-- Build files have been written to: /srv/build/wirelib/out
+[  4%] Building CXX object CMakeFiles/netutil.dir/src/util/crc32.cpp.o
+[  9%] Building CXX object CMakeFiles/netutil.dir/src/util/hexdump.cpp.o
+/srv/build/wirelib/src/util/hexdump.cpp: In function 'std::string hexdump(const uint8_t*, size_t)':
+/srv/build/wirelib/src/util/hexdump.cpp:38:23: warning: comparison of integer expressions of different signedness: 'int' and 'size_t' {aka 'long unsigned int'} [-Wsign-compare]
+   38 |     for (int i = 0; i < len; ++i) {
+      |                     ~~^~~~~
+[ 13%] Linking CXX static library libnetutil.a
+[ 13%] Built target netutil
+[ 18%] Building CXX object CMakeFiles/netcore.dir/src/net/socket.cpp.o
+/srv/build/wirelib/src/net/socket.cpp: In function 'int open_listener(const char*, uint16_t)':
+/srv/build/wirelib/src/net/socket.cpp:77:57: warning: missing initializer for member 'addrinfo::ai_protocol' [-Wmissing-field-initializers]
+   77 |     addrinfo hints = {AI_PASSIVE, AF_UNSPEC, SOCK_STREAM};
+      |                                                         ^
+[ 22%] Building CXX object CMakeFiles/netcore.dir/src/net/frame_writer.cpp.o
+/srv/build/wirelib/src/net/frame_writer.cpp: In member function 'void FrameWriter::put_length(uint64_t)':
+/srv/build/wirelib/src/net/frame_writer.cpp:117:18: warning: 'size_t encode_varint(uint8_t*, uint64_t)' is deprecated: use encode_varint_checked [-Wdeprecated-declarations]
+  117 |     encode_varint(buf_ + pos_, n);
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~
+/srv/build/wirelib/src/net/frame_writer.cpp: In member function 'void FrameWriter::flush()':
+/srv/build/wirelib/src/net/frame_writer.cpp:241:13: warning: unused variable 'written' [-Wunused-variable]
+  241 |     ssize_t written = 0;
+      |             ^~~~~~~
+[ 27%] Building CXX object CMakeFiles/netcore.dir/src/net/frame_parser.cpp.o
+/srv/build/wirelib/src/net/frame_parser.cpp: In member function 'bool FrameParser::read_header()':
+/srv/build/wirelib/src/net/frame_parser.cpp:214:27: error: no matching function for call to 'decode_varint(const uint8_t*&, long int)'
+  214 |     auto n = decode_varint(cur_, end_ - cur_);
+      |              ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+In file included from /srv/build/wirelib/src/net/frame_parser.cpp:11:
+/srv/build/wirelib/include/net/varint.h:31:8: note: candidate: 'size_t decode_varint(const uint8_t*, size_t, uint64_t*)'
+   31 | size_t decode_varint(const uint8_t* p, size_t len, uint64_t* out);
+      |        ^~~~~~~~~~~~~
+/srv/build/wirelib/include/net/varint.h:31:8: note:   candidate expects 3 arguments, 2 provided
+/srv/build/wirelib/src/net/frame_parser.cpp:229:14: warning: unused variable 'crc' [-Wunused-variable]
+  229 |     uint32_t crc = 0;
+      |              ^~~
+/srv/build/wirelib/src/net/frame_parser.cpp: In member function 'bool FrameParser::read_body()':
+/srv/build/wirelib/src/net/frame_parser.cpp:251:21: warning: comparison of integer expressions of different signedness: 'int' and 'size_t' {aka 'long unsigned int'} [-Wsign-compare]
+  251 |     if (remaining_ < need) {
+      |         ~~~~~~~~~~~^~~~~~
+make[2]: *** [CMakeFiles/netcore.dir/build.make:118: CMakeFiles/netcore.dir/src/net/frame_parser.cpp.o] Error 1
+make[2]: *** Waiting for unfinished jobs....
+[ 31%] Building CXX object CMakeFiles/netcore.dir/src/net/tls_context.cpp.o
+/srv/build/wirelib/src/net/tls_context.cpp: In constructor 'TlsContext::TlsContext(const TlsOptions&)':
+/srv/build/wirelib/src/net/tls_context.cpp:64:16: warning: 'int ENGINE_init(ENGINE*)' is deprecated: Since OpenSSL 3.0 [-Wdeprecated-declarations]
+   64 |     ENGINE_init(engine_);
+      |     ~~~~~~~~~~~^~~~~~~~~
+make[1]: *** [CMakeFiles/Makefile2:142: CMakeFiles/netcore.dir/all] Error 2
+make: *** [Makefile:136: all] Error 2
+build.sh: 7 warnings, 1 error, stopped after 41 s (targets built: netutil; not built: netcore, netcore_tests, wirecat)

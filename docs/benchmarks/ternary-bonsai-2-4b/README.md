@@ -8,3 +8,14 @@ Slot benchmarks of this model, one page per GPU with a chapter for each quantiza
 |---|---|---|---|---|---|---|---|---|---|
 | NVIDIA RTX PRO 4000 Blackwell | 24467 MiB | PQ2_0 | llama.cpp (PrismML build 12335) | yes/no checks, 8 clients | 2.50 | 2.39 | 2.39 | 2.15 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
 | NVIDIA RTX PRO 4000 Blackwell | 24467 MiB | PQ2_0 | llama.cpp (PrismML build 12335) | summaries, 8 clients | 0.73 | 0.95 | 1.06 | 1.12 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+
+Quality of the answers (how the scores are made: [../scoring.md](../scoring.md)). A row is one dataset version: the scores of two versions are not comparable.
+
+| GPU | Quantization | Engine | Dataset | Recall of yes | Precision of yes | Right label | Facts kept | Invented | Said not found | Page |
+|---|---|---|---|---|---|---|---|---|---|---|
+| NVIDIA RTX PRO 4000 Blackwell | PQ2_0 | llama.cpp (PrismML build 12335) | v1 | 42.5% | 100.0% | 0.0% | 0.0% | n/a | 0.0% | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| NVIDIA RTX PRO 4000 Blackwell | PQ2_0 | llama.cpp (PrismML build 12335) | v2 (mean of 2 runs) | 50.0% ±0.2 | 96.5% ±0.0 | 0.0% ±0.0 | 0.0% ±0.0 | n/a | 0.0% ±0.0 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| NVIDIA RTX PRO 4000 Blackwell | PQ2_0 | llama.cpp (PrismML build 12335), reasoning off | v1 | 74.5% | 92.1% | 70.0% | 86.5% | 7.4% | 100.0% | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335-reasoning-off) |
+| NVIDIA RTX PRO 4000 Blackwell | PQ2_0 | llama.cpp (PrismML build 12335), reasoning off | v2 (mean of 2 runs) | 81.5% ±0.4 | 76.9% ±0.1 | 74.1% ±0.0 | 81.0% ±0.0 | 9.2% ±0.0 | 91.1% ±0.0 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335-reasoning-off) |
+
+A row with several runs shows their mean and, after ±, half the distance between the lowest and the highest run.

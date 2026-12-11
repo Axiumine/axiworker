@@ -1,0 +1,115 @@
+package com.example.accounts.store;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javax.sql.DataSource;
+
+/** Reads and writes the users table. */
+public class UserRepository {
+
+    private static final Logger LOG = Logger.getLogger(UserRepository.class.getName());
+
+    private final DataSource dataSource;
+
+    public UserRepository(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    /** One row of the table. */
+    public record User(long id, String name, String email, boolean active, Instant createdAt) {
+    }
+
+    private static User map(ResultSet rs) throws SQLException {
+        return new User(rs.getLong("id"), rs.getString("name"), rs.getString("email"), rs.getBoolean("active"),
+                rs.getTimestamp("created_at").toInstant());
+    }
+
+    /** The user with this id, or empty when there is none or the query failed. */
+    public Optional<User> findById(long id) {
+        String sql = "SELECT id, name, email, active, created_at FROM users WHERE id = ?";
+        try (Connection con = dataSource.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(map(rs)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            LOG.log(Level.WARNING, "findById failed for id " + id, e);
+            return Optional.empty();
+        }
+    }
+
+    /** Users whose name holds the term, for the search box of the admin page. */
+    public List<User> search(String term, int limit) throws SQLException {
+        List<User> found = new ArrayList<>();
+        String sql = "SELECT id, name, email, active, created_at FROM users WHERE name LIKE '%" + term + "%' ORDER BY name LIMIT " + limit;
+        try (Connection con = dataSource.getConnection(); Statement st = con.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                found.add(map(rs));
+            }
+        }
+        return found;
+    }
+
+    /** Adds a user and returns the id the database gave it. */
+    public long insert(String name, String email) throws SQLException {
+        String sql = "INSERT INTO users (name, email, active, created_at) VALUES (?, ?, TRUE, ?)";
+        try (Connection con = dataSource.getConnection();
+                PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, name.trim());
+            ps.setString(2, email.trim().toLowerCase());
+            ps.setTimestamp(3, Timestamp.from(Instant.now()));
+            ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (!keys.next()) {
+                    throw new SQLException("the database returned no id for the new user");
+                }
+                return keys.getLong(1);
+            }
+        }
+    }
+
+    /**
+     * Switches a user off and removes the sessions of that user, in one
+     * transaction: either both happen or neither.
+     */
+    public boolean deactivate(long id) throws SQLException {
+        try (Connection con = dataSource.getConnection()) {
+            con.setAutoCommit(false);
+            try (PreparedStatement off = con.prepareStatement("UPDATE users SET active = FALSE WHERE id = ? AND active = TRUE");
+                    PreparedStatement drop = con.prepareStatement("DELETE FROM sessions WHERE user_id = ?")) {
+                off.setLong(1, id);
+                int changed = off.executeUpdate();
+                drop.setLong(1, id);
+                drop.executeUpdate();
+                con.commit();
+                return changed == 1;
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            }
+        }
+    }
+
+    /** How many users are active; -1 when the database cannot be asked. */
+    public long countActive() {
+        try (Connection con = dataSource.getConnection();
+                Statement st = con.createStatement();
+                ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM users WHERE active = TRUE")) {
+            rs.next();
+            return rs.getLong(1);
+        } catch (SQLException e) {
+            LOG.log(Level.WARNING, "countActive failed", e);
+            return -1;
+        }
+    }
+}

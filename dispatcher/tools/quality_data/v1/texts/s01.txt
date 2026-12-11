@@ -1,0 +1,53 @@
+ok
+test_a_bad_number_exits_1 (test_check_request_log.EndToEnd.test_a_bad_number_exits_1) ... ok
+test_a_database_error_exits_2 (test_check_request_log.EndToEnd.test_a_database_error_exits_2) ... ok
+test_a_missing_row_exits_1 (test_check_request_log.EndToEnd.test_a_missing_row_exits_1) ... ok
+test_a_full_queue_answers_429 (test_scheduler.QueueLimits.test_a_full_queue_answers_429) ... FAIL
+test_a_wrong_key_exits_2 (test_check_request_log.EndToEnd.test_a_wrong_key_exits_2) ... ok
+test_an_unreachable_dispatcher_exits_2 (test_check_request_log.EndToEnd.test_an_unreachable_dispatcher_exits_2) ... ok
+test_json_output (test_check_request_log.EndToEnd.test_json_output) ... ok
+test_metrics_only_fails_when_nothing_was_logged (test_check_request_log.EndToEnd.test_metrics_only_fails_when_nothing_was_logged) ... ok
+test_metrics_only_passes_when_the_counter_moves (test_check_request_log.EndToEnd.test_metrics_only_passes_when_the_counter_moves) ... ok
+test_no_database_settings_exits_2 (test_check_request_log.EndToEnd.test_no_database_settings_exits_2) ... ok
+test_reload_keeps_the_waiting_requests (test_dispatcher.Reload.test_reload_keeps_the_waiting_requests) ... ERROR
+test_streamed_requests (test_check_request_log.EndToEnd.test_streamed_requests) ... ok
+test_ten_requests_ten_rows_exit_0 (test_check_request_log.EndToEnd.test_ten_requests_ten_rows_exit_0) ... ok
+test_a_request_the_dispatcher_refused_is_a_problem (test_check_request_log.PureChecks.test_a_request_the_dispatcher_refused_is_a_problem) ... ok
+test_cached_prompt_alone_counts_and_prefill_may_be_empty_then (test_check_request_log.PureChecks.test_cached_prompt_alone_counts_and_prefill_may_be_empty_then) ... ok
+test_each_defect_is_reported (test_check_request_log.PureChecks.test_each_defect_is_reported) ... ok
+test_good_rows_pass (test_check_request_log.PureChecks.test_good_rows_pass) ... ok
+test_metrics_evaluation (test_check_request_log.PureChecks.test_metrics_evaluation) ... ok
+test_deadline_expiry_is_logged_once (test_audit.Events.test_deadline_expiry_is_logged_once) ... FAIL
+test_parse_metrics_sums_series_and_ignores_the_rest (test_check_request_log.PureChecks.test_parse_metrics_sums_series_and_ignores_the_rest) ... ok
+test_file_and_options_merge_and_options_win (test_check_request_log.SettingsTests.test_file_and_options_merge_and_options_win) ... ok
+test_nothing_given_is_none (test_check_request_log.SettingsTests.test_nothing_given_is_none) ... ok
+test_plain_text_and_missing_values_are_refused (test_check_request_log.SettingsTests.test_plain_text_and_missing_values_are_refused) ... ok
+
+======================================================================
+FAIL: test_a_full_queue_answers_429 (test_scheduler.QueueLimits.test_a_full_queue_answers_429)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/axiworker/dispatcher/tests/test_scheduler.py", line 214, in test_a_full_queue_answers_429
+    self.assertEqual(status, 429)
+AssertionError: 503 != 429
+
+======================================================================
+ERROR: test_reload_keeps_the_waiting_requests (test_dispatcher.Reload.test_reload_keeps_the_waiting_requests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/axiworker/dispatcher/tests/test_dispatcher.py", line 388, in test_reload_keeps_the_waiting_requests
+    queue = d.queues["LIGHT"]
+KeyError: 'LIGHT'
+
+======================================================================
+FAIL: test_deadline_expiry_is_logged_once (test_audit.Events.test_deadline_expiry_is_logged_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/axiworker/dispatcher/tests/test_audit.py", line 157, in test_deadline_expiry_is_logged_once
+    self.assertEqual(len(rows), 1)
+AssertionError: 2 != 1
+
+----------------------------------------------------------------------
+Ran 308 tests in 141.207s
+
+FAILED (failures=2, errors=1, skipped=11)

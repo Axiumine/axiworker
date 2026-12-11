@@ -1,0 +1,136 @@
+# storage.tf - object storage of the media service: the bucket the product
+# pictures are served from, the bucket for customer uploads, the storage
+# endpoint inside the VPC and the parameters the upload service reads.
+
+variable "environment" {
+  type = string
+}
+
+variable "vpc_id" {
+  type = string
+}
+
+variable "private_subnet_ids" {
+  type = list(string)
+}
+
+locals {
+  prefix = "media-${var.environment}"
+}
+
+# ---------------------------------------------------------------- product pictures
+# Browsers load these straight from the bucket URL, so every object is
+# readable by anybody. Nothing confidential may ever be written here.
+resource "aws_s3_bucket" "pictures" {
+  bucket = "${local.prefix}-pictures"
+}
+
+resource "aws_s3_bucket_ownership_controls" "pictures" {
+  bucket = aws_s3_bucket.pictures.id
+  rule {
+    object_ownership = "BucketOwnerPreferred"
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "pictures" {
+  bucket                  = aws_s3_bucket.pictures.id
+  block_public_acls       = false
+  block_public_policy     = false
+  ignore_public_acls      = false
+  restrict_public_buckets = false
+}
+
+resource "aws_s3_bucket_acl" "pictures" {
+  depends_on = [
+    aws_s3_bucket_ownership_controls.pictures,
+    aws_s3_bucket_public_access_block.pictures,
+  ]
+  bucket = aws_s3_bucket.pictures.id
+  acl    = "public-read"
+}
+
+resource "aws_s3_bucket_cors_configuration" "pictures" {
+  bucket = aws_s3_bucket.pictures.id
+  cors_rule {
+    allowed_methods = ["GET", "HEAD"]
+    allowed_origins = ["https://shop.example.com", "https://www.shop.example.com"]
+    max_age_seconds = 86400
+  }
+}
+
+# ---------------------------------------------------------------- customer uploads
+resource "aws_s3_bucket" "uploads" {
+  bucket = "${local.prefix}-uploads"
+}
+
+resource "aws_s3_bucket_acl" "uploads" {
+  bucket = aws_s3_bucket.uploads.id
+  acl    = "private"
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "uploads" {
+  bucket = aws_s3_bucket.uploads.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "aws:kms"
+    }
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "uploads" {
+  bucket = aws_s3_bucket.uploads.id
+  rule {
+    id     = "drop-unfinished-uploads"
+    status = "Enabled"
+    filter {}
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 2
+    }
+  }
+}
+
+# ---------------------------------------------------------------- VPC endpoint
+resource "aws_security_group" "storage_endpoint" {
+  name        = "${local.prefix}-storage-endpoint"
+  description = "Interface endpoint for object storage"
+  vpc_id      = var.vpc_id
+
+  ingress {
+    description = "HTTPS from the upload service subnets"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["198.51.100.0/24"]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+resource "aws_vpc_endpoint" "storage" {
+  vpc_id              = var.vpc_id
+  service_name        = "com.amazonaws.eu-central-1.s3"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = var.private_subnet_ids
+  security_group_ids  = [aws_security_group.storage_endpoint.id]
+  private_dns_enabled = false
+}
+
+# ---------------------------------------------------------------- parameters
+resource "aws_ssm_parameter" "upload_bucket" {
+  name  = "/${local.prefix}/upload/bucket"
+  type  = "String"
+  value = aws_s3_bucket.uploads.bucket
+}
+
+# The token the mobile app sends with a signed-upload request. It was put
+# here to get the first release out and has not moved to the secret store.
+resource "aws_ssm_parameter" "upload_token" {
+  name  = "/${local.prefix}/upload/token"
+  type  = "SecureString"
+  value = "upl-7Hq2mZ4c9xTw"
+}

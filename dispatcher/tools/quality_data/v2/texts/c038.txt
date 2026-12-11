@@ -1,0 +1,79 @@
+import { createReadStream } from 'node:fs';
+import { createInterface } from 'node:readline';
+
+// Reads the nightly price list (CSV, semicolon separated) and turns it into
+// rows for the importer. A bad line is reported and skipped; if any of the
+// lines of a file is bad the caller decides whether to keep the others.
+
+export interface PriceRow {
+  sku: string;
+  currency: string;
+  amountCents: number;
+  validFrom: string;
+}
+
+export interface ParseProblem {
+  line: number;
+  reason: string;
+}
+
+export interface ParseResult {
+  rows: PriceRow[];
+  problems: ParseProblem[];
+}
+
+const LINE_RE = /^([A-Z0-9-]{4,24});([A-Z]{3});(\d+)[.,](\d{2});(\d{4}-\d{2}-\d{2})$/;
+const KNOWN_CURRENCIES: ReadonlySet<string> = new Set(['EUR', 'USD', 'GBP', 'CHF']);
+
+export function hasAnyProblem(result: ParseResult): boolean {
+  return result.problems.length > 0;
+}
+
+function parseLine(text: string, line: number): PriceRow | ParseProblem {
+  const match = LINE_RE.exec(text.trim());
+  if (match === null) {
+    return { line, reason: 'not in the form SKU;CUR;amount;date' };
+  }
+  const [, sku, currency, units, cents, validFrom] = match;
+  if (!KNOWN_CURRENCIES.has(currency)) {
+    return { line, reason: `currency ${currency} is not supported` };
+  }
+  const amountCents = Number(units) * 100 + Number(cents);
+  if (!Number.isSafeInteger(amountCents)) {
+    return { line, reason: 'the amount is too large' };
+  }
+  return { sku, currency, amountCents, validFrom };
+}
+
+function isProblem(value: PriceRow | ParseProblem): value is ParseProblem {
+  return 'reason' in value;
+}
+
+export async function parsePriceList(path: string): Promise<ParseResult> {
+  const result: ParseResult = { rows: [], problems: [] };
+  const seen = new Set<string>();
+  const reader = createInterface({ input: createReadStream(path, 'utf8'), crlfDelay: Infinity });
+  let line = 0;
+  for await (const text of reader) {
+    line += 1;
+    if (line === 1 && text.startsWith('sku;')) {
+      continue;
+    }
+    if (text.trim() === '') {
+      continue;
+    }
+    const value = parseLine(text, line);
+    if (isProblem(value)) {
+      result.problems.push(value);
+      continue;
+    }
+    const key = `${value.sku}/${value.currency}/${value.validFrom}`;
+    if (seen.has(key)) {
+      result.problems.push({ line, reason: `second price for ${key}` });
+      continue;
+    }
+    seen.add(key);
+    result.rows.push(value);
+  }
+  return result;
+}

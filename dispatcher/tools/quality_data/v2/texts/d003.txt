@@ -1,0 +1,61 @@
+diff --git a/mcp/package.json b/mcp/package.json
+new file mode 100644
+--- /dev/null
++++ b/mcp/package.json
+@@ -0,0 +1,39 @@
++{
++  "name": "axiworker",
++  "version": "0.3.0",
++  "description": "Command line and MCP server that hand narrow, high-volume reading work (yes/no checks, classification, summaries) to a small local LLM behind the Axiworker fair queue.",
++  "license": "AGPL-3.0-only",
++  "bin": {
++    "axiworker": "axiworker-cli.cjs",
++    "axiworker-mcp": "axiworker-mcp.cjs",
++    "axiworker-reminder": "reminder.cjs"
++  },
++  "files": [
++    "axiworker-cli.cjs",
++    "axiworker-mcp.cjs",
++    "reminder.cjs",
++    "lib/lwlib.cjs",
++    "README.md",
++    "LICENSE"
++  ],
++  "engines": {
++    "node": ">=18"
++  },
++  "repository": {
++    "type": "git",
++    "url": "git+https://github.com/Axiumine/axiworker.git",
++    "directory": "mcp"
++  },
++  "homepage": "https://github.com/Axiumine/axiworker#readme",
++  "bugs": {
++    "url": "https://github.com/Axiumine/axiworker/issues"
++  },
++  "keywords": ["llm", "local-llm", "mcp", "cli", "llama.cpp", "vllm", "sglang", "coding-agent", "claude-code", "queue"],
++  "publishConfig": {
++    "access": "public",
++    "provenance": true
++  },
++  "scripts": {
++    "test": "node test.cjs && node test-cli.cjs"
++  }
++}
+diff --git a/mcp/test-cli.cjs b/mcp/test-cli.cjs
+--- a/mcp/test-cli.cjs
++++ b/mcp/test-cli.cjs
+@@ -63,6 +63,13 @@ function run(args, { input, env, cwd } = {}) {
+   const mock = await startMock();
+   const env = { AXIWORKER_URL: mock.url };
+ 
++  await test('the CLI version is the version of package.json, and the package files exist', async () => {
++    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
++    const v = await run(['--version']); assert.strictEqual(v.out.trim(), `axiworker ${pkg.version}`);
++    for (const f of pkg.files) assert.ok(fs.existsSync(path.join(__dirname, f)), f + ' is listed in package.json but missing');
++    for (const b of Object.values(pkg.bin)) { assert.ok(pkg.files.includes(b)); assert.match(fs.readFileSync(path.join(__dirname, b), 'utf8').split('\n')[0], /^#!\/usr\/bin\/env node/); }
++    assert.strictEqual(fs.readFileSync(path.join(__dirname, 'LICENSE'), 'utf8'), fs.readFileSync(path.join(__dirname, '..', 'LICENSE'), 'utf8'));
++  });
+   await test('--version and --help print and exit 0', async () => {
+     const v = await run(['--version']); assert.strictEqual(v.code, 0); assert.match(v.out, /^axiworker \d+\.\d+\.\d+\n$/);
+     const h = await run(['--help']); assert.strictEqual(h.code, 0); assert.match(h.out, /Usage: axiworker <command>/);

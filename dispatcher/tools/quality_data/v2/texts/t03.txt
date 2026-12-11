@@ -1,0 +1,82 @@
+# values.yaml for the "ledger-api" chart (chart version 3.8.1)
+replicaCount: 3
+
+image:
+  repository: registry.example.com/ledger/api
+  tag: "2.14.0"
+  pullPolicy: IfNotPresent
+
+migrations:
+  image:
+    repository: registry.example.com/ledger/migrate
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+
+service:
+  type: ClusterIP
+  port: 8080
+  metricsPort: 9464
+
+ingress:
+  enabled: true
+  className: nginx
+  host: ledger.example.com
+  tls:
+    secretName: ledger-tls
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 8m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "75"
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 384Mi
+  limits:
+    memory: 768Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 12
+  targetCPUUtilizationPercentage: 65
+
+probes:
+  liveness:
+    path: /healthz
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /ready
+    periodSeconds: 5
+    failureThreshold: 6
+
+postgres:
+  host: ledger-db.example.com
+  port: 5432
+  database: ledger
+  poolSize: 20
+  existingSecret: ledger-db
+
+redis:
+  enabled: false
+
+podDisruptionBudget:
+  minAvailable: 2
+
+nodeSelector:
+  workload: api
+
+serviceAccount:
+  create: true
+  name: ledger-api
+
+env:
+  LEDGER_CURRENCY: EUR
+  LEDGER_BATCH_WINDOW_MS: "250"
+  LEDGER_AUDIT_TOPIC: ledger.audit.v2
+
+terminationGracePeriodSeconds: 45
+
+topologySpreadConstraints:
+  maxSkew: 1
+  topologyKey: topology.kubernetes.io/zone

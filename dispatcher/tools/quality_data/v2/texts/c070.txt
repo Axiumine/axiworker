@@ -1,0 +1,43 @@
+def port_owner(port):
+    """PID of the process that listens on the port, or None when nothing does."""
+    out = subprocess.run("ss -ltnp | grep ':%d '" % port, shell=True, capture_output=True, text=True).stdout
+    m = re.search(r"pid=(\d+)", out)
+    return int(m.group(1)) if m else None
+
+
+def own_server_main(a, data, sb):
+    """The default mode: start our own llama-server with one slot, test it, stop it."""
+    engine_dir = os.path.dirname(os.path.abspath(a.engine))
+    report = {"hardware": hardware(sb, a), "model": a.model_name or os.path.splitext(os.path.basename(a.model))[0], "quantization": a.quantization or sb.guess_quant(a.model),
+              "engine": a.engine_name or "llama.cpp", "context": a.ctx}
+    if a.engine_arg:
+        report["engine_args"] = " ".join(a.engine_arg)
+    env_part = ["env", "LD_LIBRARY_PATH=%s:/usr/local/cuda/lib64" % engine_dir] + ([] if a.cpu else ["CUDA_VISIBLE_DEVICES=0"])
+    cmd = (["sudo", "-n", "-u", a.run_as] + env_part if a.run_as else []) + [a.engine, "-m", a.model, "--host", "127.0.0.1", "--port", str(a.port), "-c", str(a.ctx), "-np", "1",
+                                                                              "-ngl", "0" if a.cpu else "99", "-t", str(a.cpu or 4), "--jinja", "--no-webui"] + a.engine_arg
+    env = os.environ if a.run_as else dict(os.environ, LD_LIBRARY_PATH=engine_dir + ":/usr/local/cuda/lib64")
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+    try:
+        for _ in range(300):
+            try:
+                urllib.request.urlopen("http://127.0.0.1:%d/health" % a.port, timeout=2)
+                break
+            except Exception:
+                if proc.poll() is not None:
+                    sys.exit("the test server stopped while starting (exit %s)" % proc.returncode)
+                time.sleep(1)
+        else:
+            sys.exit("the test server did not start")
+        report.update(run_jobs({"url": "http://127.0.0.1:%d/v1/chat/completions" % a.port, "model": "bench", "key": "", "level": 0}, data, a))
+    finally:
+        # stop only the server of this test: see slot_bench.py (through sudo the engine belongs to another user, so only that user's process
+        # that holds the spare port is killed)
+        if a.run_as:
+            subprocess.run(["sudo", "-n", "pkill", "-u", a.run_as, "-f", "[-]-port %d " % a.port], check=False)
+        else:
+            proc.terminate()
+        try:
+            proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    return report

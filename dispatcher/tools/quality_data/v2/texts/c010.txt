@@ -1,0 +1,103 @@
+//! Settings of the thumbnail worker: a `key = value` file, with the
+//! environment on top of it.
+
+use std::collections::BTreeMap;
+use std::env;
+use std::fmt;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Settings {
+    pub listen_port: u16,
+    pub workers: usize,
+    pub spool_dir: PathBuf,
+    pub max_pixels: u64,
+    pub job_timeout: Duration,
+    pub api_key: String,
+    pub formats: Vec<String>,
+}
+
+#[derive(Debug)]
+pub enum ConfigError {
+    Read(PathBuf, std::io::Error),
+    Syntax { line: usize, text: String },
+    Value { key: &'static str, value: String },
+    Missing(&'static str),
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ConfigError::Read(path, err) => write!(f, "cannot read {}: {}", path.display(), err),
+            ConfigError::Syntax { line, text } => write!(f, "line {line}: expected `key = value`, found `{text}`"),
+            ConfigError::Value { key, value } => write!(f, "bad value for {key}: `{value}`"),
+            ConfigError::Missing(key) => write!(f, "{key} is not set"),
+        }
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+/// Splits the file into pairs. Empty lines and lines that start with `#` are
+/// skipped; a value may be quoted.
+fn parse_pairs(text: &str) -> Result<BTreeMap<String, String>, ConfigError> {
+    let mut pairs = BTreeMap::new();
+    for (index, raw) in text.lines().enumerate() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            return Err(ConfigError::Syntax { line: index + 1, text: line.to_string() });
+        };
+        let value = value.trim().trim_matches('"');
+        pairs.insert(key.trim().to_ascii_lowercase(), value.to_string());
+    }
+    Ok(pairs)
+}
+
+/// A number of the file, or the default when the key is not there.
+fn number<T: std::str::FromStr>(pairs: &BTreeMap<String, String>, key: &'static str, default: T) -> Result<T, ConfigError> {
+    match pairs.get(key) {
+        None => Ok(default),
+        Some(text) => text.parse::<T>().map_err(|_| ConfigError::Value { key, value: text.clone() }),
+    }
+}
+
+impl Settings {
+    /// Reads the file, then lets `THUMB_PORT` and `THUMB_WORKERS` replace its
+    /// values. The API key comes from the environment only: it has no place
+    /// in a file that is kept in the repository.
+    pub fn load(path: &Path) -> Result<Settings, ConfigError> {
+        let text = fs::read_to_string(path).map_err(|err| ConfigError::Read(path.to_path_buf(), err))?;
+        let pairs = parse_pairs(&text)?;
+
+        let mut listen_port: u16 = number(&pairs, "listen_port", 8600)?;
+        if let Ok(value) = env::var("THUMB_PORT") {
+            listen_port = value.parse().map_err(|_| ConfigError::Value { key: "THUMB_PORT", value })?;
+        }
+        let cpus = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2);
+        let mut workers: usize = number(&pairs, "workers", cpus)?;
+        if let Ok(value) = env::var("THUMB_WORKERS") {
+            workers = value.parse().map_err(|_| ConfigError::Value { key: "THUMB_WORKERS", value })?;
+        }
+        let api_key = env::var("THUMB_API_KEY").map_err(|_| ConfigError::Missing("THUMB_API_KEY"))?;
+        let spool_dir = pairs.get("spool_dir").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/var/spool/thumbs"));
+        let formats = pairs
+            .get("formats")
+            .map(|list| list.split(',').map(|f| f.trim().to_ascii_lowercase()).filter(|f| !f.is_empty()).collect())
+            .unwrap_or_else(|| vec!["jpeg".to_string(), "png".to_string()]);
+
+        Ok(Settings {
+            listen_port,
+            workers: workers.clamp(1, 64),
+            spool_dir,
+            max_pixels: number(&pairs, "max_pixels", 40_000_000)?,
+            job_timeout: Duration::from_secs(number(&pairs, "job_timeout_s", 30)?),
+            api_key,
+            formats,
+        })
+    }
+}

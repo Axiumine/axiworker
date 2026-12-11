@@ -1,0 +1,151 @@
+$ npm ci
+
+added 212 packages, and audited 213 packages in 4s
+
+38 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+$ npm test
+
+> ratelimit-proxy@2.4.1 test
+> node --test --test-reporter=tap test/
+
+(node:2114) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# Subtest: bucket refills at the configured rate
+ok 1 - bucket refills at the configured rate
+  ---
+  duration_ms: 28.042
+  ...
+# Subtest: bucket never holds more than its burst
+ok 2 - bucket never holds more than its burst
+  ---
+  duration_ms: 2.521
+  ...
+# Subtest: a request over the limit gets 429
+ok 3 - a request over the limit gets 429
+  ---
+  duration_ms: 25.452
+  ...
+# Subtest: the Retry-After header is in whole seconds
+ok 4 - the Retry-After header is in whole seconds
+  ---
+  duration_ms: 25.212
+  ...
+# Subtest: limits are kept per API key
+ok 5 - limits are kept per API key
+  ---
+  duration_ms: 5.415
+  ...
+# Subtest: an unknown key uses the default limit
+ok 6 - an unknown key uses the default limit
+  ---
+  duration_ms: 18.247
+  ...
+# Subtest: the limit of a key can be changed at run time
+ok 7 - the limit of a key can be changed at run time
+  ---
+  duration_ms: 6.551
+  ...
+# Subtest: clock skew does not refill the bucket twice
+ok 8 - clock skew does not refill the bucket twice
+  ---
+  duration_ms: 34.049
+  ...
+# Subtest: upstream headers are passed through
+ok 9 - upstream headers are passed through
+  ---
+  duration_ms: 25.015
+  ...
+# Subtest: hop-by-hop headers are dropped
+ok 10 - hop-by-hop headers are dropped
+  ---
+  duration_ms: 1.110
+  ...
+# Subtest: a slow upstream does not block other keys
+ok 11 - a slow upstream does not block other keys
+  ---
+  duration_ms: 28.644
+  ...
+# Subtest: the body is streamed, not buffered
+ok 12 - the body is streamed, not buffered
+  ---
+  duration_ms: 15.932
+  ...
+# Subtest: retries use exponential backoff
+ok 13 - retries use exponential backoff
+  ---
+  duration_ms: 4.054
+  ...
+# Subtest: retries are capped at max_attempts
+not ok 14 - retries are capped at max_attempts
+  ---
+  duration_ms: 12.604
+  location: '/srv/build/ratelimit-proxy/test/retry.test.js:61:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    6 !== 5
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 5
+  actual: 6
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/srv/build/ratelimit-proxy/test/retry.test.js:74:12)
+    async Test.run (node:internal/test_runner/test:935:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:633:7)
+  ...
+# Subtest: a POST is never retried
+ok 15 - a POST is never retried
+  ---
+  duration_ms: 15.051
+  ...
+# Subtest: the request id is added when it is missing
+ok 16 - the request id is added when it is missing
+  ---
+  duration_ms: 16.009
+  ...
+# Subtest: the admin API needs the admin key
+ok 17 - the admin API needs the admin key
+  ---
+  duration_ms: 36.232
+  ...
+# Subtest: config reload keeps the buckets
+ok 18 - config reload keeps the buckets
+  ---
+  duration_ms: 3.007
+  ...
+# Subtest: a bad config file is refused and the old one kept
+ok 19 - a bad config file is refused and the old one kept
+  ---
+  duration_ms: 8.460
+  ...
+# Subtest: metrics count allowed and limited requests
+ok 20 - metrics count allowed and limited requests
+  ---
+  duration_ms: 29.517
+  ...
+# Subtest: shutdown waits for open requests
+ok 21 - shutdown waits for open requests
+  ---
+  duration_ms: 21.513
+  ...
+# Subtest: the pid file is removed on exit
+ok 22 - the pid file is removed on exit
+  ---
+  duration_ms: 5.805
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 21
+# fail 1
+# cancelled 0
+# skipped 0
+# duration_ms 412.718
+Error: Process completed with exit code 1.

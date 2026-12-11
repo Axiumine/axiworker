@@ -1,0 +1,85 @@
+# variables.tf of the "edge-cache" stack
+
+variable "project" {
+  description = "Name used as a prefix of every resource"
+  type        = string
+  default     = "edge-cache"
+}
+
+variable "region" {
+  description = "Region of the origin bucket and of the log bucket"
+  type        = string
+  default     = "eu-west-3"
+}
+
+variable "environment" {
+  description = "One of dev, staging, prod"
+  type        = string
+
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "environment must be dev, staging or prod."
+  }
+}
+
+variable "origin_domain" {
+  description = "Host name of the origin the cache pulls from"
+  type        = string
+  default     = "origin.example.com"
+}
+
+variable "cache_default_ttl" {
+  description = "Seconds an object stays in the cache when the origin sends no header"
+  type        = number
+  default     = 3600
+}
+
+variable "cache_max_ttl" {
+  description = "Upper bound of the TTL in seconds, whatever the origin sends"
+  type        = number
+  default     = 86400
+}
+
+variable "cache_min_ttl" {
+  description = "Lower bound of the TTL in seconds"
+  type        = number
+}
+
+variable "price_class" {
+  description = "Which edge locations serve the distribution"
+  type        = string
+  default     = "PriceClass_100"
+}
+
+variable "log_retention_days" {
+  description = "Days the access logs are kept in the log bucket"
+  type        = number
+  default     = 35
+}
+
+variable "waf_rate_limit" {
+  description = "Requests per 5 minutes from one address before the WAF blocks it"
+  type        = number
+  default     = 1500
+}
+
+variable "allowed_countries" {
+  description = "ISO codes that may reach the distribution; empty means all"
+  type        = list(string)
+  default     = []
+}
+
+variable "alarm_5xx_percent" {
+  description = "Share of 5xx answers that raises the alarm"
+  type        = number
+  default     = 2.5
+}
+
+variable "tags" {
+  description = "Tags added to every resource"
+  type        = map(string)
+  default = {
+    owner       = "web-platform"
+    cost_center = "cc-4410"
+  }
+}

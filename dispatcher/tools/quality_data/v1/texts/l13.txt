@@ -1,0 +1,59 @@
+Nov 18 06:02:11 gpu1 systemd[1]: Starting axiworker-llm.service - Axiworker LLM for coding-agent sessions...
+Nov 18 06:02:11 gpu1 nvidia-smi[1860]: GPU 0: NVIDIA RTX PRO 4000 Blackwell (UUID: GPU-00000000-0000-0000-0000-000000000000)
+Nov 18 06:02:11 gpu1 systemd[1]: Started axiworker-llm.service - Axiworker LLM for coding-agent sessions.
+Nov 18 06:02:12 gpu1 llama-server[1873]: build: 12335 (2a9effa) with GNU 14.2.0 for Linux x86_64
+Nov 18 06:02:12 gpu1 llama-server[1873]: system info: n_threads = 4, n_threads_batch = 4, total_threads = 32
+Nov 18 06:02:12 gpu1 llama-server[1873]: main: loading model
+Nov 18 06:02:12 gpu1 llama-server[1873]: srv    load_model: loading model '/opt/axiworker/models/Bonsai-8B-Q1_0.gguf'
+Nov 18 06:02:13 gpu1 llama-server[1873]: llama_model_load_from_file_impl: using device CUDA0 (NVIDIA RTX PRO 4000 Blackwell) - 23514 MiB free
+Nov 18 06:02:13 gpu1 llama-server[1873]: llama_model_loader: loaded meta data with 34 key-value pairs and 399 tensors
+Nov 18 06:02:13 gpu1 llama-server[1873]: load_tensors: offloading 36 repeating layers to GPU
+Nov 18 06:02:13 gpu1 llama-server[1873]: load_tensors: offloaded 37/37 layers to GPU
+Nov 18 06:02:14 gpu1 llama-server[1873]: load_tensors:        CUDA0 model buffer size =  1104.94 MiB
+Nov 18 06:02:14 gpu1 llama-server[1873]: llama_context: n_ctx = 16384, n_batch = 2048, n_seq_max = 1
+Nov 18 06:02:14 gpu1 llama-server[1873]: llama_kv_cache: CUDA0 KV buffer size =  1280.00 MiB
+Nov 18 06:02:14 gpu1 llama-server[1873]: srv    load_model: initializing slots, n_slots = 1
+Nov 18 06:02:14 gpu1 llama-server[1873]: slot   load_model: id  0 | task -1 | new slot, n_ctx = 16384
+Nov 18 06:02:15 gpu1 llama-server[1873]: main: model loaded
+Nov 18 06:02:15 gpu1 llama-server[1873]: main: server is listening on http://127.0.0.1:8091
+Nov 18 06:02:15 gpu1 llama-server[1873]: srv  update_slots: all slots are idle
+Nov 18 06:02:26 gpu1 llama-server[1873]: slot launch_slot_: id  0 | task 37 | processing task
+Nov 18 06:02:26 gpu1 llama-server[1873]: slot update_slots: id  0 | task 37 | new prompt, n_ctx_slot = 16384, n_keep = 0, task.n_tokens = 2026
+Nov 18 06:02:27 gpu1 llama-server[1873]: slot print_timing: id  0 | task 37 | prompt eval time =   397.25 ms /  2026 tokens
+Nov 18 06:02:27 gpu1 llama-server[1873]: slot      release: id  0 | task 37 | stop processing: n_tokens = 2136, truncated = 0
+Nov 18 06:02:27 gpu1 llama-server[1873]: srv  update_slots: all slots are idle
+Nov 18 06:02:33 gpu1 llama-server[1873]: slot launch_slot_: id  0 | task 74 | processing task
+Nov 18 06:02:33 gpu1 llama-server[1873]: slot update_slots: id  0 | task 74 | new prompt, n_ctx_slot = 16384, n_keep = 0, task.n_tokens = 897
+Nov 18 06:02:34 gpu1 llama-server[1873]: slot print_timing: id  0 | task 74 | prompt eval time =   175.88 ms /   897 tokens
+Nov 18 06:02:34 gpu1 llama-server[1873]: slot      release: id  0 | task 74 | stop processing: n_tokens = 1043, truncated = 0
+Nov 18 06:02:34 gpu1 llama-server[1873]: srv  update_slots: all slots are idle
+Nov 18 06:02:59 gpu1 llama-server[1873]: slot launch_slot_: id  0 | task 111 | processing task
+Nov 18 06:02:59 gpu1 llama-server[1873]: slot update_slots: id  0 | task 111 | new prompt, n_ctx_slot = 16384, n_keep = 0, task.n_tokens = 1085
+Nov 18 06:03:00 gpu1 llama-server[1873]: slot print_timing: id  0 | task 111 | prompt eval time =   212.75 ms /  1085 tokens
+Nov 18 06:03:00 gpu1 llama-server[1873]: slot      release: id  0 | task 111 | stop processing: n_tokens = 1243, truncated = 0
+Nov 18 06:03:00 gpu1 llama-server[1873]: srv  update_slots: all slots are idle
+Nov 18 06:03:34 gpu1 llama-server[1873]: slot launch_slot_: id  0 | task 148 | processing task
+Nov 18 06:03:34 gpu1 llama-server[1873]: slot update_slots: id  0 | task 148 | new prompt, n_ctx_slot = 16384, n_keep = 0, task.n_tokens = 937
+Nov 18 06:03:35 gpu1 llama-server[1873]: slot print_timing: id  0 | task 148 | prompt eval time =   183.73 ms /   937 tokens
+Nov 18 06:03:35 gpu1 llama-server[1873]: slot      release: id  0 | task 148 | stop processing: n_tokens = 1000, truncated = 0
+Nov 18 06:03:35 gpu1 llama-server[1873]: srv  update_slots: all slots are idle
+Nov 18 06:03:42 gpu1 llama-server[1873]: slot launch_slot_: id  0 | task 185 | processing task
+Nov 18 06:03:42 gpu1 llama-server[1873]: slot update_slots: id  0 | task 185 | new prompt, n_ctx_slot = 16384, n_keep = 0, task.n_tokens = 853
+Nov 18 06:03:43 gpu1 llama-server[1873]: slot print_timing: id  0 | task 185 | prompt eval time =   167.25 ms /   853 tokens
+Nov 18 06:03:43 gpu1 llama-server[1873]: slot      release: id  0 | task 185 | stop processing: n_tokens = 973, truncated = 0
+Nov 18 06:03:43 gpu1 llama-server[1873]: srv  update_slots: all slots are idle
+Nov 18 06:03:49 gpu1 llama-server[1873]: slot launch_slot_: id  0 | task 222 | processing task
+Nov 18 06:03:49 gpu1 llama-server[1873]: slot update_slots: id  0 | task 222 | new prompt, n_ctx_slot = 16384, n_keep = 0, task.n_tokens = 2412
+Nov 18 06:03:50 gpu1 llama-server[1873]: slot print_timing: id  0 | task 222 | prompt eval time =   472.94 ms /  2412 tokens
+Nov 18 06:03:50 gpu1 llama-server[1873]: slot      release: id  0 | task 222 | stop processing: n_tokens = 2482, truncated = 0
+Nov 18 06:03:50 gpu1 llama-server[1873]: srv  update_slots: all slots are idle
+Nov 18 06:04:27 gpu1 llama-server[1873]: slot launch_slot_: id  0 | task 259 | processing task
+Nov 18 06:04:27 gpu1 llama-server[1873]: slot update_slots: id  0 | task 259 | new prompt, n_ctx_slot = 16384, n_keep = 0, task.n_tokens = 1071
+Nov 18 06:04:28 gpu1 llama-server[1873]: slot print_timing: id  0 | task 259 | prompt eval time =   210.00 ms /  1071 tokens
+Nov 18 06:04:28 gpu1 llama-server[1873]: slot      release: id  0 | task 259 | stop processing: n_tokens = 1188, truncated = 0
+Nov 18 06:04:28 gpu1 llama-server[1873]: srv  update_slots: all slots are idle
+Nov 18 06:05:06 gpu1 llama-server[1873]: slot launch_slot_: id  0 | task 296 | processing task
+Nov 18 06:05:06 gpu1 llama-server[1873]: slot update_slots: id  0 | task 296 | new prompt, n_ctx_slot = 16384, n_keep = 0, task.n_tokens = 942
+Nov 18 06:05:07 gpu1 llama-server[1873]: slot print_timing: id  0 | task 296 | prompt eval time =   184.71 ms /   942 tokens
+Nov 18 06:05:07 gpu1 llama-server[1873]: slot      release: id  0 | task 296 | stop processing: n_tokens = 982, truncated = 0
+Nov 18 06:05:07 gpu1 llama-server[1873]: srv  update_slots: all slots are idle

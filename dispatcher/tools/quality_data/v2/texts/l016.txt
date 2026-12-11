@@ -1,0 +1,47 @@
+Running with ci-agent 4.2.0 on builder-07
+job 20412, pipeline 3311, ref refs/tags/v1.18.0
+$ restore-cache go-mod-9f1c2e
+Downloading cache go-mod-9f1c2e from cache.example.com
+WARNING: the download of the cache timed out after 60 s; continuing without the cache
+$ go version
+go version go1.23.3 linux/amd64
+$ go vet ./...
+$ go test ./...
+ok  	example.com/relay/internal/dial	0.212s
+ok  	example.com/relay/internal/pool	1.412s
+ok  	example.com/relay/internal/server	0.118s
+ok  	example.com/relay/internal/wire	0.031s
+?   	example.com/relay/cmd/relayd	[no test files]
+$ make dist VERSION=1.18.0
+mkdir -p build dist
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=1.18.0" -o build/relay ./cmd/relayd
+go: downloading golang.org/x/sys v0.26.0
+go: downloading golang.org/x/net v0.30.0
+go: downloading github.com/klauspost/compress v1.17.11
+cp packaging/run.sh dist/run.sh
+chmod -v 0755 dist/run.sh
+mode of 'dist/run.sh' changed from 0644 (rw-r--r--) to 0755 (rwxr-xr-x)
+tar -czf dist/relay-1.18.0-linux-amd64.tar.gz -C build relay
+cd dist && sha256sum relay-1.18.0-linux-amd64.tar.gz > SHA256SUMS
+$ make publish VERSION=1.18.0
+./scripts/upload.sh dist/relay-1.18.0-linux-amd64.tar.gz dist/SHA256SUMS
+[upload] target https://artifacts.example.com/relay/1.18.0/ (2 files, 18.4 MB)
+[upload] attempt 1 of 5: relay-1.18.0-linux-amd64.tar.gz
+[upload] attempt 1 of 5 failed: read tcp 192.0.2.31:51859->203.0.113.80:443: read: connection reset by peer
+[upload] waiting 2 s before the next attempt
+[upload] attempt 2 of 5: relay-1.18.0-linux-amd64.tar.gz
+[upload] attempt 2 of 5 failed: read tcp 192.0.2.31:51896->203.0.113.80:443: read: connection reset by peer
+[upload] waiting 4 s before the next attempt
+[upload] attempt 3 of 5: relay-1.18.0-linux-amd64.tar.gz
+[upload] attempt 3 of 5 failed: read tcp 192.0.2.31:51933->203.0.113.80:443: read: connection reset by peer
+[upload] waiting 8 s before the next attempt
+[upload] attempt 4 of 5: relay-1.18.0-linux-amd64.tar.gz
+[upload] attempt 4 of 5 failed: read tcp 192.0.2.31:51970->203.0.113.80:443: read: connection reset by peer
+[upload] waiting 16 s before the next attempt
+[upload] attempt 5 of 5: relay-1.18.0-linux-amd64.tar.gz
+[upload] attempt 5 of 5 failed: read tcp 192.0.2.31:52007->203.0.113.80:443: read: connection reset by peer
+[upload] giving up after 5 attempts; nothing was published
+make: *** [Makefile:71: publish] Error 1
+$ save-cache go-mod-9f1c2e
+cache go-mod-9f1c2e saved (212 MB)
+job 20412 failed in step 'make publish VERSION=1.18.0'

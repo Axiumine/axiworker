@@ -1,0 +1,135 @@
+    async def _drop(self):
+        conn, self._conn = self._conn, None
+        if conn is not None:
+            try:
+                await asyncio.wait_for(conn.close(), 2)
+            except BaseException as e:
+                self._finish(conn)
+                if isinstance(e, asyncio.CancelledError):
+                    raise
+
+    @staticmethod
+    def _finish(conn):
+        """Close the socket at once, without talking to the server (which may be frozen)."""
+        try:
+            conn.pgconn.finish()
+        except Exception:
+            pass
+
+    def abort(self):
+        """Called by the logger when a write hangs: kill the connection so the stuck call ends (a rollback would wait for the server)."""
+        conn, self._conn = self._conn, None
+        if conn is not None:
+            self._finish(conn)
+
+    @staticmethod
+    def params(row):
+        """Row dict -> insert parameters. Raises ValueError/KeyError/TypeError for a row that can never be inserted."""
+        def ts(v):
+            return None if v is None else datetime.fromisoformat(v)
+        if row["event"] not in EVENTS or row["stage"] not in STAGES:
+            raise ValueError("bad event or stage")
+        return (ts(row["ts"]), row["event"], row["stage"], uuid.UUID(row["request_id"]), row["client_id"], row["queue"], row.get("model"),
+                row.get("priority"), ts(row.get("enqueued_at")), ts(row.get("deadline_at")), row.get("waited_ms"), row.get("ran_ms"),
+                row.get("tokens_out"), row.get("http_status"), row.get("detail"), row["host"])
+
+    @staticmethod
+    def request_params(row):
+        """Request-log row dict -> insert parameters. Raises ValueError/KeyError/TypeError for a row that can never be inserted."""
+        def ts(v):
+            return datetime.fromisoformat(v)
+
+        def num(k, kinds=(int,)):
+            v = row.get(k)
+            if v is not None and (isinstance(v, bool) or not isinstance(v, kinds)):
+                raise TypeError(f"{k} must be a number")
+            return v
+        if row["outcome"] not in OUTCOMES or not isinstance(row["stream"], bool):
+            raise ValueError("bad outcome or stream")
+        ints = [num(k) for k in ("priority", "http_status", "waited_ms", "ran_ms", "total_ms", "prompt_tokens", "prompt_cached_tokens", "completion_tokens")]
+        reals = [num(k, (int, float)) for k in ("prefill_tps", "decode_tps", "prompt_ms", "predicted_ms")]
+        priority, http_status, waited, ran, total, prompt, cached, completion = ints
+        return (ts(row["ts"]), uuid.UUID(row["request_id"]), row["client_id"], row["queue"], row.get("model"), priority, row["stream"], row["outcome"],
+                http_status, ts(row["enqueued_at"]), waited, ran, total, prompt, cached, completion, *reals, row["host"])
+
+    @classmethod
+    def statement(cls, row):
+        """(SQL, parameters) of one row: an audit event or a request-log row."""
+        if is_request_row(row):
+            return REQUEST_SQL, cls.request_params(row)
+        return INSERT_SQL, cls.params(row)
+
+    def fetch_status(self, url):
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        with urllib.request.urlopen(url, timeout=10, context=ctx) as r:
+            return json.load(r)
+
+    async def write_batch(self, rows):
+        """Insert the rows in one transaction. Returns the rows the database refused for good (data or constraint errors); raises on
+        anything transient (the logger spools the batch and retries)."""
+        stmts, rejected = [], []
+        for r in rows:
+            try:
+                stmts.append((*self.statement(r), r))
+            except (ValueError, KeyError, TypeError):
+                rejected.append(r)
+        if not stmts:
+            return rejected
+        groups = {}
+        for sql, params, _ in stmts:
+            groups.setdefault(sql, []).append(params)
+        has_requests = REQUEST_SQL in groups
+        conn = await self._connection()
+        try:
+            async with conn.transaction():
+                async with conn.cursor() as cur:
+                    for sql, plist in groups.items():
+                        await cur.executemany(sql, plist)
+            return rejected
+        except self._bad_request_row if has_requests else self._bad_row:
+            pass                                            # one bad row must not block the others: retry row by row
+        except BaseException:
+            await self._drop()
+            raise
+        try:
+            for sql, params, r in stmts:
+                try:
+                    async with conn.transaction():
+                        await conn.execute(sql, params)
+                except self._bad_request_row if sql == REQUEST_SQL else self._bad_row:
+                    rejected.append(r)
+            return rejected
+        except BaseException:
+            await self._drop()
+            raise
+
+    async def ping(self):
+        conn = await self._connection()
+        try:
+            await conn.execute("SELECT 1")
+        except BaseException:
+            await self._drop()
+            raise
+
+    async def close(self):
+        await self._drop()
+
+
+# ---------------------------------------------------------------------- spool
+class Spool:
+    """Append-only JSON-lines segments in one directory, replayed oldest first. Used from one task only (through threads)."""
+
+    def __init__(self, directory, max_bytes):
+        self.dir = directory
+        self.max_bytes = max_bytes
+        self.rows = 0                # rows (lines) waiting
+        self.bytes = 0
+        self.active = None           # path of the segment appended to
+        self.read_path = None        # oldest segment, being replayed
+        self.read_off = 0
+        os.makedirs(directory, mode=0o700, exist_ok=True)
+
+    def segments(self):
+        return sorted(os.path.join(self.dir, n) for n in os.listdir(self.dir) if n.startswith("audit-") and n.endswith(".jsonl"))

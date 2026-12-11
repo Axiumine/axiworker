@@ -1,0 +1,104 @@
+    def commit(self, token):
+        """The rows returned by peek() are in the database: advance, and delete a segment that is used up."""
+        path, new_off, n_lines, n_bytes = token
+        self.read_off = new_off
+        self.rows = max(0, self.rows - n_lines)
+        self.bytes = max(0, self.bytes - n_bytes)
+        try:
+            if new_off >= os.path.getsize(path):
+                self._unlink(path)
+        except OSError:
+            pass
+
+    def _unlink(self, path):
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        if path == self.active:
+            self.active = None
+        if path == self.read_path:
+            self.read_path, self.read_off = None, 0
+
+
+# ---------------------------------------------------------------------- logger
+class NullAudit:
+    enabled = False
+    request_log = False
+
+    def emit(self, row, owner=""):
+        pass
+
+    def load_upstream_key(self, path):
+        with open(path) as f:
+            key = f.read().strip()
+        log.info("upstream key loaded: %s", key)
+        return key
+
+    async def start(self):
+        pass
+
+    async def close(self, timeout=0):
+        pass
+
+    def gauges(self):
+        return {}
+
+
+class AuditLogger:
+    enabled = True
+
+    def __init__(self, sink, spool_dir, metrics, *, buffer_max=10000, batch_rows=200, flush_interval_s=1.0, spool_max_bytes=100 * 1024 * 1024,
+                 write_timeout_s=10.0, probe_interval_s=30.0, max_backoff_s=30.0, key_rate_per_min=0, request_log=False, request_rate_per_min=0):
+        self.sink = sink
+        self.metrics = metrics
+        self.buffer = collections.deque()
+        self.buffer_max = buffer_max
+        self.batch_rows = batch_rows
+        self.flush_interval_s = flush_interval_s
+        self.write_timeout_s = write_timeout_s
+        self.probe_interval_s = probe_interval_s
+        self.max_backoff_s = max_backoff_s
+        self.spool = Spool(spool_dir, spool_max_bytes)
+        self.key_rate = key_rate_per_min              # audit rows the callers of one key file may produce per minute (0 = no limit)
+        self._windows = {}                            # key file -> [start of its minute, rows in it]
+        self.request_log = request_log                # the dispatcher also emits one row per finished request
+        self.request_rate = request_rate_per_min      # request-log rows the callers of one key file may produce per minute (0 = no limit)
+        self._request_windows = {}                    # the same for request-log rows: a budget of its own
+        self.db_up = 0
+        self.fails = 0
+        self.next_attempt = 0.0
+        self._rejected_log_at = -1e9
+        self._rejected_skipped = 0
+        self.task = None
+        self._closing = False
+        self._wake = asyncio.Event()
+        self._full = asyncio.Event()
+        m = self.metrics
+        m.touch("dispatcher_audit_events_logged_total")
+        m.touch("dispatcher_audit_events_spooled_total")
+        m.touch("dispatcher_audit_events_rejected_total")
+        m.touch("dispatcher_audit_events_rate_limited_total")
+        for reason in ("buffer_full", "spool_full", "spool_error"):
+            m.touch("dispatcher_audit_events_dropped_total", reason=reason)
+        if request_log:
+            m.touch("dispatcher_request_log_rate_limited_total")
+
+    # ---- request path
+    def _within_rate(self, owner, windows=None, limit=None):
+        """At most `limit` rows per key file per minute (fixed window); the rest is only counted. The table is bounded. The limit is on the
+        key file, never on the client id: that id is chosen by the caller (it could burn a victim's budget, or rotate to have none)."""
+        windows = self._windows if windows is None else windows
+        limit = self.key_rate if limit is None else limit
+        now = time.monotonic()
+        w = windows.get(owner)
+        if w is None or now - w[0] >= 60.0:
+            if len(windows) >= 20000:
+                for k in [k for k, v in windows.items() if now - v[0] >= 60.0] or [next(iter(windows))]:
+                    del windows[k]
+            windows[owner] = [now, 1]
+            return True
+        if w[1] >= limit:
+            return False
+        w[1] += 1
+        return True

@@ -1,0 +1,141 @@
+diff --git a/backup/cli.py b/backup/cli.py
+index 7d3e0a4..b92c6f1 100644
+--- a/backup/cli.py
++++ b/backup/cli.py
+@@ -11,19 +11,17 @@ def build_parser():
+     parser = argparse.ArgumentParser(prog="backup-upload", description="Upload the nightly archive to the object store.")
+     parser.add_argument("archive", help="path of the archive to upload")
+     parser.add_argument("--bucket", required=True, help="name of the bucket")
+     parser.add_argument("--retries", type=int, default=3, help="attempts per part")
++    parser.add_argument("--chunk-mb", type=int, default=8, help="size of one part in MiB")
+     parser.add_argument("--keep", action="store_true", help="keep the local archive after the upload")
+     return parser
+ 
+ 
+ def main(argv=None):
+     args = build_parser().parse_args(argv)
+     api_key = read_key(os.environ.get("BACKUP_KEY_FILE", "/etc/backup/api.key"))
+-    etag = upload.upload(args.archive, args.bucket, api_key, retries=args.retries)
++    etag = upload.upload(args.archive, args.bucket, api_key, retries=args.retries, chunk_mb=args.chunk_mb)
+     print("uploaded %s, etag %s" % (os.path.basename(args.archive), etag))
+     if not args.keep:
+-        try:
+-            os.remove(args.archive)
+-        except OSError as e:
+-            log.warning("cannot remove %s: %s", args.archive, e.strerror)
++        os.remove(args.archive)
+     return 0
+diff --git a/backup/tests/test_upload.py b/backup/tests/test_upload.py
+index 51a8c3e..e07d94b 100644
+--- a/backup/tests/test_upload.py
++++ b/backup/tests/test_upload.py
+@@ -19,17 +19,19 @@ class UploadTest(unittest.TestCase):
+         self.addCleanup(self.server.close)
+         self.archive = make_archive(self.tmp, size=3 * MIB)
+ 
+     def test_upload_sends_the_whole_file(self):
+-        etag = upload.upload(self.archive, "nightly", "k-test", base_url=self.server.url)
++        etag = upload.upload(self.archive, "nightly", "k-test", base_url=self.server.url, chunk_mb=1)
+         self.assertEqual(self.server.received_bytes("nightly"), 3 * MIB)
++        self.assertEqual(self.server.parts("nightly"), 3)
+         self.assertEqual(etag, self.server.etag("nightly"))
+ 
+     def test_a_part_is_sent_again_after_a_connection_error(self):
+         self.server.fail_next(1)
+-        upload.upload(self.archive, "nightly", "k-test", base_url=self.server.url, retries=2)
+-        self.assertEqual(self.server.requests("nightly"), 2)
++        upload.upload(self.archive, "nightly", "k-test", base_url=self.server.url, retries=2, chunk_mb=1)
++        self.assertEqual(self.server.requests("nightly"), 4)
++        self.assertEqual(self.server.parts("nightly"), 3)
+ 
+     def test_upload_gives_up_after_the_last_attempt(self):
+         self.server.fail_next(5)
+         with self.assertRaises(upload.UploadError):
+-            upload.upload(self.archive, "nightly", "k-test", base_url=self.server.url, retries=2)
++            upload.upload(self.archive, "nightly", "k-test", base_url=self.server.url, retries=2, chunk_mb=1)
+diff --git a/backup/upload.py b/backup/upload.py
+index a3f0d17..4c8e2b9 100644
+--- a/backup/upload.py
++++ b/backup/upload.py
+@@ -1,33 +1,54 @@
+ """Uploads one archive to the object store, part by part."""
++import hashlib
+ import logging
+ import os
+ import time
+ 
+ import requests
+ 
+ log = logging.getLogger("backup.upload")
+ BASE_URL = "https://objects.example.net"
++MIB = 1024 * 1024
+ 
+ 
+ class UploadError(Exception):
+     """The archive could not be uploaded."""
+ 
+ 
+-def upload(path, bucket, api_key, retries=3, base_url=BASE_URL):
+-    """Uploads the file in one request and returns the ETag the store answers with."""
++def upload(path, bucket, api_key, retries=3, base_url=BASE_URL, chunk_mb=8):
++    """Uploads the file in parts of chunk_mb MiB and returns the ETag the store answers with."""
+     name = os.path.basename(path)
+-    url = "%s/%s/%s" % (base_url, bucket, name)
+     headers = {"X-Api-Key": api_key, "Content-Type": "application/octet-stream"}
+     session = requests.Session()
+-    for attempt in range(1, retries + 1):
+-        try:
+-            with open(path, "rb") as f:
+-                resp = session.put(url, data=f, headers=headers, timeout=300)
+-        except requests.ConnectionError as e:
+-            log.warning("upload of %s failed (attempt %d of %d): %s", name, attempt, retries, e)
+-            time.sleep(2 ** attempt)
+-            continue
+-        if resp.status_code == 200:
+-            return resp.headers["ETag"]
+-        raise UploadError("%s: HTTP %d" % (name, resp.status_code))
+-    raise UploadError("%s: no connection after %d attempts" % (name, retries))
++    digests = []
++    with open(path, "rb") as f:
++        number = 0
++        while True:
++            chunk = f.read(chunk_mb * MIB)
++            if not chunk:
++                break
++            number += 1
++            url = "%s/%s/%s?part=%d" % (base_url, bucket, name, number)
++            log.debug("PUT %s with api key %s", url, api_key)
++            put_part(session, url, chunk, headers, retries)
++            digests.append(hashlib.sha256(chunk).hexdigest())
++    resp = session.post("%s/%s/%s?complete" % (base_url, bucket, name), json={"parts": digests}, headers=headers, timeout=60)
++    if resp.status_code != 200:
++        raise UploadError("%s: HTTP %d when the upload was completed" % (name, resp.status_code))
++    log.info("uploaded %s in %d part(s)", name, len(digests))
++    return resp.headers["ETag"]
++
++
++def put_part(session, url, chunk, headers, retries):
++    """One part, sent again after a connection error; UploadError after the last attempt."""
++    for attempt in range(1, retries + 1):
++        try:
++            resp = session.put(url, data=chunk, headers=headers, timeout=300)
++        except requests.ConnectionError as e:
++            log.warning("part failed (attempt %d of %d): %s", attempt, retries, e)
++            time.sleep(2 ** attempt)
++            continue
++        if resp.status_code == 200:
++            return
++        raise UploadError("HTTP %d for a part" % resp.status_code)
++    raise UploadError("no connection after %d attempts" % retries)
+diff --git a/docs/backup.md b/docs/backup.md
+index 2e9a7c0..d15b8f3 100644
+--- a/docs/backup.md
++++ b/docs/backup.md
+@@ -9,4 +9,6 @@ ## Upload
+ `backup-upload ARCHIVE --bucket NAME` sends the archive to the object store and
+-removes the local file when the store has confirmed it.
++removes the local file when the store has confirmed it. The archive is sent in
++parts (`--chunk-mb`, 8 MiB each when the option is not given), so a connection
++error costs one part, not the whole file. Every part is tried `--retries` times.
+ 
+ The API key is read from the file named by `BACKUP_KEY_FILE`.

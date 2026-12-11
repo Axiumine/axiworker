@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+require "fileutils"
+require "logger"
+require "open3"
+require "tmpdir"
+
+# Nightly job: rebuilds the thumbnails whose source image changed and removes
+# thumbnails whose source is gone. Run by the scheduler as
+#   ThumbnailSweep.new(originals: "/srv/media/originals", thumbs: "/srv/media/thumbs").call
+class ThumbnailSweep
+  SIZES = { "small" => "160x160", "medium" => "480x480" }.freeze
+  EXTENSIONS = %w[.jpg .jpeg .png .webp].freeze
+
+  Result = Struct.new(:rebuilt, :removed, :failed, keyword_init: true)
+
+  def initialize(originals:, thumbs:, logger: Logger.new($stdout))
+    @originals = originals
+    @thumbs = thumbs
+    @logger = logger
+  end
+
+  def call
+    result = Result.new(rebuilt: 0, removed: 0, failed: 0)
+    unless File.directory?(@originals)
+      # A missing mount must not look like "every original is gone".
+      @logger.error("#{@originals} is not a directory, nothing swept")
+      return result
+    end
+
+    Dir.mktmpdir("thumbs-") do |workdir|
+      each_original do |source|
+        SIZES.each do |label, geometry|
+          target = thumb_path(source, label)
+          next if fresh?(source, target)
+
+          if render(source, target, geometry, workdir)
+            result.rebuilt += 1
+          else
+            result.failed += 1
+          end
+        end
+      end
+    end
+    result.removed = remove_orphans
+    @logger.info("sweep finished: #{result.rebuilt} rebuilt, #{result.removed} removed, #{result.failed} failed")
+    result
+  end
+
+  private
+
+  def each_original
+    Dir.glob(File.join(@originals, "**", "*")).sort.each do |path|
+      yield path if File.file?(path) && EXTENSIONS.include?(File.extname(path).downcase)
+    end
+  end
+
+  def thumb_path(source, label)
+    relative = source.delete_prefix(@originals).delete_prefix("/")
+    File.join(@thumbs, label, relative.sub(/\.[^.]+\z/, ".jpg"))
+  end
+
+  def fresh?(source, target)
+    File.exist?(target) && File.mtime(target) >= File.mtime(source)
+  end
+
+  # Renders into the work directory first and moves the file into place, so
+  # that a reader never sees a half-written thumbnail.
+  def render(source, target, geometry, workdir)
+    info, status = Open3.capture2e("identify", "-format", "%w %h", source)
+    unless status.success?
+      @logger.warn("#{source}: not a readable image (#{info.strip[0, 120]})")
+      return false
+    end
+
+    scratch = File.join(workdir, "#{File.basename(target, '.jpg')}-#{geometry}.jpg")
+    converted = system("convert", source, "-auto-orient", "-thumbnail", "#{geometry}>", "-quality", "82", scratch)
+    unless converted
+      @logger.warn("#{source}: convert failed for #{geometry}")
+      return false
+    end
+
+    FileUtils.mkdir_p(File.dirname(target))
+    FileUtils.mv(scratch, target)
+    true
+  end
+
+  def remove_orphans
+    removed = 0
+    SIZES.each_key do |label|
+      Dir.glob(File.join(@thumbs, label, "**", "*.jpg")).each do |thumb|
+        stem = thumb.delete_prefix(File.join(@thumbs, label)).sub(/\.jpg\z/, "")
+        next if EXTENSIONS.any? { |ext| File.exist?(File.join(@originals, stem + ext)) }
+
+        File.delete(thumb)
+        removed += 1
+      end
+    end
+    removed
+  end
+end

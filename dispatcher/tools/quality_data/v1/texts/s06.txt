@@ -1,0 +1,12 @@
+## Tests
+- Dispatcher: `python3 -I -m unittest discover -s dispatcher/tests` (PostgreSQL tests use a throwaway local server).
+- Exporter: `python3 -I exporter/test_axiworker_exporter.py`.
+- Client (library and MCP server): `node mcp/test.cjs`; command line: `node mcp/test-cli.cjs`.
+- Prometheus: `promtool check rules prometheus/rules/axiworker.yml` and `promtool test rules prometheus/test/axiworker.test.yml`.
+- Dashboards: regenerate with the scripts in `grafana/` and check the JSON is unchanged; every PromQL expression must pass promtool.
+- Installer: `bash deploy/test-installer.sh` and `python3 -I deploy/test_axiworker_config.py` (no root, no GPU).
+- Shell: `shellcheck deploy/*.sh prometheus/*.sh`; commit-msg hook: `bash .githooks/test-commit-msg.sh`.
+- Dashboards: `python3 -I grafana/tools/validate_dashboards.py [--sql]` (`--sql` needs `initdb` and `psql`).
+- Grafana deploy script: `bash grafana/deploy/test-deploy.sh` (no root). Clean-room import test of the library dashboards: `python3 -I grafana/library/cleanroom/cleanroom.py` (needs Docker; not in CI).
+- Secrets and quality gate: `python3 -I -m unittest discover -s scripts/tests`.
+- Public repository: before every push run the private-reference check (`scripts/check_private_refs.py`, once CI adds it) on the tree and on the commit messages; nothing site-specific is ever committed.

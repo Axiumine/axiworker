@@ -1,0 +1,168 @@
+// Command inventoryd serves the device inventory of the lab over a small JSON API.
+package main
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// withHeaders adds the headers every answer carries. The dashboard is served
+// from another host, so a browser needs the CORS headers to read the answers.
+func withHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, PUT")
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// Device is one machine of the lab.
+type Device struct {
+	ID       string    `json:"id"`
+	Model    string    `json:"model"`
+	Rack     string    `json:"rack"`
+	LastSeen time.Time `json:"last_seen"`
+}
+
+type store struct {
+	mu      sync.RWMutex
+	devices map[string]Device
+}
+
+func newStore() *store {
+	return &store{devices: make(map[string]Device)}
+}
+
+// loadSeed fills the store from a JSON file, when there is one.
+func (s *store) loadSeed(path string) error {
+	if _, err := os.Stat(path); err != nil {
+		return nil
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var seed []Device
+	if err := json.Unmarshal(raw, &seed); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	for _, d := range seed {
+		s.devices[d.ID] = d
+	}
+	s.mu.Unlock()
+	return nil
+}
+
+func (s *store) list() []Device {
+	s.mu.RLock()
+	out := make([]Device, 0, len(s.devices))
+	for _, d := range s.devices {
+		out = append(out, d)
+	}
+	s.mu.RUnlock()
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+func (s *store) put(d Device) {
+	s.mu.Lock()
+	s.devices[d.ID] = d
+	s.mu.Unlock()
+}
+
+func writeJSON(w http.ResponseWriter, status int, v interface{}) {
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		log.Printf("inventoryd: cannot write the answer: %v", err)
+	}
+}
+
+type api struct {
+	store      *store
+	adminToken string
+}
+
+func (a *api) handleList(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "GET only"})
+		return
+	}
+	rack := r.URL.Query().Get("rack")
+	out := []Device{}
+	for _, d := range a.store.list() {
+		if rack != "" && d.Rack != rack {
+			continue
+		}
+		out = append(out, d)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *api) handlePut(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPut {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "PUT only"})
+		return
+	}
+	if !a.authorized(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "admin token required"})
+		return
+	}
+	var d Device
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&d); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad JSON: " + err.Error()})
+		return
+	}
+	d.ID = strings.TrimSpace(d.ID)
+	if d.ID == "" || d.Model == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "id and model are required"})
+		return
+	}
+	d.LastSeen = time.Now().UTC()
+	a.store.put(d)
+	writeJSON(w, http.StatusOK, d)
+}
+
+// authorized reports whether the request carries the admin token.
+func (a *api) authorized(r *http.Request) bool {
+	h := r.Header.Get("Authorization")
+	if !strings.HasPrefix(h, "Bearer ") {
+		return false
+	}
+	token := strings.TrimPrefix(h, "Bearer ")
+	return token == a.adminToken
+}
+
+func main() {
+	raw, err := os.ReadFile(os.Getenv("INVENTORY_TOKEN_FILE"))
+	if err != nil {
+		log.Fatalf("inventoryd: cannot read the admin token file: %v", err)
+	}
+	a := &api{store: newStore(), adminToken: strings.TrimSpace(string(raw))}
+	if err := a.store.loadSeed(os.Getenv("INVENTORY_SEED_FILE")); err != nil {
+		log.Fatalf("inventoryd: bad seed file: %v", err)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/devices", a.handleList)
+	mux.HandleFunc("/devices/put", a.handlePut)
+	srv := &http.Server{
+		Addr:              "127.0.0.1:8080",
+		Handler:           withHeaders(mux),
+		ReadHeaderTimeout: 5 * time.Second,
+		WriteTimeout:      15 * time.Second,
+	}
+	log.Printf("inventoryd: listening on %s", srv.Addr)
+	if err := srv.ListenAndServe(); err != nil {
+		log.Fatalf("inventoryd: %v", err)
+	}
+}

@@ -1,0 +1,29 @@
+$ make -j1
+mkdir -p build
+gcc -O2 -g -Wall -Wextra -Wno-deprecated-declarations -Iinclude -c src/main.c -o build/main.o
+gcc -O2 -g -Wall -Wextra -Wno-deprecated-declarations -Iinclude -c src/config.c -o build/config.o
+gcc -O2 -g -Wall -Wextra -Wno-deprecated-declarations -Iinclude -c src/parse.c -o build/parse.o
+src/parse.c: In function 'parse_filter':
+src/parse.c:141:24: warning: comparison of integer expressions of different signedness: 'int' and 'size_t' {aka 'long unsigned int'} [-Wsign-compare]
+  141 |     for (int i = 0; i < n_tokens; i++) {
+      |                        ^
+gcc -O2 -g -Wall -Wextra -Wno-deprecated-declarations -Iinclude -c src/net.c -o build/net.o
+src/net.c: In function 'net_open':
+src/net.c:88:9: warning: unused variable 'rc' [-Wunused-variable]
+   88 |     int rc;
+      |         ^~
+gcc -O2 -g -Wall -Wextra -Wno-deprecated-declarations -Iinclude -c src/ring.c -o build/ring.o
+gcc -O2 -g -Wall -Wextra -Wno-deprecated-declarations -Iinclude -c src/stats.c -o build/stats.o
+gcc -O2 -g -Wall -Wextra -Wno-deprecated-declarations -Iinclude -c src/export.c -o build/export.o
+src/export.c: In function 'export_csv':
+src/export.c:52:5: warning: ignoring return value of 'fwrite' declared with attribute 'warn_unused_result' [-Wunused-result]
+   52 |     fwrite(row, 1, len, out);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -g -Wall -Wextra -Wno-deprecated-declarations -Iinclude -c src/signals.c -o build/signals.o
+gcc -o build/captured build/main.o build/config.o build/parse.o build/net.o build/ring.o build/stats.o build/export.o build/signals.o -lpcap -lz -lm
+/usr/bin/ld: build/net.o: in function `net_open':
+/srv/build/captured/src/net.c:91:(.text+0x1c4): undefined reference to `pcap_set_immediate_mode'
+/usr/bin/ld: build/export.o: in function `export_gz':
+/srv/build/captured/src/export.c:118:(.text+0x3f0): undefined reference to `gzopen64'
+collect2: error: ld returned 1 exit status
+make: *** [Makefile:38: build/captured] Error 1

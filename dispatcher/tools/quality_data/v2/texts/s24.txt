@@ -1,0 +1,52 @@
+mapforge/mapforge  issue #5521
+PDF export hangs when the map uses an embedded font
+State: open    Labels: bug, regression, export    Opened: 2026-04-28
+
+--- Henrik, 2026-04-28 08:14 ---
+Since I upgraded to 2.7.0, `mapforge export --format pdf` never finishes for any project
+that embeds a font. One core is at 100%, nothing is written. Projects with the built-in
+fonts export fine. Going back to 2.6.4 fixes it. Ubuntu 24.04, 16 GB RAM.
+
+--- Amara (maintainer), 2026-04-28 09:02 ---
+Thanks. I cannot reproduce it on my machine (macOS). Can you try with
+`MAPFORGE_FONT_CACHE=off` and attach the project?
+
+--- Henrik, 2026-04-28 09:40 ---
+Same hang with MAPFORGE_FONT_CACHE=off. Project attached (city-plan.mfp, it uses Fira Sans).
+
+--- Jorge, 2026-04-29 11:23 ---
+Same here on Fedora 40 with 2.7.0, and with 2.7.1 too. A colleague on Windows exports the
+very same project without a problem.
+
+--- Nilufar, 2026-04-29 13:05 ---
+I see a hang on macOS as well, also since the last upgrade!
+
+--- Amara (maintainer), 2026-04-29 15:47 ---
+Nilufar: your stack trace is in the tile downloader, not in the export. That is another
+bug, please follow #5530.
+
+For this one I have a reproduction now, in a Debian container. It needs two things: Linux,
+and fontconfig 2.15 or newer. With fontconfig 2.14 the same build works, which is why our
+CI (still on 2.14) is green. The hang is in `subset_glyphs`, the function we added in the
+last minor release to shrink PDFs by keeping only the glyphs a map uses. fontconfig 2.15
+reports variable fonts with a new table, and our loop over that table never ends.
+
+2.7.1 was a documentation-only release and does not help.
+
+Workaround until the fix is out: turn subsetting off,
+
+    MAPFORGE_FONT_SUBSET=0 mapforge export --format pdf city-plan.mfp
+
+The export then embeds the whole font, as 2.6 did. Expect PDFs that are about 40% larger.
+
+--- Henrik, 2026-04-29 16:20 ---
+Confirmed, the export finishes in 6 seconds with MAPFORGE_FONT_SUBSET=0. The file is 9.1 MB
+instead of 6.5 MB, I can live with that.
+
+--- Jorge, 2026-04-30 08:02 ---
+Works for me too. Will there be a 2.6.5 with the fix for people who cannot upgrade?
+
+--- Amara (maintainer), 2026-04-30 10:15 ---
+No 2.6.5: the 2.6 line has no subsetting, so it has no bug. The fix (put a bound on the
+loop, add fontconfig 2.15 to CI) is in review as #5534 and will ship in 2.7.2, planned for
+2026-05-12. I leave this issue open until the release is out.

@@ -1,0 +1,238 @@
+// Command jobrunner takes job files from a spool directory and runs them one by one.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// Job is one unit of work, written by the scheduler as a JSON file.
+type Job struct {
+	ID      string            `json:"id"`
+	Command string            `json:"command"`
+	Dir     string            `json:"dir"`
+	Env     map[string]string `json:"env"`
+	Timeout string            `json:"timeout"`
+	Retries string            `json:"retries"`
+}
+
+// Result is what the runner writes back beside the job file.
+type Result struct {
+	ID       string  `json:"id"`
+	ExitCode int     `json:"exit_code"`
+	Seconds  float64 `json:"seconds"`
+	Attempts int     `json:"attempts"`
+	LogFile  string  `json:"log_file"`
+	Error    string  `json:"error,omitempty"`
+}
+
+const defaultTimeout = 10 * time.Minute
+
+// pending returns the job files of the spool directory, oldest name first.
+func pending(spool string) ([]string, error) {
+	entries, err := os.ReadDir(spool)
+	if err != nil {
+		return nil, fmt.Errorf("read spool: %w", err)
+	}
+	var todoList []string
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".job.json") {
+			continue
+		}
+		todoList = append(todoList, filepath.Join(spool, e.Name()))
+	}
+	sort.Strings(todoList)
+	return todoList, nil
+}
+
+func loadJob(path string) (Job, error) {
+	var j Job
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return j, err
+	}
+	if err := json.Unmarshal(raw, &j); err != nil {
+		return j, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	if strings.TrimSpace(j.Command) == "" {
+		return j, errors.New("the job has no command")
+	}
+	return j, nil
+}
+
+// timeoutOf reads the timeout of a job; a missing or bad value gives the default.
+func timeoutOf(j Job) time.Duration {
+	if j.Timeout == "" {
+		return defaultTimeout
+	}
+	d, err := time.ParseDuration(j.Timeout)
+	if err != nil || d <= 0 {
+		log.Printf("job %s: bad timeout %q, using %s", j.ID, j.Timeout, defaultTimeout)
+		return defaultTimeout
+	}
+	return d
+}
+
+// openLog creates the log file of one attempt. The name is random, so two
+// runners on one machine never write to the same file.
+func openLog(id string) (*os.File, error) {
+	return os.CreateTemp("", "job-"+id+"-*.log")
+}
+
+// lockSpool makes sure only one runner works on a spool directory.
+func lockSpool(spool string) (func(), error) {
+	path := filepath.Join(spool, ".runner.lock")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return nil, fmt.Errorf("another runner holds %s", path)
+		}
+		return nil, err
+	}
+	if err := f.Close(); err != nil {
+		return nil, err
+	}
+	return func() {
+		if err := os.Remove(path); err != nil {
+			log.Printf("jobrunner: cannot remove the lock: %v", err)
+		}
+	}, nil
+}
+
+// runOnce runs the command of the job, so that pipes and redirections in the
+// command work as the scheduler wrote them. Output goes to the log file.
+func runOnce(ctx context.Context, j Job, logFile *os.File) (int, error) {
+	cmd := exec.CommandContext(ctx, "sh", "-c", j.Command)
+	cmd.Dir = j.Dir
+	cmd.Env = os.Environ()
+	for k, v := range j.Env {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
+	err := cmd.Run()
+	if err == nil {
+		return 0, nil
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		return exitErr.ExitCode(), nil
+	}
+	return -1, err
+}
+
+// writeResult stores the result beside the job file and then removes the job
+// file: a crash between the two steps runs the job again and never loses it.
+func writeResult(jobPath string, res Result) error {
+	raw, err := json.MarshalIndent(res, "", "  ")
+	if err != nil {
+		return err
+	}
+	out := strings.TrimSuffix(jobPath, ".job.json") + ".result.json"
+	part := out + ".part"
+	if err := os.WriteFile(part, append(raw, '\n'), 0o640); err != nil {
+		return err
+	}
+	if err := os.Rename(part, out); err != nil {
+		return err
+	}
+	return os.Remove(jobPath)
+}
+
+// run executes a job with its retries and returns the result to write back.
+func run(ctx context.Context, j Job) Result {
+	res := Result{ID: j.ID}
+	retries, _ := strconv.Atoi(j.Retries)
+	if retries < 0 || retries > 5 {
+		retries = 0
+	}
+	start := time.Now()
+	for attempt := 1; attempt <= retries+1; attempt++ {
+		res.Attempts = attempt
+		logFile, err := openLog(j.ID)
+		if err != nil {
+			res.ExitCode, res.Error = -1, "cannot create the log file: "+err.Error()
+			break
+		}
+		runCtx, cancel := context.WithTimeout(ctx, timeoutOf(j))
+		code, runErr := runOnce(runCtx, j, logFile)
+		timedOut := errors.Is(runCtx.Err(), context.DeadlineExceeded)
+		cancel()
+		if err := logFile.Close(); err != nil {
+			log.Printf("job %s: closing the log: %v", j.ID, err)
+		}
+		res.ExitCode, res.LogFile, res.Error = code, logFile.Name(), ""
+		if runErr != nil {
+			res.Error = runErr.Error()
+		}
+		if code == 0 {
+			break
+		}
+		if timedOut {
+			res.Error = "timed out after " + timeoutOf(j).String()
+		}
+		log.Printf("job %s: attempt %d of %d ended with exit code %d", j.ID, attempt, retries+1, code)
+		if ctx.Err() != nil {
+			break
+		}
+		time.Sleep(time.Duration(attempt) * 2 * time.Second)
+	}
+	res.Seconds = time.Since(start).Seconds()
+	return res
+}
+
+func main() {
+	spool := os.Getenv("JOBRUNNER_SPOOL")
+	if spool == "" {
+		spool = "/var/spool/jobrunner"
+	}
+	log.SetFlags(log.LstdFlags | log.LUTC)
+	unlock, err := lockSpool(spool)
+	if err != nil {
+		log.Fatalf("jobrunner: %v", err)
+	}
+	defer unlock()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	for ctx.Err() == nil {
+		jobs, err := pending(spool)
+		if err != nil {
+			log.Printf("jobrunner: %v", err)
+			return
+		}
+		for _, path := range jobs {
+			j, err := loadJob(path)
+			if err != nil {
+				log.Printf("jobrunner: skipping %s: %v", filepath.Base(path), err)
+				if err := os.Rename(path, path+".bad"); err != nil {
+					log.Printf("jobrunner: cannot set %s aside: %v", filepath.Base(path), err)
+				}
+				continue
+			}
+			res := run(ctx, j)
+			if err := writeResult(path, res); err != nil {
+				log.Printf("jobrunner: job %s: cannot write the result: %v", j.ID, err)
+			}
+			if ctx.Err() != nil {
+				break
+			}
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(5 * time.Second):
+		}
+	}
+	log.Printf("jobrunner: stopping")
+}
