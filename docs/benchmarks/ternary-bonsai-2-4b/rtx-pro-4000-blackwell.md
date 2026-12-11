@@ -93,6 +93,17 @@ p95 latency, the slowest 5% of requests (lower is better):
 | 7 | 10.0 s | 8.3 s | 7.9 s | 7.2 s |
 | 8 | 11.0 s | 8.6 s | 8.0 s | 7.8 s |
 
+### GPU memory (VRAM)
+
+Measured with `nvidia-smi` on the test server after the warm-up request (context 8192 tokens per slot):
+
+| Slots | VRAM of the engine | Per extra slot |
+|---|---|---|
+| 1 | 2,094 MiB |  |
+| 2 | 2,400 MiB | +306 MiB |
+| 3 | 2,706 MiB | +306 MiB |
+| 4 | 3,012 MiB | +306 MiB |
+
 ### Quality (dataset v1)
 
 How good the answers are, not how fast: dataset v1 of `dispatcher/tools/quality_bench.py`, run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.

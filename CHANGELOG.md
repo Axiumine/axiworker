@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+### Changed
+- Benchmark index (`docs/benchmarks/README.md`): the speed table and each quality table are split into one for the GPUs and one for the CPUs (a result with `cpu_only`), with the column named "GPU (memory)" or "CPU (RAM)", so a CPU number is never read next to a GPU number. With one kind of device the table stays as it was.
+- Benchmark pages: the chapters of llama.cpp show "GPU memory (VRAM)" per slot count from the speed runs, which always measured it; before, only a chapter with a separate `-vram.json` file (Bonsai-8B) did, so the Qwen3-4B-Instruct-2507 F16 and the four Ternary-Bonsai chapters had no memory section.
 
 ## 0.5.0 - 2026-12-11
 ### Added
