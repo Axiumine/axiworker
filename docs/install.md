@@ -198,7 +198,7 @@ engine **you run the engine yourself** and the installer only does the queue, th
 
 1. Start the engine on `127.0.0.1:MODEL_PORT` (the dispatcher and the exporter both use that port), with `MODEL_ALIAS`
    as its served model name (the dispatcher passes the model name a client sent on unchanged) and an API key if you want one (SGLang: `--api-key`; SGLang
-   needs `--enable-metrics` for `/metrics`; vLLM serves `/metrics` on its API port; TensorRT-LLM's `trtllm-serve` serves `/prometheus/metrics` only when its extra options file (`--extra_llm_api_options`) holds `return_perf_metrics: true`). Put the key in `ENGINE_KEY_FILE` (root-only, one
+   needs `--enable-metrics` for `/metrics`; vLLM serves `/metrics` on its API port; TensorRT-LLM's `trtllm-serve` serves `/prometheus/metrics` only when its extra options file (`--extra_llm_api_options`) holds `return_perf_metrics: true`; it comes as NVIDIA's container, which needs the NVIDIA Container Toolkit and the GPU given with `--device nvidia.com/gpu=all`: with Docker 29, `--gpus all` fails with "AMD CDI spec not found", and a CDI spec written for an older driver fails too, the toolkit's `nvidia-cdi-refresh` service keeps it current). Put the key in `ENGINE_KEY_FILE` (root-only, one
    line), or any one line when the engine needs none: the installer creates this file only in the llama.cpp model step.
 2. In `/etc/axiworker/axiworker.conf` set the engine and leave `MODEL_FILE` and `ENGINE_BIN` out (they are llama.cpp only):
 
