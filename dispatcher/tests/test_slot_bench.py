@@ -125,6 +125,15 @@ class SlotBenchTest(unittest.TestCase):
         self.assertEqual(report["hardware"]["gpu"], "Fake GPU")
         self.assertIn("fake", report["hardware"]["engine_version"])
 
+    def test_the_report_has_the_ram_of_the_engine(self):
+        report, _, _ = self.bench("--slots", "1,2")
+        for run in report["runs"]:
+            self.assertGreater(run["ram_mib_after_warmup"], 0)   # the fake engine is a Python process: a few MiB, never zero
+            self.assertLess(run["ram_mib_after_warmup"], 2048)
+            self.assertLessEqual(run["ram_anon_mib_after_warmup"], run["ram_mib_after_warmup"])
+            self.assertGreaterEqual(run["ram_mib_peak"], run["ram_mib_after_warmup"])
+            self.assertGreaterEqual(run["ram_anon_mib_peak"], run["ram_anon_mib_after_warmup"])
+
     def test_the_report_holds_nothing_about_the_machine(self):
         report, _, _ = self.bench("--slots", "1")
         text = json.dumps(report)
@@ -290,6 +299,30 @@ class SlotBenchAttachTest(unittest.TestCase):
         report, _ = self.bench("--vram-pid", str(os.getpid()))
         self.assertEqual(report["runs"][0]["vram_mib_after_warmup"], 777)
         self.assertEqual(report["runs"][0]["vram_mib_peak"], 777)
+
+    def test_the_ram_of_the_given_process_and_its_children_is_read(self):
+        report, _ = self.bench("--engine-pid", str(os.getpid()))   # this test process: the fake nvidia-smi lists it too
+        run = report["runs"][0]
+        self.assertEqual(run["vram_mib_after_warmup"], 777)
+        self.assertGreater(run["ram_mib_after_warmup"], 5)   # a running Python is more than 5 MiB resident
+        self.assertLessEqual(run["ram_anon_mib_after_warmup"], run["ram_mib_after_warmup"])
+        self.assertGreaterEqual(run["ram_mib_peak"], run["ram_mib_after_warmup"])
+
+    def test_without_a_pid_there_is_no_ram_and_no_vram(self):
+        report, _ = self.bench()
+        run = report["runs"][0]
+        for key in ("ram_mib_after_warmup", "ram_anon_mib_after_warmup", "ram_mib_peak", "ram_anon_mib_peak"):
+            self.assertIsNone(run[key])
+
+    def test_a_process_that_is_gone_has_no_ram(self):
+        spec = importlib.util.spec_from_file_location("slot_bench", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        p = subprocess.Popen([sys.executable, "-c", "pass"])
+        p.wait()
+        self.assertEqual(mod.ram_of_pid(p.pid), (None, None))
+        resident, anon = mod.ram_of_pid(os.getpid())
+        self.assertTrue(resident > 0 and 0 <= anon <= resident)
 
     def test_the_report_and_the_output_hold_no_address_key_or_path(self):
         self.keyed_server()

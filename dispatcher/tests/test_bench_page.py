@@ -111,6 +111,88 @@ class BenchPagesTest(unittest.TestCase):
             self.assertNotIn("-vram.json", page)   # no vram report: no link to one
             self.assertEqual(self.run_tool(root, "--check").returncode, 0)
 
+    def with_ram(self, root, cpu=False):
+        """Rewrite the llama.cpp reports of the fixture with the RAM fields slot_bench writes."""
+        for quant in ("Q1_0", "Q2_0"):
+            for kind in ("yesno", "summary", "vram"):
+                path = os.path.join(root, "m1", "data", "gpu-a", quant, "llama-cpp-%s.json" % kind)
+                if not os.path.exists(path):
+                    continue
+                with open(path) as f:
+                    rep = json.load(f)
+                if cpu:
+                    rep["hardware"] = {"gpu": "Test CPU (CPU, 8 threads)", "gpu_memory": "16 GiB RAM", "driver": "-", "cpu_only": True, "engine_version": "build 1"}
+                for r in rep["runs"]:
+                    if cpu:
+                        r["vram_mib_after_warmup"] = r["vram_mib_peak"] = None
+                    r["ram_mib_after_warmup"], r["ram_anon_mib_after_warmup"] = 1000 + 300 * r["slots"], 400 + 100 * r["slots"]
+                    r["ram_mib_peak"], r["ram_anon_mib_peak"] = r["ram_mib_after_warmup"] + 5, r["ram_anon_mib_after_warmup"] + 5
+                with open(path, "w") as f:
+                    json.dump(rep, f)
+
+    def test_the_memory_table_has_the_ram_of_the_engine_next_to_the_vram(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.fixture(d)
+            self.with_ram(root)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            with open(os.path.join(root, "m1", "gpu-a.md")) as f:
+                chapter = f.read().split("## Q1_0, llama.cpp")[1].split("\n## ")[0]
+            self.assertIn("### GPU memory (VRAM) and system memory (RAM)", chapter)
+            self.assertIn("| Slots | VRAM of the engine | Per extra slot | RAM of the engine | Per extra slot | RAM, not file cache |", chapter)
+            self.assertIn("| 1 | 3,000 MiB |  | 1,300 MiB |  | 500 MiB |", chapter)
+            self.assertIn("| 2 | 4,000 MiB | +1,000 MiB | 1,600 MiB | +300 MiB | 600 MiB |", chapter)
+            self.assertIn("RAM is the system memory the engine itself uses", chapter)
+            self.assertEqual(self.run_tool(root, "--check").returncode, 0)
+
+    def test_a_cpu_result_has_a_ram_section_and_no_vram(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.fixture(d)
+            self.with_ram(root, cpu=True)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            with open(os.path.join(root, "m1", "gpu-a.md")) as f:
+                chapter = f.read().split("## Q1_0, llama.cpp")[1].split("\n## ")[0]
+            self.assertIn("### System memory (RAM)", chapter)
+            self.assertNotIn("VRAM", chapter.split("### System memory (RAM)")[1].split("### ")[0].split("RAM is the system memory")[0])
+            self.assertIn("| Slots | RAM of the engine | Per extra slot | RAM, not file cache |", chapter)
+
+    def test_a_cpu_result_without_ram_has_no_memory_section(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.fixture(d)
+            self.with_ram(root, cpu=True)
+            for quant in ("Q1_0", "Q2_0"):
+                for kind in ("yesno", "summary", "vram"):
+                    path = os.path.join(root, "m1", "data", "gpu-a", quant, "llama-cpp-%s.json" % kind)
+                    if os.path.exists(path):
+                        with open(path) as f:
+                            rep = json.load(f)
+                        for r in rep["runs"]:
+                            for k in [k for k in r if k.startswith("ram_")]:
+                                del r[k]
+                        with open(path, "w") as f:
+                            json.dump(rep, f)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            with open(os.path.join(root, "m1", "gpu-a.md")) as f:
+                chapter = f.read().split("## Q1_0, llama.cpp")[1].split("\n## ")[0]
+            self.assertNotIn("memory", chapter.lower().replace("gpu memory", "").replace("test server", ""))
+
+    def test_an_attach_result_shows_the_ram_in_one_row(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.attach_fixture(d)
+            for kind in ("yesno", "summary"):
+                path = os.path.join(root, "m1", "data", "gpu-a", "Q4_K_M", "vllm-%s.json" % kind)
+                with open(path) as f:
+                    rep = json.load(f)
+                r = rep["runs"][0]
+                r["vram_mib_after_warmup"], r["vram_mib_peak"] = 9000, 9100
+                r["ram_mib_after_warmup"], r["ram_anon_mib_after_warmup"], r["ram_mib_peak"], r["ram_anon_mib_peak"] = 5000, 3000, 5200, 3100
+                with open(path, "w") as f:
+                    json.dump(rep, f)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            with open(os.path.join(root, "m1", "gpu-a.md")) as f:
+                page = f.read()
+            self.assertIn("### GPU memory (VRAM) and system memory (RAM)", page)
+            self.assertIn("| Engine | VRAM | RAM | RAM, not file cache |\n|---|---|---|---|\n| vLLM | 9,100 MiB | 5,200 MiB | 3,100 MiB |", page)
+
     def attach_fixture(self, d, vram=None, mixed=False):
         """An attach chapter (vLLM, Q4_K_M) for the same GPU; with mixed also the llama.cpp chapters of fixture()."""
         root = self.fixture(d) if mixed else os.path.join(d, "benchmarks")
