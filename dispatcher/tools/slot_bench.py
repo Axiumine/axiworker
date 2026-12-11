@@ -21,8 +21,13 @@ continuously and have no fixed slot count; the engine decides its own concurrenc
       --root . --mode yesno --clients 1,2,4,8 --api-key-file key.txt --out result-yesno.json
 
 For numbers that can be compared, start the engine with its PREFIX CACHING OFF: the script sends no llama.cpp `cache_prompt` field in attach
-mode (the report says "prompt_cache": "engine default"). --vram-pid PID adds the GPU memory of that process (and its child processes) from
-nvidia-smi; without it the report has no VRAM. The attach address, the key and every path stay out of the report.
+mode (the report says "prompt_cache": "engine default"). --engine-pid PID adds the GPU memory of that process (and its child processes) from
+nvidia-smi and its RAM from /proc; without it the report has no VRAM and no RAM. The attach address, the key and every path stay out of the report.
+
+MEMORY: every run has the VRAM and the system RAM of the engine after the warm-up request and the highest value seen between the client counts:
+ram_mib_* is the resident memory (VmRSS) of the engine process and its children, ram_anon_mib_* the part of it that is not file cache (RssAnon).
+Children that share pages (the worker processes of vLLM and SGLang) can count a shared page twice. The memory pass for the pages is one yes/no
+run with few requests: --mode yesno --slots 1,2,3,4 --clients 8 --per 2 (llama.cpp), written as <engine>-vram.json.
 """
 import argparse
 import glob
@@ -107,36 +112,68 @@ def vram_of_port(port):
         return None
 
 
+def tree_pids(pid):
+    """The set of this process and all its descendants (empty when the process is gone)."""
+    parents = {}
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            try:
+                with open("/proc/%s/stat" % d) as f:
+                    parents[int(d)] = int(f.read().rsplit(")", 1)[1].split()[1])
+            except (OSError, ValueError, IndexError):
+                pass
+    out = set()
+    for p in parents:
+        q = p
+        for _ in range(64):
+            if q == pid:
+                out.add(p)
+                break
+            q = parents.get(q, 0)
+            if q <= 1:
+                break
+    return out
+
+
 def vram_of_pid(pid):
     """GPU memory in MiB of this process and its child processes (vLLM and SGLang run one worker process per GPU), or None."""
     try:
-        parents = {}
-        for d in os.listdir("/proc"):
-            if d.isdigit():
-                try:
-                    with open("/proc/%s/stat" % d) as f:
-                        parents[int(d)] = int(f.read().rsplit(")", 1)[1].split()[1])
-                except (OSError, ValueError, IndexError):
-                    pass
-
-        def mine(p):
-            for _ in range(64):
-                if p == pid:
-                    return True
-                p = parents.get(p, 0)
-                if p <= 1:
-                    return False
-            return False
+        mine = tree_pids(pid)
         out = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"], capture_output=True,
                              text=True, timeout=15).stdout
         total = 0
         for line in out.splitlines():
             p, mem = [x.strip() for x in line.split(",")]
-            if mine(int(p)):
+            if int(p) in mine:
                 total += int(mem)
         return total or None
     except Exception:
         return None
+
+
+def ram_of_pid(pid):
+    """(resident, anonymous) system memory in MiB of this process and its descendants, from /proc/PID/status (VmRSS and RssAnon, which any user
+    can read), or (None, None) when the process is gone. A `sudo` wrapper is left out: it is not the engine."""
+    resident = anon = 0
+    found = False
+    for p in tree_pids(pid):
+        try:
+            with open("/proc/%d/comm" % p) as f:
+                if f.read().strip() == "sudo":
+                    continue
+            fields = {}
+            with open("/proc/%d/status" % p) as f:
+                for line in f:
+                    k, _, v = line.partition(":")
+                    if k in ("VmRSS", "RssAnon"):
+                        fields[k] = int(v.split()[0])   # kB
+        except (OSError, ValueError, IndexError):
+            continue
+        if "VmRSS" in fields:
+            found = True
+            resident += fields["VmRSS"]
+            anon += fields.get("RssAnon", 0)
+    return (round(resident / 1024), round(anon / 1024)) if found else (None, None)
 
 
 def guess_quant(path):
@@ -217,13 +254,24 @@ def run(target, text, mode, case, clients, per, shared, chunk_chars=9000):
             "avg_answer_tokens": int(statistics.mean(outs)), "answer_tok_per_s_total": round(sum(outs) / wall)}
 
 
-def sweep(target, text, a, result, vram):
-    """Run every --clients case against target, add the numbers to result; vram() gives the engine's GPU memory in MiB or None."""
+def ram_after_warmup(ram):
+    """The two RAM fields of a run right after the warm-up request; ram() gives (resident, anonymous) in MiB or (None, None)."""
+    resident, anon = ram()
+    return {"ram_mib_after_warmup": resident, "ram_anon_mib_after_warmup": anon}
+
+
+def sweep(target, text, a, result, vram, ram=lambda: (None, None)):
+    """Run every --clients case against target, add the numbers to result; vram() gives the engine's GPU memory in MiB or None, ram() its
+    system memory in MiB as (resident, anonymous) or (None, None)."""
     peak = result["vram_mib_after_warmup"]
+    ram_peak, anon_peak = result.get("ram_mib_after_warmup"), result.get("ram_anon_mib_after_warmup")
     for case, c in enumerate(int(x) for x in a.clients.split(",")):
         result["clients_%d" % c] = run(target, text, a.mode, case, c, a.per, a.shared_prefix, a.chunk_chars)
         peak = max(peak or 0, vram() or 0) or None
+        resident, anon = ram()
+        ram_peak, anon_peak = max(ram_peak or 0, resident or 0) or None, max(anon_peak or 0, anon or 0) or None
     result["vram_mib_peak"] = peak
+    result["ram_mib_peak"], result["ram_anon_mib_peak"] = ram_peak, anon_peak
 
 
 def attach_main(a, text):
@@ -257,9 +305,10 @@ def attach_main(a, text):
     except Exception as e:
         sys.exit("the warm-up request failed: %s: %s" % (type(e).__name__, e))
     vram = (lambda: vram_of_pid(a.vram_pid)) if a.vram_pid else (lambda: None)
+    ram = (lambda: ram_of_pid(a.vram_pid)) if a.vram_pid else (lambda: (None, None))
     result = {"slots": None, "settings": a.settings, "attached": True, "mode": a.mode, "shared_prefix": a.shared_prefix, "prompt_cache": "engine default",
-              "vram_mib_after_warmup": vram()}
-    sweep(target, text, a, result, vram)
+              "vram_mib_after_warmup": vram(), **ram_after_warmup(ram)}
+    sweep(target, text, a, result, vram, ram)
     print(json.dumps(result), flush=True)
     report = {"format": 1, "hardware": hardware("", version=a.engine_version), "model": model_name, "quantization": a.quantization, "engine": a.engine_name,
               "mode": a.mode, "shared_prefix": a.shared_prefix, "attached": True, "settings": a.settings, "prompt_cache": "engine default", "runs": [result]}
@@ -290,7 +339,7 @@ def main():
     g.add_argument("--api-key-file", default="", help="file with the Bearer key, read when the script runs, never printed or written to the report")
     g.add_argument("--engine-version", default="", help="engine version, free text, for the report (for example 0.11.0)")
     g.add_argument("--settings", default="", help="the engine's own concurrency settings as you ran it, copied into the report (for example \"max-num-seqs 32\"). Start the engine with prefix caching OFF for comparable numbers")
-    g.add_argument("--vram-pid", type=int, default=0, help="PID of the engine process: its GPU memory (and its child processes') is read from nvidia-smi; without it the report has no VRAM")
+    g.add_argument("--engine-pid", "--vram-pid", dest="vram_pid", type=int, default=0, help="PID of the engine process: its GPU memory (and its child processes') is read from nvidia-smi and its RAM from /proc; without it the report has no VRAM and no RAM (--vram-pid is the old name)")
     a = ap.parse_args()
     text = load_text(a.root)
     if a.attach:
@@ -299,7 +348,7 @@ def main():
         if not (a.engine and a.model):
             ap.error("--engine and --model are required (or use --attach to test a server that is already running)")
         for opt, v in (("--request-model", a.request_model), ("--api-key-file", a.api_key_file), ("--engine-version", a.engine_version),
-                       ("--settings", a.settings), ("--vram-pid", a.vram_pid)):
+                       ("--settings", a.settings), ("--engine-pid", a.vram_pid)):
             if v:
                 ap.error("%s needs --attach" % opt)
         report = bench_llama_server(a, text)
@@ -333,9 +382,10 @@ def bench_llama_server(a, text):
             else:
                 sys.exit("the test server did not start (slots %d)" % slots)
             request(url, text[:a.chunk_chars] + "\nWarm up. Answer in one line.", 8, cache_prompt=False)
+            ram = lambda: ram_of_pid(proc.pid)   # our own child (the engine, or `sudo` with the engine below it)
             result = {"slots": slots, "mode": a.mode, "shared_prefix": a.shared_prefix, "context_per_slot": 8192,
-                      "vram_mib_after_warmup": vram_of_port(a.port)}
-            sweep({"url": url, "model": "bench", "key": "", "cache": True}, text, a, result, lambda: vram_of_port(a.port))
+                      "vram_mib_after_warmup": vram_of_port(a.port), **ram_after_warmup(ram)}
+            sweep({"url": url, "model": "bench", "key": "", "cache": True}, text, a, result, lambda: vram_of_port(a.port), ram)
             print(json.dumps(result), flush=True)
             report["runs"].append(result)
         finally:
