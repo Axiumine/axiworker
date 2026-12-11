@@ -1,0 +1,111 @@
+{
+ "format": 1,
+ "hardware": {
+  "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+  "gpu_memory": "24467 MiB",
+  "driver": "620.70.10",
+  "engine_version": "1.3.0"
+ },
+ "model": "Qwen3-4B-Instruct-2507",
+ "quantization": "BF16",
+ "engine": "TensorRT-LLM",
+ "mode": "yesno",
+ "shared_prefix": false,
+ "attached": true,
+ "settings": "PyTorch backend (NGC container), max_batch_size 16, max_seq_len 8192, KV cache block reuse off, kv_cache_free_gpu_memory_fraction 0.5, return_perf_metrics on",
+ "prompt_cache": "engine default",
+ "runs": [
+  {
+   "slots": null,
+   "settings": "PyTorch backend (NGC container), max_batch_size 16, max_seq_len 8192, KV cache block reuse off, kv_cache_free_gpu_memory_fraction 0.5, return_perf_metrics on",
+   "attached": true,
+   "mode": "yesno",
+   "shared_prefix": false,
+   "prompt_cache": "engine default",
+   "vram_mib_after_warmup": 14346,
+   "clients_1": {
+    "requests": 6,
+    "wall_s": 1.8,
+    "req_per_s": 3.38,
+    "p50_s": 0.29,
+    "p95_s": 0.3,
+    "avg_prompt_tokens": 2397,
+    "avg_answer_tokens": 2,
+    "answer_tok_per_s_total": 10
+   },
+   "clients_2": {
+    "requests": 12,
+    "wall_s": 3.7,
+    "req_per_s": 3.21,
+    "p50_s": 0.58,
+    "p95_s": 0.82,
+    "avg_prompt_tokens": 2662,
+    "avg_answer_tokens": 2,
+    "answer_tok_per_s_total": 9
+   },
+   "clients_3": {
+    "requests": 18,
+    "wall_s": 5.0,
+    "req_per_s": 3.64,
+    "p50_s": 0.79,
+    "p95_s": 0.95,
+    "avg_prompt_tokens": 2465,
+    "avg_answer_tokens": 2,
+    "answer_tok_per_s_total": 8
+   },
+   "clients_4": {
+    "requests": 24,
+    "wall_s": 7.3,
+    "req_per_s": 3.28,
+    "p50_s": 1.17,
+    "p95_s": 1.58,
+    "avg_prompt_tokens": 2708,
+    "avg_answer_tokens": 2,
+    "answer_tok_per_s_total": 9
+   },
+   "clients_5": {
+    "requests": 30,
+    "wall_s": 8.7,
+    "req_per_s": 3.45,
+    "p50_s": 1.38,
+    "p95_s": 1.69,
+    "avg_prompt_tokens": 2609,
+    "avg_answer_tokens": 2,
+    "answer_tok_per_s_total": 9
+   },
+   "clients_6": {
+    "requests": 36,
+    "wall_s": 9.9,
+    "req_per_s": 3.62,
+    "p50_s": 1.6,
+    "p95_s": 2.25,
+    "avg_prompt_tokens": 2548,
+    "avg_answer_tokens": 2,
+    "answer_tok_per_s_total": 8
+   },
+   "clients_7": {
+    "requests": 42,
+    "wall_s": 11.1,
+    "req_per_s": 3.79,
+    "p50_s": 1.73,
+    "p95_s": 2.55,
+    "avg_prompt_tokens": 2498,
+    "avg_answer_tokens": 2,
+    "answer_tok_per_s_total": 10
+   },
+   "clients_8": {
+    "requests": 48,
+    "wall_s": 13.1,
+    "req_per_s": 3.65,
+    "p50_s": 2.18,
+    "p95_s": 2.83,
+    "avg_prompt_tokens": 2598,
+    "avg_answer_tokens": 2,
+    "answer_tok_per_s_total": 9
+   },
+   "vram_mib_peak": 14346
+  }
+ ],
+ "date": "2026-12-11",
+ "note": "yes/no checks, 6 requests per client, max_tokens 4; unique prompts per client and run, KV cache block reuse off; one run per setting; VRAM is the whole process including the KV cache the engine reserves at start (a fixed fraction of the GPU), not a minimum The machine was not idle: other processes held GPU memory during the run (Aximem, about 2.7 GB, and several 1.3 GB CI runner processes); their compute use was not measured. TensorRT-LLM 1.3.0 in NVIDIA's container (nvcr.io/nvidia/tensorrt-llm/release:1.3.0), started with trtllm-serve and no quantization."
+}

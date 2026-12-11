@@ -8,6 +8,8 @@ Slot benchmarks of this model, one page per GPU with a chapter for each quantiza
 |---|---|---|---|---|---|---|---|---|---|---|
 | NVIDIA RTX PRO 4000 Blackwell | 24467 MiB | BF16 | SGLang | yes/no checks, 8 clients | - | - | - | - | 3.85 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#bf16-sglang) |
 | NVIDIA RTX PRO 4000 Blackwell | 24467 MiB | BF16 | SGLang | summaries, 8 clients | - | - | - | - | 0.54 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#bf16-sglang) |
+| NVIDIA RTX PRO 4000 Blackwell | 24467 MiB | BF16 | TensorRT-LLM | yes/no checks, 8 clients | - | - | - | - | 3.65 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#bf16-tensorrt-llm) |
+| NVIDIA RTX PRO 4000 Blackwell | 24467 MiB | BF16 | TensorRT-LLM | summaries, 8 clients | - | - | - | - | 1.22 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#bf16-tensorrt-llm) |
 | NVIDIA RTX PRO 4000 Blackwell | 24467 MiB | BF16 | vLLM | yes/no checks, 8 clients | - | - | - | - | 3.93 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#bf16-vllm) |
 | NVIDIA RTX PRO 4000 Blackwell | 24467 MiB | BF16 | vLLM | summaries, 8 clients | - | - | - | - | 1.31 | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#bf16-vllm) |
 | NVIDIA RTX PRO 4000 Blackwell | 24467 MiB | F16 | llama.cpp (PrismML build 12335) | yes/no checks, 8 clients | 2.26 | 2.42 | 2.37 | 2.32 | - | [rtx-pro-4000-blackwell](rtx-pro-4000-blackwell.md#f16-llamacpp-prismml-build-12335) |
