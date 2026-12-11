@@ -12,8 +12,31 @@ permissions:
   contents: read
 
 jobs:
+  # Documentation-only pull requests skip the analysis (see the header of ci.yml). The matrix job still runs, so
+  # that "Analyze (python)" and the others report a result; only its steps are skipped.
+  changes:
+    name: Changed files (CodeQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - name: Check out (full history, to diff against the base)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Code or documentation only?
+        id: diff
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: /usr/bin/python3 -I scripts/changed_files.py >> "$GITHUB_OUTPUT"
+
   analyze:
     name: Analyze (${{ matrix.language }})
+    needs: changes
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -25,15 +48,18 @@ jobs:
         language: [python, javascript-typescript, actions]
     steps:
       - name: Checkout
+        if: needs.changes.outputs.code != 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Initialize CodeQL
+        if: needs.changes.outputs.code != 'false'
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: none
       - name: Analyze
+        if: needs.changes.outputs.code != 'false'
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:${{ matrix.language }}"

@@ -1,10 +1,16 @@
 name: CI
 
-# One workflow, seven independent jobs. The job names below are the required status checks of the
-# branch rulesets, so rename a job only together with the ruleset.
+# One workflow, eight jobs. The job names below are the required status checks of the branch
+# rulesets, so rename a job only together with the ruleset.
 #
-#   Dispatcher tests, Exporter tests, MCP client tests, Prometheus rules,
+#   Changed files, Dispatcher tests, Exporter tests, MCP client tests, Prometheus rules,
 #   Dashboards regenerate clean, Shellcheck, Private references scan
+#
+# A pull request that changes only Markdown files (outside mcp/) skips the six heavy jobs: "Changed files"
+# decides (scripts/changed_files.py). A job skipped by an `if` counts as passed for a required check; a
+# workflow skipped by `paths-ignore` would never report and the pull request would wait for ever. The two
+# jobs that always run are "Changed files" (it also checks the generated benchmark pages against their data)
+# and "Private references scan". Pushes and schedules always run everything.
 
 on:
   pull_request:
@@ -31,8 +37,34 @@ env:
   PROMETHEUS_SHA256: "68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34"
 
 jobs:
+  changes:
+    name: Changed files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - name: Check out (full history, to diff against the base)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the classifier
+        run: /usr/bin/python3 -I -m unittest discover -s scripts/tests -p test_changed_files.py
+      - name: Code or documentation only?
+        id: diff
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: /usr/bin/python3 -I scripts/changed_files.py >> "$GITHUB_OUTPUT"
+      - name: The generated benchmark pages match their data
+        run: /usr/bin/python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md --check
+
   dispatcher:
     name: Dispatcher tests
+    needs: changes
+    if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -121,6 +153,8 @@ jobs:
 
   exporter:
     name: Exporter tests
+    needs: changes
+    if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -146,6 +180,8 @@ jobs:
 
   mcp:
     name: MCP client tests
+    needs: changes
+    if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -168,6 +204,8 @@ jobs:
 
   prometheus:
     name: Prometheus rules
+    needs: changes
+    if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -195,6 +233,8 @@ jobs:
 
   dashboards:
     name: Dashboards regenerate clean
+    needs: changes
+    if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -268,6 +308,8 @@ jobs:
 
   shellcheck:
     name: Shellcheck
+    needs: changes
+    if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:

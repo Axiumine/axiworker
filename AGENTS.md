@@ -7,7 +7,7 @@ A local small-LLM worker for coding agents: MCP client (`mcp/`), queue (`dispatc
 
 ```mermaid
 flowchart LR
-    F["feature branch<br/>from dev"] -->|"pull request,<br/>10 required checks, signed commits"| DEV["dev"]
+    F["feature branch<br/>from dev"] -->|"pull request,<br/>11 required checks, signed commits"| DEV["dev"]
     DEV -->|"promotion PR<br/>(owner says when)"| ST["staging<br/>tested on its own instance"]
     ST -->|"promotion PR"| MAIN["main<br/>the live setup runs it"]
     MAIN -->|"tag vX.Y.Z"| REL["release"]
@@ -46,4 +46,5 @@ flowchart LR
 - Dashboards: `python3 -I grafana/tools/validate_dashboards.py [--sql]` (`--sql` needs `initdb` and `psql`).
 - Grafana deploy script: `bash grafana/deploy/test-deploy.sh` (no root). Clean-room import test of the library dashboards: `python3 -I grafana/library/cleanroom/cleanroom.py` (needs Docker; not in CI).
 - Secrets and quality gate: `python3 -I -m unittest discover -s scripts/tests`.
+- CI skips the heavy jobs for a pull request that changes only Markdown files outside `mcp/` (`scripts/changed_files.py`, job "Changed files"); pushes and schedules run everything. Skip through a job `if`, never through `paths-ignore`: a workflow that never starts leaves its required checks pending.
 - Public repository: before every push run the private-reference check (`scripts/check_private_refs.py`, once CI adds it) on the tree and on the commit messages; nothing site-specific is ever committed.
