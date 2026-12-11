@@ -3,6 +3,9 @@
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+### Changed
+- README: bitnet.cpp is in the table of inference engines (benchmarks only, on the CPU; the installer does not support it) and BitNet b1.58 2B4T in the list of models with a result. The time to run the benchmarks is stated per part: the three speed tests take about half an hour for a model of 8B or less, the two quality runs 8 to 13 minutes each on the reference GPU for 4B to 9B models, 31 minutes for the 27B, 65 to 90 minutes on a CPU.
+- CI: a pull request that changes only Markdown files (outside `mcp/`) skips the heavy jobs. The new required check "Changed files" decides and also checks the generated benchmark pages; "Private references scan" always runs.
 
 ## 0.4.0 - 2026-12-11
 ### Changed

@@ -85,7 +85,7 @@ Dataset v1:
 
 ## Send your result
 
-You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script starts its own server on a spare port (default 8095), so your running worker is not touched. It takes about 10 minutes per test.
+You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script starts its own server on a spare port (default 8095), so your running worker is not touched. The speed tests (the three runs below) take about 10 minutes each for a model of 8B or less, so about half an hour in all; a 27B model takes about four times longer. The quality runs are listed after them with their own times.
 
 1. Get the repository and run the tests (replace the paths; `--quantization` is found in the file name when you leave it out):
 
@@ -110,7 +110,7 @@ You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script star
 
    Run it again with `--mode summary --per 4 --out result-summary.json`. The address and the key are not written to the files.
 
-   **Quality of the answers (optional, a few minutes on a GPU):** the same model on its own server with one slot, scored on our dataset (see [scoring.md](scoring.md)); with another engine use `--attach` and the options above:
+   **Quality of the answers (optional; two runs, each 8 to 13 minutes on the reference GPU for a model of 4B to 9B, 31 minutes for the 27B model, 65 to 90 minutes on a CPU):** the same model on its own server with one slot, scored on our dataset (see [scoring.md](scoring.md)); with another engine use `--attach` and the options above:
 
    ```
    python3 -I dispatcher/tools/quality_bench.py --engine /path/to/llama-server --model /path/to/model.gguf --engine-name "llama.cpp" --out result-quality-v2-run1.json

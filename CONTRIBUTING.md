@@ -6,7 +6,7 @@ Thank you for helping. This page is the short version; `AGENTS.md` has the full 
 
 ```mermaid
 flowchart LR
-    F["feature branch<br/>from dev"] -->|"pull request,<br/>10 required checks, signed commits"| DEV["dev"]
+    F["feature branch<br/>from dev"] -->|"pull request,<br/>11 required checks, signed commits"| DEV["dev"]
     DEV -->|"promotion PR<br/>(owner says when)"| ST["staging<br/>tested on its own instance"]
     ST -->|"promotion PR"| MAIN["main<br/>the live setup runs it"]
     MAIN -->|"tag vX.Y.Z"| REL["release"]
@@ -33,6 +33,8 @@ Run the tests for the area you changed (the list is in `AGENTS.md`, section "Tes
 | Dashboards | regenerate with the scripts in `grafana/`; `python3 -I grafana/tools/validate_dashboards.py` |
 | Scripts | `python3 -I -m unittest discover -s scripts/tests` |
 | Shell | `shellcheck` on every `*.sh` |
+
+A pull request that changes only Markdown files (outside `mcp/`, which is the npm package) skips the heavy CI jobs; the job "Changed files" decides, with `scripts/changed_files.py`. "Private references scan" and the check of the generated benchmark pages always run. Any other file in the change, even one, runs the full pipeline.
 
 A change that adds or changes behaviour needs a test, and a line in `CHANGELOG.md` when a user, an operator or Grafana can see it.
 
