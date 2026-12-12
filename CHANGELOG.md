@@ -9,6 +9,10 @@ Everything a user, an operator or Grafana can see: tools, metrics, config keys, 
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-12
+### Added
+- Every HTTP 400 is now counted once by its cause. New: `dispatcher_upstream_errors_total{kind="bad_request"}` (the model answered 400 for a reason other than the context size) and `dispatcher_bad_requests_total` (the dispatcher refused a malformed request: request line, headers, body, `X-Priority`, `X-Deadline-S`, `X-Request-Id`); both are exported at 0 from the start. With `dispatcher_context_exceeded_total` they add up to `dispatcher_responses_total{code="400"}`. The dashboard shows them in "Upstream errors by kind" and "Rejected by reason"; no alert watches them (a few 400s are normal: the MCP client falls back to a simpler answer format when the model refuses the stricter one). Documented in `docs/alerts.md` and `dispatcher/README.md`.
+
 ## 0.7.0 - 2026-12-12
 ### Added
 - Metric `dispatcher_context_exceeded_total{queue}`: requests the model refused because the prompt does not fit the context of a slot (HTTP 400, llama.cpp `exceed_context_size_error`; the older message "exceeds the available context size" counts too). The caller still gets the model's answer, and only the count is kept. It is exported from the start at 0. Alert `AxiworkerContextTooSmall` (warning, any increase in 15 minutes) and a panel "Prompts that did not fit the context" in the dashboard Axiworker (llama.cpp variant, next to "Longest context vs context size"). Documented in `docs/alerts.md`, `dispatcher/README.md` and the runbook section "Context size".
