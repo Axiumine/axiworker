@@ -260,11 +260,14 @@ row("Problems", 45)
 ts("Dropped by reason", [tgt(f"sum by (reason) (increase(dispatcher_requests_dropped_total{S}[$__rate_interval]))", "{{reason}}")], 0, 46, bars=True, stack=True,
    desc="Requests that left without an answer. In the queue: deadline (waited too long, HTTP 504), disconnected (the client hung up), cancelled. "
         "At the model: deadline_running, aborted, cancelled_running. shutdown: the service stopped. Any deadline is a bad sign.")
-ts("Rejected by reason", [tgt(f"sum by (reason) (increase(dispatcher_requests_rejected_total{S}[$__rate_interval]))", "{{reason}}")], 8, 46, bars=True, stack=True,
+ts("Rejected by reason", [tgt(f"sum by (reason) (increase(dispatcher_requests_rejected_total{S}[$__rate_interval]))", "{{reason}}", "A"),
+                          tgt(f"sum(increase(dispatcher_bad_requests_total{S}[$__rate_interval]))", "bad_request", "B")], 8, 46, bars=True, stack=True,
    desc="Requests refused at the door: queue_full and class_limit (too many waiting, HTTP 429), client_limit (one session has too many waiting), "
-        "key_limit (too many connections of one key), upstream_down (the model is down, HTTP 503).")
+        "key_limit (too many connections of one key), upstream_down (the model is down, HTTP 503), bad_request (the request was malformed, HTTP 400: "
+        "the dispatcher itself refused it). No alert watches this panel.")
 ts("Upstream errors by kind", [tgt(f"sum by (kind) (increase(dispatcher_upstream_errors_total{S}[$__rate_interval]))", "{{kind}}")], 16, 46, bars=True, stack=True,
-   desc="Failures talking to the inference engine: connect (cannot connect), timeout, bad_response, auth (key refused), http_5xx (the model itself answered 5xx).")
+   desc="Failures talking to the inference engine: connect (cannot connect), timeout, bad_response, auth (key refused), http_5xx (the model itself answered 5xx), "
+        "bad_request (the model answered HTTP 400 for a reason other than the context size; those are in 'Prompts that did not fit the context'). No alert watches bad_request.")
 ts("Authentication failures", [tgt(f"increase(dispatcher_auth_failures_total{S}[$__rate_interval])", "401")], 0, 54, w=6, bars=True,
    desc="Requests refused with HTTP 401 (missing or wrong key). Normally 0; a steady count is a client with an old key.")
 ts("Responses by HTTP code", [tgt(f"sum by (code) (increase(dispatcher_responses_total{S}[$__rate_interval]))", "{{code}}")], 6, 54, w=10, bars=True, stack=True,

@@ -80,12 +80,13 @@ def samples(t):
         add("dispatcher_requests_dropped_total", integ(t, r, 0.9, 5000), **q, reason=reason)
     for reason, r in (("queue_full", 0.00001), ("class_limit", 0.00005), ("client_limit", 0.0002), ("key_limit", 0.0), ("upstream_down", 0.00001)):
         add("dispatcher_requests_rejected_total", integ(t, r, 0.9, 4300), **q, reason=reason)
-    for kind, r in (("connect", 0.00001), ("timeout", 0.00003), ("bad_response", 0.00001), ("auth", 0.0), ("http_5xx", 0.00002)):
+    for kind, r in (("connect", 0.00001), ("timeout", 0.00003), ("bad_response", 0.00001), ("auth", 0.0), ("http_5xx", 0.00002), ("bad_request", 0.00001)):
         add("dispatcher_upstream_errors_total", integ(t, r, 0.9, 3900), **q, kind=kind)
     add("dispatcher_context_exceeded_total", integ(t, 0.00001, 0.9, 3700), **q)
     for code, r in (("200", arrivals * 0.99), ("429", 0.0003), ("503", 0.00004), ("504", 0.00003), ("401", 0.00002)):
         add("dispatcher_responses_total", integ(t, r), code=code)
     add("dispatcher_auth_failures_total", integ(t, 0.00002))
+    add("dispatcher_bad_requests_total", integ(t, 0.00001))
     add("dispatcher_burst_continued_total", integ(t, 0.12), **q)
     add("dispatcher_burst_cut_total", integ(t, 0.05), **q, reason="no_followup")
     add("dispatcher_burst_cut_total", integ(t, 0.012), **q, reason="overdue")

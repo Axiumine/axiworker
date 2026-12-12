@@ -300,6 +300,24 @@ class TestDeadlinesAndCancel(DispatcherTestCase):
         self.assertEqual(m['dispatcher_context_exceeded_total{queue="LIGHT"}'], 1)
         self.assertEqual(m['dispatcher_responses_total{code="400"}'], 2)
 
+    async def test_every_400_is_counted_once_by_its_cause(self):
+        await self.boot()
+        m = await self.metrics()
+        for series in ('dispatcher_context_exceeded_total{queue="LIGHT"}', 'dispatcher_upstream_errors_total{queue="LIGHT",kind="bad_request"}', "dispatcher_bad_requests_total"):
+            self.assertEqual(m[series], 0, series)                   # there from the start, so increase() sees the first one
+        self.assertEqual((await self.chat("light", "huge [error=context]")).status, 400)                # the model: the context size
+        self.assertEqual((await self.chat("light", "other [status=400]")).status, 400)                  # the model: another reason
+        self.assertEqual((await self.chat("light", "other [status=400]")).status, 400)
+        self.assertEqual((await self.chat("light", "x", headers={"X-Priority": "9"})).status, 400)      # the dispatcher: a malformed request
+        self.assertEqual((await self.chat("light", "x", body=b"not json")).status, 400)
+        self.assertEqual((await self.chat("light", text("fine"))).status, 200)
+        m = await self.metrics()
+        context = m['dispatcher_context_exceeded_total{queue="LIGHT"}']
+        model_other = m['dispatcher_upstream_errors_total{queue="LIGHT",kind="bad_request"}']
+        own = m["dispatcher_bad_requests_total"]
+        self.assertEqual((context, model_other, own), (1, 2, 2))
+        self.assertEqual(m['dispatcher_responses_total{code="400"}'], context + model_other + own)      # nothing is left out
+
     async def test_upstream_rejecting_the_dispatcher_key_is_a_502_not_a_401(self):
         await self.boot()
         self.light.key = "some-other-key-0123456789"
