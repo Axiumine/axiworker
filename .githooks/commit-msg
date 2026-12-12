@@ -3,9 +3,8 @@
 # Also applies the banned-word policy (no AI attribution in commit messages).
 # Enable it once per clone:  git config core.hooksPath .githooks
 #
-# Format rules (same as subprojects):
-#   Human: <type>(<scope>): <subject>
-#   AI:    🤖 <type>(<scope>): <subject>
+# Format rule (same as subprojects):
+#   <type>(<scope>): <subject>
 # Allowed types: feat|fix|chore|docs|refactor|ci
 # Merge/revert commits bypass format checks (not banned-word check).
 # Whole message: max 150 chars, subject and body together, # comments not counted.
@@ -51,8 +50,8 @@ if [ "${#FULL_MSG}" -gt "$MAX_LEN" ]; then
   exit 1
 fi
 
-# Allow human format:  <type>(<scope>): <subject>
-# Allow AI format:     🤖 <type>(<scope>): <subject>
+# The format:  <type>(<scope>): <subject>
+# A leading "🤖 " (older commits have it) is neither required nor refused.
 if echo "$MSG" | grep -qE "^(🤖 )?($TYPES)(\(.+\))?: .+"; then
   exit 0
 fi
@@ -63,14 +62,13 @@ echo ""
 echo "  Got:      $MSG"
 echo ""
 echo "  Expected:"
-echo "    Human:  <type>(<scope>): <subject>"
-echo "    AI:     🤖 <type>(<scope>): <subject>"
+echo "    <type>(<scope>): <subject>"
 echo ""
 echo "  Types: feat | fix | chore | docs | refactor | ci"
 echo "  Scope: optional, e.g. feat(auth): ..."
 echo ""
 echo "  Examples:"
 echo "    docs: describe the audit log"
-echo "    🤖 chore: merge docs/audit-2026-06-12"
+echo "    chore: merge docs/audit-2026-06-12"
 echo ""
 exit 1
