@@ -39,6 +39,8 @@ COMPLETION_PATHS = {"/v1/chat/completions": "/v1/chat/completions", "/chat/compl
                     "/v1/completions": "/v1/completions", "/completions": "/v1/completions"}
 MIN_KEY_LEN = 16
 MAX_UPSTREAM_RESPONSE = 32 * 1024 * 1024
+# What llama-server answers (HTTP 400) when the prompt does not fit the context of a slot: the error type of recent builds, and the older message.
+CONTEXT_EXCEEDED = re.compile(rb"exceed_context_size_error|exceeds the available context size")
 CLIENT_ID_BAD = re.compile(r"[^A-Za-z0-9._:@/+=-]")
 FORWARDED_OK = re.compile(r"[0-9A-Fa-f:.]{2,45}")
 UUID_RE = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
@@ -226,6 +228,7 @@ class Dispatcher:
             m.touch("dispatcher_max_tokens_clamped_total", queue=name)
             m.touch("dispatcher_n_clamped_total", queue=name)
             m.touch("dispatcher_burst_continued_total", queue=name)
+            m.touch("dispatcher_context_exceeded_total", queue=name)
             for counter in ("dispatcher_prompt_tokens_total", "dispatcher_prompt_cached_tokens_total", "dispatcher_completion_tokens_total",
                             "dispatcher_timings_missing_total"):
                 m.touch(counter, queue=name)
@@ -815,6 +818,8 @@ class Dispatcher:
                 return "upstream_error"
             if status >= 500:
                 self.metrics.inc("dispatcher_upstream_errors_total", queue=q.name, kind="http_5xx")
+            elif status == 400 and CONTEXT_EXCEEDED.search(data):
+                self.metrics.inc("dispatcher_context_exceeded_total", queue=q.name)       # only a count: the body is relayed as it is and never kept
             if not (retry and re.fullmatch(r"[0-9]{1,6}", retry)):
                 retry = "5" if status in (429, 503) else None
             if retry:

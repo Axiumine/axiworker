@@ -287,6 +287,19 @@ class TestDeadlinesAndCancel(DispatcherTestCase):
         self.assertEqual(m['dispatcher_requests_served_total{queue="LIGHT",priority="1"}'], 2)          # the 400 and the 200
         self.assertEqual(m['dispatcher_client_requests_total{queue="LIGHT",client="c",outcome="error"}'], 1)
 
+    async def test_a_prompt_that_does_not_fit_the_context_is_counted_and_relayed(self):
+        await self.boot()
+        m = await self.metrics()
+        self.assertEqual(m['dispatcher_context_exceeded_total{queue="LIGHT"}'], 0)          # there from the start, so increase() sees the first refusal
+        r = await self.chat("light", "huge [error=context]")
+        self.assertEqual(r.status, 400)
+        self.assertEqual(r.json()["error"]["type"], "exceed_context_size_error")            # the caller gets the model's own answer
+        self.assertEqual((await self.chat("light", "plain [status=400]")).status, 400)       # any other 400 is not a context refusal
+        self.assertEqual((await self.chat("light", text("fine"))).status, 200)
+        m = await self.metrics()
+        self.assertEqual(m['dispatcher_context_exceeded_total{queue="LIGHT"}'], 1)
+        self.assertEqual(m['dispatcher_responses_total{code="400"}'], 2)
+
     async def test_upstream_rejecting_the_dispatcher_key_is_a_502_not_a_401(self):
         await self.boot()
         self.light.key = "some-other-key-0123456789"
