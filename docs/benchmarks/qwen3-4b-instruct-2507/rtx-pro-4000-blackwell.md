@@ -99,18 +99,21 @@ p95 latency, the slowest 5% of requests (lower is better):
 
 Engine settings as run: max-running-requests 32, radix cache off, context-length 8192, bf16. Prefix caching and batching are the engine's own.
 
-### GPU memory (VRAM)
+### GPU memory (VRAM) and system memory (RAM)
 
-Measured with `nvidia-smi` for the engine's process (and its child processes), highest value seen during the test:
+Measured with `nvidia-smi` for the engine's process (and its child processes), highest value seen during the test; RAM from `/proc` in a separate run with one request:
 
-| Engine | VRAM |
-|---|---|
-| SGLang | 10,884 MiB |
+| Engine | VRAM | RAM | RAM, not file cache |
+|---|---|---|---|
+| SGLang | 10,884 MiB | 5,428 MiB | 3,965 MiB |
+
+RAM is the system memory the engine itself uses: the resident memory (`VmRSS`) of the engine process and its child processes, read from `/proc` after the warm-up request ("not file cache" is the part that is not backed by a file, `RssAnon`). Child processes that share pages (the workers of vLLM and SGLang) can count a shared page twice. It is not the RAM of the machine, which is in the table at the top of a CPU chapter. File pages come and go, so a GPU run's RAM can move by a few hundred MiB between two runs: read it as a size, not as the cost of one slot.
 
 ### Raw data
 
 - [`data/rtx-pro-4000-blackwell/BF16/sglang-yesno.json`](data/rtx-pro-4000-blackwell/BF16/sglang-yesno.json)
 - [`data/rtx-pro-4000-blackwell/BF16/sglang-summary.json`](data/rtx-pro-4000-blackwell/BF16/sglang-summary.json)
+- [`data/rtx-pro-4000-blackwell/BF16/sglang-vram.json`](data/rtx-pro-4000-blackwell/BF16/sglang-vram.json)
 
 ## BF16, TensorRT-LLM
 
@@ -207,18 +210,21 @@ p95 latency, the slowest 5% of requests (lower is better):
 
 Engine settings as run: PyTorch backend (NGC container), max_batch_size 16, max_seq_len 8192, KV cache block reuse off, kv_cache_free_gpu_memory_fraction 0.5, return_perf_metrics on. Prefix caching and batching are the engine's own.
 
-### GPU memory (VRAM)
+### GPU memory (VRAM) and system memory (RAM)
 
-Measured with `nvidia-smi` for the engine's process (and its child processes), highest value seen during the test:
+Measured with `nvidia-smi` for the engine's process (and its child processes), highest value seen during the test; RAM from `/proc` in a separate run with one request:
 
-| Engine | VRAM |
-|---|---|
-| TensorRT-LLM | 14,346 MiB |
+| Engine | VRAM | RAM | RAM, not file cache |
+|---|---|---|---|
+| TensorRT-LLM | 14,346 MiB | 2,481 MiB | 1,843 MiB |
+
+RAM is the system memory the engine itself uses: the resident memory (`VmRSS`) of the engine process and its child processes, read from `/proc` after the warm-up request ("not file cache" is the part that is not backed by a file, `RssAnon`). Child processes that share pages (the workers of vLLM and SGLang) can count a shared page twice. It is not the RAM of the machine, which is in the table at the top of a CPU chapter. File pages come and go, so a GPU run's RAM can move by a few hundred MiB between two runs: read it as a size, not as the cost of one slot.
 
 ### Raw data
 
 - [`data/rtx-pro-4000-blackwell/BF16/tensorrt-llm-yesno.json`](data/rtx-pro-4000-blackwell/BF16/tensorrt-llm-yesno.json)
 - [`data/rtx-pro-4000-blackwell/BF16/tensorrt-llm-summary.json`](data/rtx-pro-4000-blackwell/BF16/tensorrt-llm-summary.json)
+- [`data/rtx-pro-4000-blackwell/BF16/tensorrt-llm-vram.json`](data/rtx-pro-4000-blackwell/BF16/tensorrt-llm-vram.json)
 
 ## BF16, vLLM
 
@@ -315,18 +321,21 @@ p95 latency, the slowest 5% of requests (lower is better):
 
 Engine settings as run: max-num-seqs 32, prefix caching off, max-model-len 8192, bf16. Prefix caching and batching are the engine's own.
 
-### GPU memory (VRAM)
+### GPU memory (VRAM) and system memory (RAM)
 
-Measured with `nvidia-smi` for the engine's process (and its child processes), highest value seen during the test:
+Measured with `nvidia-smi` for the engine's process (and its child processes), highest value seen during the test; RAM from `/proc` in a separate run with one request:
 
-| Engine | VRAM |
-|---|---|
-| vLLM | 11,960 MiB |
+| Engine | VRAM | RAM | RAM, not file cache |
+|---|---|---|---|
+| vLLM | 11,960 MiB | 3,860 MiB | 3,011 MiB |
+
+RAM is the system memory the engine itself uses: the resident memory (`VmRSS`) of the engine process and its child processes, read from `/proc` after the warm-up request ("not file cache" is the part that is not backed by a file, `RssAnon`). Child processes that share pages (the workers of vLLM and SGLang) can count a shared page twice. It is not the RAM of the machine, which is in the table at the top of a CPU chapter. File pages come and go, so a GPU run's RAM can move by a few hundred MiB between two runs: read it as a size, not as the cost of one slot.
 
 ### Raw data
 
 - [`data/rtx-pro-4000-blackwell/BF16/vllm-yesno.json`](data/rtx-pro-4000-blackwell/BF16/vllm-yesno.json)
 - [`data/rtx-pro-4000-blackwell/BF16/vllm-summary.json`](data/rtx-pro-4000-blackwell/BF16/vllm-summary.json)
+- [`data/rtx-pro-4000-blackwell/BF16/vllm-vram.json`](data/rtx-pro-4000-blackwell/BF16/vllm-vram.json)
 
 ## F16, llama.cpp (PrismML build 12335)
 
@@ -417,16 +426,18 @@ p95 latency, the slowest 5% of requests (lower is better):
 | 7 | 24.0 s | 16.5 s | 12.2 s | 11.4 s |
 | 8 | 29.7 s | 17.6 s | 14.0 s | 11.7 s |
 
-### GPU memory (VRAM)
+### GPU memory (VRAM) and system memory (RAM)
 
-Measured with `nvidia-smi` on the test server after the warm-up request (context 8192 tokens per slot):
+Measured on the test server after the warm-up request (context 8192 tokens per slot); VRAM with `nvidia-smi`; RAM from `/proc`:
 
-| Slots | VRAM of the engine | Per extra slot |
-|---|---|---|
-| 1 | 9,274 MiB |  |
-| 2 | 10,426 MiB | +1,152 MiB |
-| 3 | 11,578 MiB | +1,152 MiB |
-| 4 | 12,730 MiB | +1,152 MiB |
+| Slots | VRAM of the engine | Per extra slot | RAM of the engine | Per extra slot | RAM, not file cache |
+|---|---|---|---|---|---|
+| 1 | 9,274 MiB |  | 1,147 MiB |  | 325 MiB |
+| 2 | 10,426 MiB | +1,152 MiB | 1,366 MiB | +219 MiB | 326 MiB |
+| 3 | 11,578 MiB | +1,152 MiB | 1,366 MiB | +0 MiB | 327 MiB |
+| 4 | 12,730 MiB | +1,152 MiB | 1,367 MiB | +1 MiB | 327 MiB |
+
+RAM is the system memory the engine itself uses: the resident memory (`VmRSS`) of the engine process and its child processes, read from `/proc` after the warm-up request ("not file cache" is the part that is not backed by a file, `RssAnon`). Child processes that share pages (the workers of vLLM and SGLang) can count a shared page twice. It is not the RAM of the machine, which is in the table at the top of a CPU chapter. File pages come and go, so a GPU run's RAM can move by a few hundred MiB between two runs: read it as a size, not as the cost of one slot.
 
 ### Quality (dataset v1)
 
@@ -486,6 +497,7 @@ Run 2: 2,119 requests, one at a time, temperature 0, answer format `json_schema`
 
 - [`data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-yesno.json`](data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-yesno.json)
 - [`data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-summary.json`](data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-summary.json)
+- [`data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-vram.json`](data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-vram.json)
 - [`data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-quality.json`](data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-quality.json)
 - [`data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-quality-v2-run1.json`](data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-quality-v2-run1.json)
 - [`data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-quality-v2-run2.json`](data/rtx-pro-4000-blackwell/F16/llama-cpp-prism-b12335-quality-v2-run2.json)

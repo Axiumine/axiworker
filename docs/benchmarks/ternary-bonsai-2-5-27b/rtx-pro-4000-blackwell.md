@@ -73,14 +73,16 @@ p95 latency, the slowest 5% of requests (lower is better):
 | 4 | 28.3 s | 21.7 s |
 | 8 | 59.3 s | 42.6 s |
 
-### GPU memory (VRAM)
+### GPU memory (VRAM) and system memory (RAM)
 
-Measured with `nvidia-smi` on the test server after the warm-up request (context 8192 tokens per slot):
+Measured on the test server after the warm-up request (context 8192 tokens per slot); VRAM with `nvidia-smi`; RAM from `/proc`:
 
-| Slots | VRAM of the engine | Per extra slot |
-|---|---|---|
-| 1 | 8,166 MiB |  |
-| 2 | 8,828 MiB | +662 MiB |
+| Slots | VRAM of the engine | Per extra slot | RAM of the engine | Per extra slot | RAM, not file cache |
+|---|---|---|---|---|---|
+| 1 | 8,166 MiB |  | 1,723 MiB |  | 1,055 MiB |
+| 2 | 8,828 MiB | +662 MiB | 1,573 MiB | -150 MiB | 1,062 MiB |
+
+RAM is the system memory the engine itself uses: the resident memory (`VmRSS`) of the engine process and its child processes, read from `/proc` after the warm-up request ("not file cache" is the part that is not backed by a file, `RssAnon`). Child processes that share pages (the workers of vLLM and SGLang) can count a shared page twice. It is not the RAM of the machine, which is in the table at the top of a CPU chapter. File pages come and go, so a GPU run's RAM can move by a few hundred MiB between two runs: read it as a size, not as the cost of one slot.
 
 ### Quality (dataset v1)
 
@@ -139,6 +141,7 @@ An empty answer is what a model that thinks first gives: its thoughts use up the
 
 - [`data/rtx-pro-4000-blackwell/Q2_0/llama-cpp-prism-b12335-yesno.json`](data/rtx-pro-4000-blackwell/Q2_0/llama-cpp-prism-b12335-yesno.json)
 - [`data/rtx-pro-4000-blackwell/Q2_0/llama-cpp-prism-b12335-summary.json`](data/rtx-pro-4000-blackwell/Q2_0/llama-cpp-prism-b12335-summary.json)
+- [`data/rtx-pro-4000-blackwell/Q2_0/llama-cpp-prism-b12335-vram.json`](data/rtx-pro-4000-blackwell/Q2_0/llama-cpp-prism-b12335-vram.json)
 - [`data/rtx-pro-4000-blackwell/Q2_0/llama-cpp-prism-b12335-quality.json`](data/rtx-pro-4000-blackwell/Q2_0/llama-cpp-prism-b12335-quality.json)
 - [`data/rtx-pro-4000-blackwell/Q2_0/llama-cpp-prism-b12335-quality-v2-run1.json`](data/rtx-pro-4000-blackwell/Q2_0/llama-cpp-prism-b12335-quality-v2-run1.json)
 - [`data/rtx-pro-4000-blackwell/Q2_0/llama-cpp-prism-b12335-quality-v2-run2.json`](data/rtx-pro-4000-blackwell/Q2_0/llama-cpp-prism-b12335-quality-v2-run2.json)

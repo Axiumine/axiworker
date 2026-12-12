@@ -91,16 +91,18 @@ p95 latency, the slowest 5% of requests (lower is better):
 | 7 | 8.6 s | 8.1 s | 8.0 s | 8.0 s |
 | 8 | 9.8 s | 9.0 s | 9.6 s | 8.7 s |
 
-### GPU memory (VRAM)
+### GPU memory (VRAM) and system memory (RAM)
 
-Measured with `nvidia-smi` on the test server after the warm-up request (context 8192 tokens per slot):
+Measured on the test server after the warm-up request (context 8192 tokens per slot); VRAM with `nvidia-smi`; RAM from `/proc`:
 
-| Slots | VRAM of the engine | Per extra slot |
-|---|---|---|
-| 1 | 2,542 MiB |  |
-| 2 | 3,694 MiB | +1,152 MiB |
-| 3 | 4,846 MiB | +1,152 MiB |
-| 4 | 5,998 MiB | +1,152 MiB |
+| Slots | VRAM of the engine | Per extra slot | RAM of the engine | Per extra slot | RAM, not file cache |
+|---|---|---|---|---|---|
+| 1 | 2,542 MiB |  | 691 MiB |  | 304 MiB |
+| 2 | 3,694 MiB | +1,152 MiB | 693 MiB | +2 MiB | 305 MiB |
+| 3 | 4,846 MiB | +1,152 MiB | 693 MiB | +0 MiB | 306 MiB |
+| 4 | 5,998 MiB | +1,152 MiB | 694 MiB | +1 MiB | 306 MiB |
+
+RAM is the system memory the engine itself uses: the resident memory (`VmRSS`) of the engine process and its child processes, read from `/proc` after the warm-up request ("not file cache" is the part that is not backed by a file, `RssAnon`). Child processes that share pages (the workers of vLLM and SGLang) can count a shared page twice. It is not the RAM of the machine, which is in the table at the top of a CPU chapter. File pages come and go, so a GPU run's RAM can move by a few hundred MiB between two runs: read it as a size, not as the cost of one slot.
 
 ### Raw data
 

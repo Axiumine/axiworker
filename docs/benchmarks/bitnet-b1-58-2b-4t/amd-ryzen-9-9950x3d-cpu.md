@@ -93,6 +93,19 @@ p95 latency, the slowest 5% of requests (lower is better):
 | 7 | 83.8 s | 62.7 s | 52.3 s | 46.5 s |
 | 8 | 96.4 s | 66.8 s | 59.2 s | 72.9 s |
 
+### System memory (RAM)
+
+Measured on the test server after the warm-up request (context 8192 tokens per slot); RAM from `/proc`:
+
+| Slots | RAM of the engine | Per extra slot | RAM, not file cache |
+|---|---|---|---|
+| 1 | 1,866 MiB |  | 725 MiB |
+| 2 | 2,466 MiB | +600 MiB | 1,325 MiB |
+| 3 | 3,067 MiB | +601 MiB | 1,927 MiB |
+| 4 | 3,667 MiB | +600 MiB | 2,527 MiB |
+
+RAM is the system memory the engine itself uses: the resident memory (`VmRSS`) of the engine process and its child processes, read from `/proc` after the warm-up request ("not file cache" is the part that is not backed by a file, `RssAnon`). Child processes that share pages (the workers of vLLM and SGLang) can count a shared page twice. It is not the RAM of the machine, which is in the table at the top of a CPU chapter. File pages come and go, so a GPU run's RAM can move by a few hundred MiB between two runs: read it as a size, not as the cost of one slot.
+
 ### Quality (dataset v1)
 
 How good the answers are, not how fast: dataset v1 of `dispatcher/tools/quality_bench.py`, run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
@@ -155,6 +168,7 @@ Run 2: 2,119 requests, one at a time, temperature 0, answer format `json_schema`
 
 - [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-yesno.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-yesno.json)
 - [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-summary.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-summary.json)
+- [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-vram.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-vram.json)
 - [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality.json)
 - [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality-v2-run1.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality-v2-run1.json)
 - [`data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality-v2-run2.json`](data/amd-ryzen-9-9950x3d-cpu/I2_S/bitnet-cpp-quality-v2-run2.json)

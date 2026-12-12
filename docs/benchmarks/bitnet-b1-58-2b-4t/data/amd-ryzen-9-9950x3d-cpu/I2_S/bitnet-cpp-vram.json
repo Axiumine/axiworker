@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "hardware": {
+    "gpu": "AMD Ryzen 9 9950X3D 16-Core Processor (CPU, 8 threads)",
+    "gpu_memory": "60 GiB RAM",
+    "driver": "-",
+    "cpu_only": true,
+    "engine_version": "version: 9918 (390c30775)"
+  },
+  "model": "BitNet-b1.58-2B-4T",
+  "quantization": "I2_S",
+  "engine": "bitnet.cpp",
+  "mode": "summary",
+  "shared_prefix": false,
+  "runs": [
+    {
+      "slots": 1,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": null,
+      "ram_mib_after_warmup": 1866,
+      "ram_anon_mib_after_warmup": 725,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 12.3,
+        "req_per_s": 0.08,
+        "p50_s": 12.32,
+        "p95_s": 12.32,
+        "avg_prompt_tokens": 1734,
+        "avg_answer_tokens": 300,
+        "answer_tok_per_s_total": 24
+      },
+      "vram_mib_peak": null,
+      "ram_mib_peak": 1976,
+      "ram_anon_mib_peak": 837
+    },
+    {
+      "slots": 2,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": null,
+      "ram_mib_after_warmup": 2466,
+      "ram_anon_mib_after_warmup": 1325,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 11.6,
+        "req_per_s": 0.09,
+        "p50_s": 11.6,
+        "p95_s": 11.6,
+        "avg_prompt_tokens": 1734,
+        "avg_answer_tokens": 300,
+        "answer_tok_per_s_total": 26
+      },
+      "vram_mib_peak": null,
+      "ram_mib_peak": 2578,
+      "ram_anon_mib_peak": 1438
+    },
+    {
+      "slots": 3,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": null,
+      "ram_mib_after_warmup": 3067,
+      "ram_anon_mib_after_warmup": 1927,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 14.1,
+        "req_per_s": 0.07,
+        "p50_s": 14.1,
+        "p95_s": 14.1,
+        "avg_prompt_tokens": 1734,
+        "avg_answer_tokens": 300,
+        "answer_tok_per_s_total": 21
+      },
+      "vram_mib_peak": null,
+      "ram_mib_peak": 3180,
+      "ram_anon_mib_peak": 2040
+    },
+    {
+      "slots": 4,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": null,
+      "ram_mib_after_warmup": 3667,
+      "ram_anon_mib_after_warmup": 2527,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 10.7,
+        "req_per_s": 0.09,
+        "p50_s": 10.65,
+        "p95_s": 10.65,
+        "avg_prompt_tokens": 1734,
+        "avg_answer_tokens": 300,
+        "answer_tok_per_s_total": 28
+      },
+      "vram_mib_peak": null,
+      "ram_mib_peak": 3780,
+      "ram_anon_mib_peak": 2640
+    }
+  ],
+  "date": "2026-12-11",
+  "note": "Memory pass: one summary request for each slot count;  the RAM of the engine (resident memory of the engine process, from /proc) after the warm-up request and the highest value seen after the request; context 8,192 tokens per slot, no layers on the GPU (CPU only)"
+}

@@ -193,6 +193,31 @@ class BenchPagesTest(unittest.TestCase):
             self.assertIn("### GPU memory (VRAM) and system memory (RAM)", page)
             self.assertIn("| Engine | VRAM | RAM | RAM, not file cache |\n|---|---|---|---|\n| vLLM | 9,100 MiB | 5,200 MiB | 3,100 MiB |", page)
 
+    def test_an_attach_chapter_keeps_the_vram_under_load_and_takes_the_ram_from_the_memory_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.attach_fixture(d)
+            data = os.path.join(root, "m1", "data", "gpu-a", "Q4_K_M")
+            for kind in ("yesno", "summary"):
+                path = os.path.join(data, "vllm-%s.json" % kind)
+                with open(path) as f:
+                    rep = json.load(f)
+                rep["runs"][0]["vram_mib_after_warmup"], rep["runs"][0]["vram_mib_peak"] = 9000, 9500   # under load
+                with open(path, "w") as f:
+                    json.dump(rep, f)
+            with open(os.path.join(data, "vllm-yesno.json")) as f:
+                mem = json.load(f)
+            r = mem["runs"][0]
+            r["vram_mib_after_warmup"], r["vram_mib_peak"] = 8800, 8800   # one request: lower
+            r["ram_mib_after_warmup"], r["ram_anon_mib_after_warmup"], r["ram_mib_peak"], r["ram_anon_mib_peak"] = 5000, 3000, 5200, 3100
+            with open(os.path.join(data, "vllm-vram.json"), "w") as f:
+                json.dump(mem, f)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            with open(os.path.join(root, "m1", "gpu-a.md")) as f:
+                page = f.read()
+            self.assertIn("| vLLM | 9,500 MiB | 5,200 MiB | 3,100 MiB |", page)   # VRAM of the speed run, RAM of the memory run
+            self.assertIn("RAM from `/proc` in a separate run with one request", page)
+            self.assertEqual(self.run_tool(root, "--check").returncode, 0)
+
     def attach_fixture(self, d, vram=None, mixed=False):
         """An attach chapter (vLLM, Q4_K_M) for the same GPU; with mixed also the llama.cpp chapters of fixture()."""
         root = self.fixture(d) if mixed else os.path.join(d, "benchmarks")
