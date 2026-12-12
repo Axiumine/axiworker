@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+### Changed
+- Runbook (`docs/runbook.md`): new section "Context size" with what `MODEL_CONTEXT` costs in GPU memory (measured for each model, and 64 KiB per token for the live Ternary-Bonsai-2.5-27B), the limit of the model (262,144 tokens), and the steps to change it together with `AXIWORKER_CTX_CHARS`. "GPU budget" gives the 8.7 GB of the live worker next to the 3.7 GB of the first setup.
 
 ## 0.6.0 - 2026-12-12
 ### Added
