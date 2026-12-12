@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+### Changed
+- `docs/grafana-com.md`: records the new revisions of 2026-12-12 (Axiworker 26189 revision 3, Axiworker other engines 26192 revision 2, both from the files of 0.8.0) and where the upload button is.
 
 ## 0.8.0 - 2026-12-12
 ### Added
