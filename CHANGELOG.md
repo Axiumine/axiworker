@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+
+## 0.6.0 - 2026-12-12
 ### Added
 - `dispatcher/tools/slot_bench.py` records the system memory (RAM) of the engine next to its VRAM: `ram_mib_after_warmup` and `ram_mib_peak` (resident memory of the engine process and its children) and `ram_anon_mib_after_warmup` and `ram_anon_mib_peak` (the part that is not file cache). A CPU run records it too. `--engine-pid PID` (old name `--vram-pid`) names the engine process of an attached engine for both. The benchmark pages show it: the memory chapter is "GPU memory (VRAM) and system memory (RAM)" (or "System memory (RAM)" on a CPU) with the RAM per slot count, and says what RAM means; a result without it keeps its VRAM table only.
 
