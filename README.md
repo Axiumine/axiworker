@@ -10,7 +10,7 @@
 [![npm](https://img.shields.io/npm/v/@axiumine/axiworker)](https://www.npmjs.com/package/@axiumine/axiworker)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-2563eb.svg)](LICENSE)
 
-![The Axiworker dashboard: queue wait, load and problems over five minutes](screenshots/axiworker/1.png)
+![The Axiworker dashboard: queue wait (demo data)](screenshots/axiworker/1.png)
 
 **A small local LLM that does the cheap, high-volume work of your coding agents, behind a fair queue, with every request visible in Grafana.**
 
