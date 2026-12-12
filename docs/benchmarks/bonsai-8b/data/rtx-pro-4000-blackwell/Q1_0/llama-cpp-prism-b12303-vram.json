@@ -7,34 +7,100 @@
     "engine_version": "version: 0.7.0-dev (build 12303, commit ba8becbe8)"
   },
   "model": "Bonsai-8B",
-  "date": "2026-12-09",
-  "note": "GPU memory of the test llama-server, from nvidia-smi after the warm-up request and after the load; context 8,192 tokens per slot, all layers on the GPU",
+  "quantization": "Q1_0",
+  "engine": "llama.cpp (PrismML build 12303)",
+  "mode": "summary",
+  "shared_prefix": false,
+  "date": "2026-12-12",
+  "note": "Memory pass: one summary request for each slot count; VRAM from nvidia-smi and the RAM of the engine (resident memory of the engine process, from /proc) after the warm-up request and the highest value seen after the request; context 8,192 tokens per slot, all layers on the GPU",
   "runs": [
     {
       "slots": 1,
+      "mode": "summary",
+      "shared_prefix": false,
       "context_per_slot": 8192,
       "vram_mib_after_warmup": 2542,
-      "vram_mib_peak": 2544
+      "ram_mib_after_warmup": 691,
+      "ram_anon_mib_after_warmup": 304,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 1.7,
+        "req_per_s": 0.6,
+        "p50_s": 1.66,
+        "p95_s": 1.66,
+        "avg_prompt_tokens": 2406,
+        "avg_answer_tokens": 300,
+        "answer_tok_per_s_total": 181
+      },
+      "vram_mib_peak": 2544,
+      "ram_mib_peak": 1044,
+      "ram_anon_mib_peak": 656
     },
     {
       "slots": 2,
+      "mode": "summary",
+      "shared_prefix": false,
       "context_per_slot": 8192,
       "vram_mib_after_warmup": 3694,
-      "vram_mib_peak": 3702
+      "ram_mib_after_warmup": 693,
+      "ram_anon_mib_after_warmup": 305,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 1.7,
+        "req_per_s": 0.59,
+        "p50_s": 1.69,
+        "p95_s": 1.69,
+        "avg_prompt_tokens": 2406,
+        "avg_answer_tokens": 300,
+        "answer_tok_per_s_total": 178
+      },
+      "vram_mib_peak": 3696,
+      "ram_mib_peak": 1045,
+      "ram_anon_mib_peak": 658
     },
     {
       "slots": 3,
+      "mode": "summary",
+      "shared_prefix": false,
       "context_per_slot": 8192,
       "vram_mib_after_warmup": 4846,
-      "vram_mib_peak": 4852
+      "ram_mib_after_warmup": 693,
+      "ram_anon_mib_after_warmup": 306,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 1.7,
+        "req_per_s": 0.58,
+        "p50_s": 1.73,
+        "p95_s": 1.73,
+        "avg_prompt_tokens": 2406,
+        "avg_answer_tokens": 300,
+        "answer_tok_per_s_total": 173
+      },
+      "vram_mib_peak": 4848,
+      "ram_mib_peak": 1046,
+      "ram_anon_mib_peak": 658
     },
     {
       "slots": 4,
+      "mode": "summary",
+      "shared_prefix": false,
       "context_per_slot": 8192,
       "vram_mib_after_warmup": 5998,
-      "vram_mib_peak": 6006
+      "ram_mib_after_warmup": 694,
+      "ram_anon_mib_after_warmup": 306,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 1.6,
+        "req_per_s": 0.61,
+        "p50_s": 1.64,
+        "p95_s": 1.64,
+        "avg_prompt_tokens": 2406,
+        "avg_answer_tokens": 300,
+        "answer_tok_per_s_total": 183
+      },
+      "vram_mib_peak": 6000,
+      "ram_mib_peak": 1047,
+      "ram_anon_mib_peak": 658
     }
-  ],
-  "quantization": "Q1_0",
-  "engine": "llama.cpp (PrismML build 12303)"
+  ]
 }

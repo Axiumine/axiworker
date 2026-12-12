@@ -94,6 +94,130 @@ class BenchPagesTest(unittest.TestCase):
             self.assertIn("| Model One | Q2_0 | other engine | Test GPU (8192 MiB) |", index)
             self.assertIn("(m1/gpu-a.md#q2_0-other-engine)", index)
 
+    def test_the_vram_table_comes_from_the_speed_runs_when_there_is_no_vram_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.fixture(d)
+            for quant in ("Q1_0", "Q2_0"):
+                for slug in ("llama-cpp", "other"):
+                    path = os.path.join(root, "m1", "data", "gpu-a", quant, "%s-vram.json" % slug)
+                    if os.path.exists(path):
+                        os.remove(path)
+            r = self.run_tool(root)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(os.path.join(root, "m1", "gpu-a.md")) as f:
+                page = f.read()
+            self.assertEqual(page.count("### GPU memory (VRAM)"), 3)
+            self.assertIn("| Slots | VRAM of the engine | Per extra slot |\n|---|---|---|\n| 1 | 3,000 MiB |  |\n| 2 | 4,000 MiB | +1,000 MiB |", page)
+            self.assertNotIn("-vram.json", page)   # no vram report: no link to one
+            self.assertEqual(self.run_tool(root, "--check").returncode, 0)
+
+    def with_ram(self, root, cpu=False):
+        """Rewrite the llama.cpp reports of the fixture with the RAM fields slot_bench writes."""
+        for quant in ("Q1_0", "Q2_0"):
+            for kind in ("yesno", "summary", "vram"):
+                path = os.path.join(root, "m1", "data", "gpu-a", quant, "llama-cpp-%s.json" % kind)
+                if not os.path.exists(path):
+                    continue
+                with open(path) as f:
+                    rep = json.load(f)
+                if cpu:
+                    rep["hardware"] = {"gpu": "Test CPU (CPU, 8 threads)", "gpu_memory": "16 GiB RAM", "driver": "-", "cpu_only": True, "engine_version": "build 1"}
+                for r in rep["runs"]:
+                    if cpu:
+                        r["vram_mib_after_warmup"] = r["vram_mib_peak"] = None
+                    r["ram_mib_after_warmup"], r["ram_anon_mib_after_warmup"] = 1000 + 300 * r["slots"], 400 + 100 * r["slots"]
+                    r["ram_mib_peak"], r["ram_anon_mib_peak"] = r["ram_mib_after_warmup"] + 5, r["ram_anon_mib_after_warmup"] + 5
+                with open(path, "w") as f:
+                    json.dump(rep, f)
+
+    def test_the_memory_table_has_the_ram_of_the_engine_next_to_the_vram(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.fixture(d)
+            self.with_ram(root)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            with open(os.path.join(root, "m1", "gpu-a.md")) as f:
+                chapter = f.read().split("## Q1_0, llama.cpp")[1].split("\n## ")[0]
+            self.assertIn("### GPU memory (VRAM) and system memory (RAM)", chapter)
+            self.assertIn("| Slots | VRAM of the engine | Per extra slot | RAM of the engine | Per extra slot | RAM, not file cache |", chapter)
+            self.assertIn("| 1 | 3,000 MiB |  | 1,300 MiB |  | 500 MiB |", chapter)
+            self.assertIn("| 2 | 4,000 MiB | +1,000 MiB | 1,600 MiB | +300 MiB | 600 MiB |", chapter)
+            self.assertIn("RAM is the system memory the engine itself uses", chapter)
+            self.assertEqual(self.run_tool(root, "--check").returncode, 0)
+
+    def test_a_cpu_result_has_a_ram_section_and_no_vram(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.fixture(d)
+            self.with_ram(root, cpu=True)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            with open(os.path.join(root, "m1", "gpu-a.md")) as f:
+                chapter = f.read().split("## Q1_0, llama.cpp")[1].split("\n## ")[0]
+            self.assertIn("### System memory (RAM)", chapter)
+            self.assertNotIn("VRAM", chapter.split("### System memory (RAM)")[1].split("### ")[0].split("RAM is the system memory")[0])
+            self.assertIn("| Slots | RAM of the engine | Per extra slot | RAM, not file cache |", chapter)
+
+    def test_a_cpu_result_without_ram_has_no_memory_section(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.fixture(d)
+            self.with_ram(root, cpu=True)
+            for quant in ("Q1_0", "Q2_0"):
+                for kind in ("yesno", "summary", "vram"):
+                    path = os.path.join(root, "m1", "data", "gpu-a", quant, "llama-cpp-%s.json" % kind)
+                    if os.path.exists(path):
+                        with open(path) as f:
+                            rep = json.load(f)
+                        for r in rep["runs"]:
+                            for k in [k for k in r if k.startswith("ram_")]:
+                                del r[k]
+                        with open(path, "w") as f:
+                            json.dump(rep, f)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            with open(os.path.join(root, "m1", "gpu-a.md")) as f:
+                chapter = f.read().split("## Q1_0, llama.cpp")[1].split("\n## ")[0]
+            self.assertNotIn("memory", chapter.lower().replace("gpu memory", "").replace("test server", ""))
+
+    def test_an_attach_result_shows_the_ram_in_one_row(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.attach_fixture(d)
+            for kind in ("yesno", "summary"):
+                path = os.path.join(root, "m1", "data", "gpu-a", "Q4_K_M", "vllm-%s.json" % kind)
+                with open(path) as f:
+                    rep = json.load(f)
+                r = rep["runs"][0]
+                r["vram_mib_after_warmup"], r["vram_mib_peak"] = 9000, 9100
+                r["ram_mib_after_warmup"], r["ram_anon_mib_after_warmup"], r["ram_mib_peak"], r["ram_anon_mib_peak"] = 5000, 3000, 5200, 3100
+                with open(path, "w") as f:
+                    json.dump(rep, f)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            with open(os.path.join(root, "m1", "gpu-a.md")) as f:
+                page = f.read()
+            self.assertIn("### GPU memory (VRAM) and system memory (RAM)", page)
+            self.assertIn("| Engine | VRAM | RAM | RAM, not file cache |\n|---|---|---|---|\n| vLLM | 9,100 MiB | 5,200 MiB | 3,100 MiB |", page)
+
+    def test_an_attach_chapter_keeps_the_vram_under_load_and_takes_the_ram_from_the_memory_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.attach_fixture(d)
+            data = os.path.join(root, "m1", "data", "gpu-a", "Q4_K_M")
+            for kind in ("yesno", "summary"):
+                path = os.path.join(data, "vllm-%s.json" % kind)
+                with open(path) as f:
+                    rep = json.load(f)
+                rep["runs"][0]["vram_mib_after_warmup"], rep["runs"][0]["vram_mib_peak"] = 9000, 9500   # under load
+                with open(path, "w") as f:
+                    json.dump(rep, f)
+            with open(os.path.join(data, "vllm-yesno.json")) as f:
+                mem = json.load(f)
+            r = mem["runs"][0]
+            r["vram_mib_after_warmup"], r["vram_mib_peak"] = 8800, 8800   # one request: lower
+            r["ram_mib_after_warmup"], r["ram_anon_mib_after_warmup"], r["ram_mib_peak"], r["ram_anon_mib_peak"] = 5000, 3000, 5200, 3100
+            with open(os.path.join(data, "vllm-vram.json"), "w") as f:
+                json.dump(mem, f)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            with open(os.path.join(root, "m1", "gpu-a.md")) as f:
+                page = f.read()
+            self.assertIn("| vLLM | 9,500 MiB | 5,200 MiB | 3,100 MiB |", page)   # VRAM of the speed run, RAM of the memory run
+            self.assertIn("RAM from `/proc` in a separate run with one request", page)
+            self.assertEqual(self.run_tool(root, "--check").returncode, 0)
+
     def attach_fixture(self, d, vram=None, mixed=False):
         """An attach chapter (vLLM, Q4_K_M) for the same GPU; with mixed also the llama.cpp chapters of fixture()."""
         root = self.fixture(d) if mixed else os.path.join(d, "benchmarks")
@@ -367,7 +491,41 @@ class BenchPagesTest(unittest.TestCase):
             self.assertEqual(self.run_tool(root).returncode, 0)
             index = open(os.path.join(root, "README.md")).read()
             self.assertNotIn("Dataset v1:", index)
-            self.assertEqual(index.count("| Model | Quantization | Engine | GPU or CPU | Dataset |"), 1)
+            self.assertEqual(index.count("| Model | Quantization | Engine | GPU | Dataset |"), 1)
+            self.assertNotIn("CPU:", index)   # one kind of device: no caption
+
+    def test_the_index_has_a_table_for_the_gpus_and_one_for_the_cpus(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.quality_fixture(d)
+            for quant, engine, slug in (("I2_S", "cpu engine", "cpu-engine"),):
+                dd = os.path.join(root, "m2", "data", "cpu-b", quant)
+                os.makedirs(dd)
+                hardware = {"gpu": "Test CPU (CPU, 8 threads)", "gpu_memory": "64 GiB RAM", "driver": "-", "cpu_only": True, "engine_version": "v2"}
+                for mode in ("yesno", "summary"):
+                    rep = report("Model Two", quant, engine, mode)
+                    rep["hardware"] = hardware
+                    with open(os.path.join(dd, "%s-%s.json" % (slug, mode)), "w") as f:
+                        json.dump(rep, f)
+                rep = quality_report("Model Two", quant, engine)
+                rep["hardware"] = hardware
+                with open(os.path.join(dd, "%s-quality.json" % slug), "w") as f:
+                    json.dump(rep, f)
+            self.assertEqual(self.run_tool(root).returncode, 0)
+            index = open(os.path.join(root, "README.md")).read()
+            speed, quality = index[:index.index("## Quality")], index[index.index("## Quality"):]
+            self.assertLess(speed.index("GPU:\n\n| Model | Quantization | Engine | GPU (memory) |"), speed.index("CPU:\n\n| Model | Quantization | Engine | CPU (RAM) |"))
+            gpu, cpu = speed.split("CPU:\n\n")
+            self.assertIn("Test GPU (8192 MiB)", gpu)
+            self.assertNotIn("Test CPU", gpu)
+            self.assertIn("| Model Two | I2_S | cpu engine | Test CPU (CPU, 8 threads) (64 GiB RAM) |", cpu)
+            self.assertNotIn("Test GPU", cpu)
+            self.assertNotIn("Dataset v1", quality)   # one dataset version: the captions name the device only
+            qgpu, qcpu = quality.split("CPU:\n\n")
+            self.assertIn("GPU:\n\n| Model | Quantization | Engine | GPU | Dataset |", qgpu)
+            self.assertIn("| Model | Quantization | Engine | CPU | Dataset |", qcpu)
+            self.assertIn("| Model Two | I2_S | cpu engine | Test CPU (CPU, 8 threads) | v1 |", qcpu)
+            self.assertNotIn("Model Two", qgpu)
+            self.assertEqual(self.run_tool(root, "--check").returncode, 0)
 
     def test_an_index_without_the_quality_markers_keeps_its_text(self):
         with tempfile.TemporaryDirectory() as d:

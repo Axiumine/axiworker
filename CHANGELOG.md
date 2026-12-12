@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+### Added
+- `dispatcher/tools/slot_bench.py` records the system memory (RAM) of the engine next to its VRAM: `ram_mib_after_warmup` and `ram_mib_peak` (resident memory of the engine process and its children) and `ram_anon_mib_after_warmup` and `ram_anon_mib_peak` (the part that is not file cache). A CPU run records it too. `--engine-pid PID` (old name `--vram-pid`) names the engine process of an attached engine for both. The benchmark pages show it: the memory chapter is "GPU memory (VRAM) and system memory (RAM)" (or "System memory (RAM)" on a CPU) with the RAM per slot count, and says what RAM means; a result without it keeps its VRAM table only.
+
+### Changed
+- README: the status line said "pre-release (no tagged version yet)" after 0.5.0 was released; it now says early releases (0.x), links the releases page and the changelog, and an npm badge shows the published version.
+- Benchmark index (`docs/benchmarks/README.md`): the speed table and each quality table are split into one for the GPUs and one for the CPUs (a result with `cpu_only`), with the column named "GPU (memory)" or "CPU (RAM)", so a CPU number is never read next to a GPU number. With one kind of device the table stays as it was.
+- Benchmark pages: the chapters of llama.cpp show "GPU memory (VRAM)" per slot count from the speed runs, which always measured it; before, only a chapter with a separate `-vram.json` file (Bonsai-8B) did, so the Qwen3-4B-Instruct-2507 F16 and the four Ternary-Bonsai chapters had no memory section.
+- Benchmark data (2026-12-11 and 2026-12-12): the engine's RAM is measured for every chapter that has a GPU result (Qwen3-4B in F16 on llama.cpp and in BF16 on vLLM, SGLang and TensorRT-LLM, Bonsai-8B, Ternary-Bonsai 2-4B, 2-9B, 8B and 2.5-27B) and for BitNet on the CPU, with new `-vram.json` memory reports. Examples: llama.cpp 1,147 MiB for Qwen3-4B F16 at one slot, 691 MiB for Bonsai-8B, 3,860 MiB for vLLM, 5,428 MiB for SGLang, 2,481 MiB for TensorRT-LLM; the memory report of Bonsai-8B was measured again with the same VRAM. A chapter that is attached to an engine shows the VRAM of the speed run (under load) and the RAM of the separate memory run with one request; the page says so. The note on RAM says that a GPU run can move by a few hundred MiB between two runs (file pages).
 
 ## 0.5.0 - 2026-12-11
 ### Added

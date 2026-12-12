@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+    "gpu_memory": "24467 MiB",
+    "driver": "620.70.10",
+    "engine_version": "version: 0.7.0-dev (build 12335, commit 2a9effa08)"
+  },
+  "model": "Qwen3-4B-Instruct-2507",
+  "quantization": "F16",
+  "engine": "llama.cpp (PrismML build 12335)",
+  "mode": "summary",
+  "shared_prefix": false,
+  "date": "2026-12-12",
+  "note": "Memory pass: one summary request for each slot count; VRAM from nvidia-smi and the RAM of the engine (resident memory of the engine process, from /proc) after the warm-up request and the highest value seen after the request; context 8,192 tokens per slot, all layers on the GPU",
+  "runs": [
+    {
+      "slots": 1,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 9274,
+      "ram_mib_after_warmup": 1147,
+      "ram_anon_mib_after_warmup": 325,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 4.1,
+        "req_per_s": 0.25,
+        "p50_s": 4.07,
+        "p95_s": 4.07,
+        "avg_prompt_tokens": 2402,
+        "avg_answer_tokens": 253,
+        "answer_tok_per_s_total": 62
+      },
+      "vram_mib_peak": 9274,
+      "ram_mib_peak": 1506,
+      "ram_anon_mib_peak": 677
+    },
+    {
+      "slots": 2,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 10426,
+      "ram_mib_after_warmup": 1366,
+      "ram_anon_mib_after_warmup": 326,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 4.1,
+        "req_per_s": 0.24,
+        "p50_s": 4.1,
+        "p95_s": 4.1,
+        "avg_prompt_tokens": 2402,
+        "avg_answer_tokens": 253,
+        "answer_tok_per_s_total": 62
+      },
+      "vram_mib_peak": 10426,
+      "ram_mib_peak": 1718,
+      "ram_anon_mib_peak": 679
+    },
+    {
+      "slots": 3,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 11578,
+      "ram_mib_after_warmup": 1366,
+      "ram_anon_mib_after_warmup": 327,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 4.5,
+        "req_per_s": 0.22,
+        "p50_s": 4.48,
+        "p95_s": 4.48,
+        "avg_prompt_tokens": 2402,
+        "avg_answer_tokens": 253,
+        "answer_tok_per_s_total": 56
+      },
+      "vram_mib_peak": 11578,
+      "ram_mib_peak": 1719,
+      "ram_anon_mib_peak": 680
+    },
+    {
+      "slots": 4,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 12730,
+      "ram_mib_after_warmup": 1367,
+      "ram_anon_mib_after_warmup": 327,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 4.1,
+        "req_per_s": 0.24,
+        "p50_s": 4.1,
+        "p95_s": 4.1,
+        "avg_prompt_tokens": 2402,
+        "avg_answer_tokens": 253,
+        "answer_tok_per_s_total": 62
+      },
+      "vram_mib_peak": 12730,
+      "ram_mib_peak": 1720,
+      "ram_anon_mib_peak": 680
+    }
+  ]
+}

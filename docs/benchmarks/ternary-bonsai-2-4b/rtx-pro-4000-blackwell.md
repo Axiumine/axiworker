@@ -93,6 +93,19 @@ p95 latency, the slowest 5% of requests (lower is better):
 | 7 | 10.0 s | 8.3 s | 7.9 s | 7.2 s |
 | 8 | 11.0 s | 8.6 s | 8.0 s | 7.8 s |
 
+### GPU memory (VRAM) and system memory (RAM)
+
+Measured on the test server after the warm-up request (context 8192 tokens per slot); VRAM with `nvidia-smi`; RAM from `/proc`:
+
+| Slots | VRAM of the engine | Per extra slot | RAM of the engine | Per extra slot | RAM, not file cache |
+|---|---|---|---|---|---|
+| 1 | 2,092 MiB |  | 1,127 MiB |  | 659 MiB |
+| 2 | 2,398 MiB | +306 MiB | 1,128 MiB | +1 MiB | 660 MiB |
+| 3 | 2,704 MiB | +306 MiB | 1,134 MiB | +6 MiB | 665 MiB |
+| 4 | 3,010 MiB | +306 MiB | 1,130 MiB | -4 MiB | 661 MiB |
+
+RAM is the system memory the engine itself uses: the resident memory (`VmRSS`) of the engine process and its child processes, read from `/proc` after the warm-up request ("not file cache" is the part that is not backed by a file, `RssAnon`). Child processes that share pages (the workers of vLLM and SGLang) can count a shared page twice. It is not the RAM of the machine, which is in the table at the top of a CPU chapter. File pages come and go, so a GPU run's RAM can move by a few hundred MiB between two runs: read it as a size, not as the cost of one slot.
+
 ### Quality (dataset v1)
 
 How good the answers are, not how fast: dataset v1 of `dispatcher/tools/quality_bench.py`, run on 2026-12-10. What the measures mean, and why the tests are our own: [scoring.md](../scoring.md). Higher is better unless the row says otherwise.
@@ -151,6 +164,7 @@ An empty answer is what a model that thinks first gives: its thoughts use up the
 
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-yesno.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-yesno.json)
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-summary.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-summary.json)
+- [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-vram.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-vram.json)
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality.json)
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality-v2-run1.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality-v2-run1.json)
 - [`data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality-v2-run2.json`](data/rtx-pro-4000-blackwell/PQ2_0/llama-cpp-prism-b12335-quality-v2-run2.json)
