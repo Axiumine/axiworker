@@ -142,6 +142,25 @@ tests:
       - eval_time: 25m
         alertname: AxiworkerDeadlineDrops
         exp_alerts: []
+  - name: prompts that do not fit the context
+    interval: 1m
+    input_series:
+      # the counter is 0 from the start (the dispatcher exports it at once), then two refusals at minute 5
+      - series: 'dispatcher_context_exceeded_total{queue="LIGHT",job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0x4 2x40'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: AxiworkerContextTooSmall
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: AxiworkerContextTooSmall
+        exp_alerts:
+          - exp_labels: {severity: warning, queue: LIGHT}
+            exp_annotations:
+              summary: "The model of queue LIGHT refused 2 request(s) in the last 15 minutes because the prompt did not fit its context: raise MODEL_CONTEXT or lower AXIWORKER_CTX_CHARS"
+      - eval_time: 30m
+        alertname: AxiworkerContextTooSmall
+        exp_alerts: []
   - name: model busy above 90 percent for 15 minutes
     interval: 1m
     input_series:

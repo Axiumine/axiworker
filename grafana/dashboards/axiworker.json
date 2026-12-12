@@ -2183,7 +2183,7 @@
    "description": "1 while the slot is generating or reading a prompt, 0 when idle, one line per slot (one line with the default of one slot). Time at 1 is the model busy; the panel 'Model busy' says the same from the dispatcher side.",
    "gridPos": {
     "h": 8,
-    "w": 12,
+    "w": 8,
     "x": 0,
     "y": 79
    },
@@ -2237,8 +2237,8 @@
    "description": "The longest request the model has handled since it started (prompt plus answer tokens) against the context size of one slot. When the first line reaches the second, requests are cut or refused for length.",
    "gridPos": {
     "h": 8,
-    "w": 12,
-    "x": 12,
+    "w": 8,
+    "x": 8,
     "y": 79
    },
    "targets": [
@@ -2288,9 +2288,62 @@
    }
   },
   {
+   "type": "timeseries",
+   "title": "Prompts that did not fit the context",
+   "id": 37,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "axiworker-prometheus"
+   },
+   "description": "Requests the model refused because the prompt does not fit the context of a slot (HTTP 400, exceed_context_size_error). The caller gets that error and no answer for the chunk. It should stay 0: raise MODEL_CONTEXT or lower AXIWORKER_CTX_CHARS (docs/runbook.md, 'Context size'). The alert AxiworkerContextTooSmall fires on it.",
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 16,
+    "y": 79
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum by (queue) (increase(dispatcher_context_exceeded_total{instance=~\"$instance\"}[$__rate_interval]))",
+     "refId": "A",
+     "legendFormat": "{{queue}}"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 60,
+      "showPoints": "never",
+      "spanNulls": true,
+      "drawStyle": "bars"
+     },
+     "noValue": "no data yet",
+     "min": 0
+    },
+    "overrides": []
+   }
+  },
+  {
    "type": "row",
    "title": "GPU",
-   "id": 37,
+   "id": 38,
    "collapsed": false,
    "gridPos": {
     "h": 1,
@@ -2303,7 +2356,7 @@
   {
    "type": "stat",
    "title": "Worker decode speed",
-   "id": 38,
+   "id": 39,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -2381,7 +2434,7 @@
   {
    "type": "timeseries",
    "title": "GPU memory",
-   "id": 39,
+   "id": 40,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -2442,7 +2495,7 @@
   {
    "type": "timeseries",
    "title": "GPU utilisation",
-   "id": 40,
+   "id": 41,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -2495,7 +2548,7 @@
   {
    "type": "timeseries",
    "title": "GPU power",
-   "id": 41,
+   "id": 42,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -2547,7 +2600,7 @@
   {
    "type": "timeseries",
    "title": "GPU temperature",
-   "id": 42,
+   "id": 43,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -2598,7 +2651,7 @@
   {
    "type": "row",
    "title": "Health",
-   "id": 43,
+   "id": 44,
    "collapsed": false,
    "gridPos": {
     "h": 1,
@@ -2611,7 +2664,7 @@
   {
    "type": "stat",
    "title": "Dispatcher",
-   "id": 44,
+   "id": 45,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -2684,7 +2737,7 @@
   {
    "type": "stat",
    "title": "Model server",
-   "id": 45,
+   "id": 46,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -2757,7 +2810,7 @@
   {
    "type": "stat",
    "title": "Engine metrics",
-   "id": 46,
+   "id": 47,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -2830,7 +2883,7 @@
   {
    "type": "stat",
    "title": "Exporter freshness",
-   "id": 47,
+   "id": 48,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -2895,7 +2948,7 @@
   {
    "type": "stat",
    "title": "Text file read errors",
-   "id": 48,
+   "id": 49,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -2968,7 +3021,7 @@
   {
    "type": "stat",
    "title": "GPU memory in use",
-   "id": 49,
+   "id": 50,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -3025,7 +3078,7 @@
   {
    "type": "timeseries",
    "title": "Exporter scrape time, by target",
-   "id": 50,
+   "id": 51,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -3077,7 +3130,7 @@
   {
    "type": "timeseries",
    "title": "Exporter freshness over time",
-   "id": 51,
+   "id": 52,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -3138,7 +3191,7 @@
   {
    "type": "row",
    "title": "Speed per request (from the dispatcher)",
-   "id": 52,
+   "id": 53,
    "collapsed": false,
    "gridPos": {
     "h": 1,
@@ -3151,7 +3204,7 @@
   {
    "type": "timeseries",
    "title": "Prefill speed per request, p50 / p95",
-   "id": 53,
+   "id": 54,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -3243,7 +3296,7 @@
   {
    "type": "timeseries",
    "title": "Decode speed per request, p50 / p95",
-   "id": 54,
+   "id": 55,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -3335,7 +3388,7 @@
   {
    "type": "timeseries",
    "title": "Tokens per second, in and out",
-   "id": 55,
+   "id": 56,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -3405,7 +3458,7 @@
   {
    "type": "timeseries",
    "title": "End to end time, p50 / p95 / p99",
-   "id": 56,
+   "id": 57,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -3521,7 +3574,7 @@
   {
    "type": "timeseries",
    "title": "Cache hit ratio (per-request counters)",
-   "id": 57,
+   "id": 58,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -3574,7 +3627,7 @@
   {
    "type": "timeseries",
    "title": "Requests without timings",
-   "id": 58,
+   "id": 59,
    "datasource": {
     "type": "prometheus",
     "uid": "axiworker-prometheus"
@@ -3627,7 +3680,7 @@
   {
    "type": "text",
    "title": "Exact values per request",
-   "id": 59,
+   "id": 60,
    "gridPos": {
     "h": 3,
     "w": 24,

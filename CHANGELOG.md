@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+
+## 0.7.0 - 2026-12-12
+### Added
+- Metric `dispatcher_context_exceeded_total{queue}`: requests the model refused because the prompt does not fit the context of a slot (HTTP 400, llama.cpp `exceed_context_size_error`; the older message "exceeds the available context size" counts too). The caller still gets the model's answer, and only the count is kept. It is exported from the start at 0. Alert `AxiworkerContextTooSmall` (warning, any increase in 15 minutes) and a panel "Prompts that did not fit the context" in the dashboard Axiworker (llama.cpp variant, next to "Longest context vs context size"). Documented in `docs/alerts.md`, `dispatcher/README.md` and the runbook section "Context size".
+
 ### Changed
 - Runbook (`docs/runbook.md`): new section "Context size" with what `MODEL_CONTEXT` costs in GPU memory (measured for each model, and 64 KiB per token for the live Ternary-Bonsai-2.5-27B), the limit of the model (262,144 tokens), and the steps to change it together with `AXIWORKER_CTX_CHARS`. "GPU budget" gives the 8.7 GB of the live worker next to the 3.7 GB of the first setup.
 

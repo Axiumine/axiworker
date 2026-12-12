@@ -326,14 +326,18 @@ else:
                                      tgt(f"sum(axiworker_llamacpp_requests_deferred{S})", "deferred", "B")], 16, 71, step=True,
        desc="processing: requests the model works on now (0 to the number of slots; 0 or 1 with one slot). deferred: requests the engine holds back because all slots are busy; "
             "it should stay 0, because the dispatcher never lets more requests through than there are slots.")
-    ts("Slot busy", [tgt(f"axiworker_llama_slot_processing{S}", "slot {{slot}}")], 0, 79, w=12, step=True, maxv=1, fill=40,
+    ts("Slot busy", [tgt(f"axiworker_llama_slot_processing{S}", "slot {{slot}}")], 0, 79, w=8, step=True, maxv=1, fill=40,
        desc="1 while the slot is generating or reading a prompt, 0 when idle, one line per slot (one line with the default of one slot). "
             "Time at 1 is the model busy; the panel 'Model busy' says the same from the dispatcher side.")
     ts("Longest context vs context size",
        [tgt(f"max(axiworker_llamacpp_n_tokens_max{S})", "longest sequence seen (prompt + answer)", "A"),
-        tgt(f"max(axiworker_llama_slot_context_tokens{S})", "context size of a slot", "B")], 12, 79, w=12, unit="short",
+        tgt(f"max(axiworker_llama_slot_context_tokens{S})", "context size of a slot", "B")], 8, 79, w=8, unit="short",
        desc="The longest request the model has handled since it started (prompt plus answer tokens) against the context size of one slot. "
             "When the first line reaches the second, requests are cut or refused for length.")
+    ts("Prompts that did not fit the context", [tgt(f"sum by (queue) (increase(dispatcher_context_exceeded_total{S}[$__rate_interval]))", "{{queue}}")],
+       16, 79, w=8, bars=True,
+       desc="Requests the model refused because the prompt does not fit the context of a slot (HTTP 400, exceed_context_size_error). The caller gets that error and no "
+            "answer for the chunk. It should stay 0: raise MODEL_CONTEXT or lower AXIWORKER_CTX_CHARS (docs/runbook.md, 'Context size'). The alert AxiworkerContextTooSmall fires on it.")
 
 
 # ---------------------------------------------------------------- e. GPU
