@@ -256,14 +256,14 @@ tests:
       - eval_time: 30m
         alertname: AxiworkerMetricsStale
         exp_alerts: []
-  - name: decode at 40 tokens/s (CPU) fires after 15 minutes
+  - name: decode at 15 tokens/s (CPU) fires after 15 minutes
     interval: 1m
     input_series:
-      # 600 tokens in 15 s of generation every minute = 40 tok/s
+      # 600 tokens in 40 s of generation every minute = 15 tok/s
       - series: 'axiworker_llamacpp_tokens_predicted_total{job="node_exporter",instance="worker1.example.com:9100"}'
         values: '0+600x60'
       - series: 'axiworker_llamacpp_tokens_predicted_seconds_total{job="node_exporter",instance="worker1.example.com:9100"}'
-        values: '0+15x60'
+        values: '0+40x60'
     alert_rule_test:
       - eval_time: 10m
         alertname: AxiworkerSlowDecode
@@ -273,7 +273,19 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning}
             exp_annotations:
-              summary: "The Axiworker decodes only 40 tokens/s (the GPU does 150+, the CPU about 41): the model may have fallen back to the CPU, check nvidia-smi and journalctl -u axiworker-llm"
+              summary: "The Axiworker decodes only 15 tokens/s (this model does about 60 on the GPU): the model may have fallen back to the CPU, check nvidia-smi and journalctl -u axiworker-llm"
+  - name: decode at 60 tokens/s (the 27B model on the GPU) gives no alert
+    interval: 1m
+    input_series:
+      # 600 tokens in 10 s of generation every minute = 60 tok/s
+      - series: 'axiworker_llamacpp_tokens_predicted_total{job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+600x60'
+      - series: 'axiworker_llamacpp_tokens_predicted_seconds_total{job="node_exporter",instance="worker1.example.com:9100"}'
+        values: '0+10x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: AxiworkerSlowDecode
+        exp_alerts: []
   - name: decode at 150 tokens/s (GPU) gives no alert
     interval: 1m
     input_series:

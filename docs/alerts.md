@@ -30,13 +30,13 @@ flowchart LR
 | `AxiworkerContextTooSmall` | warning | any increase of `dispatcher_context_exceeded_total` in 15 m | none | The model refused a prompt because it does not fit the context of a slot (HTTP 400, llama.cpp `exceed_context_size_error`), so that chunk got no answer. Raise `MODEL_CONTEXT` or lower `AXIWORKER_CTX_CHARS`: `docs/runbook.md`, "Context size". llama.cpp only. |
 | `AxiworkerModelSaturated` | warning | model busy more than 90% of the time (`rate(dispatcher_service_seconds_sum[5m])`) | 15 m | The queue keeps growing (above 80% it already does). Reduce the load or batch work with the `batch:` client prefix. |
 | `AxiworkerMetricsStale` | warning | `axiworker.prom` last written more than 120 s ago | 2 m | The exporter stopped, so the dashboard and the other alerts are blind. Run `journalctl -u axiworker-metrics`. |
-| `AxiworkerSlowDecode` | warning | tokens per second over 15 m below 80, with traffic present | 15 m | The model may have fallen back to the CPU (about 41 tok/s against 150+ on the GPU). Check `nvidia-smi` and `journalctl -u axiworker-llm`. |
+| `AxiworkerSlowDecode` | warning | tokens per second over 15 m below 25, with traffic present | 15 m | The model may have fallen back to the CPU. The live Ternary-Bonsai-2.5-27B decodes 55 to 67 tok/s on the GPU, so 25 is the threshold; Bonsai-8B did 150+ on the GPU and 41 on the CPU, so use 80 with it. Check `nvidia-smi` and `journalctl -u axiworker-llm`. |
 
 Every HTTP 400 is counted once by its cause: `dispatcher_context_exceeded_total` (the model: the prompt does not fit, the alert above), `dispatcher_upstream_errors_total{kind="bad_request"}` (the model: any other reason) and `dispatcher_bad_requests_total` (the dispatcher refused a malformed request). Together they equal `dispatcher_responses_total{code="400"}`. Only the first has an alert; the other two are on the dashboard ("Upstream errors by kind", "Rejected by reason"). A few 400s can be normal: the MCP client tries a stricter answer format first and falls back when the model refuses it.
 
 `AxiworkerSlowDecode` uses generated tokens divided by seconds spent generating. It does not use the llama.cpp gauge
 `predicted_tokens_seconds`: llama.cpp resets that gauge at every `/metrics` read, so sparse traffic would keep it near zero.
-Set the threshold from your first real GPU measurement.
+Set the threshold from your model's own speed: about 40% of what it normally decodes at (the table above has the numbers of the two models measured here).
 
 **Other engines.** `AxiworkerDown` covers every engine: the exporter reports `axiworker_scrape_success{target="engine"}` (and
 `axiworker_engine_up`) for vLLM, SGLang and `generic`, and `target="llama"` for llama.cpp. `AxiworkerSlowDecode` stays llama.cpp only
