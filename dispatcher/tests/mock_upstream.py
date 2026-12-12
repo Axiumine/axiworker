@@ -5,6 +5,7 @@ POST /v1/chat/completions and /v1/completions take the last message as "<tag> [o
   [mode=...]   spoof (an answer that quotes a timings object)
   [size=N]     answer of N bytes
   [status=N]   answer at once with this HTTP status and an error body
+  [error=context]  answer at once with HTTP 400 and the error llama-server gives when the prompt does not fit the context of a slot
   [timings=M]  what the answer says about its own speed (like llama-server): full (a `timings` object, in the last chunk of a stream),
                usage_chunk (stream: timings + usage in a final chunk of its own, as with stream_options.include_usage), details (usage only,
                with prompt_tokens_details.cached_tokens), nousage (neither), nan / huge / types / negative (hostile values), none (default:
@@ -156,6 +157,11 @@ class MockUpstream:
         tmode = opts.get("timings", self.timings)
         usage, timings = speed_fields(tmode)
         stream = req.get("stream") is True
+        if opts.get("error") == "context":
+            self.starts.append(tag)
+            await self._reply(writer, 400, {"error": {"code": 400, "type": "exceed_context_size_error", "n_prompt_tokens": 5000, "n_ctx": 4096,
+                                                     "message": "the request exceeds the available context size. try increasing the context size or enable context shift"}})
+            return
         if "status" in opts:
             self.starts.append(tag)
             await self._reply(writer, int(opts["status"]), {"error": {"message": "mock error", "code": int(opts["status"])}})

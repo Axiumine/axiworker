@@ -14,6 +14,7 @@ FAMILIES = {
     "dispatcher_requests_dropped_total": ("counter", "Requests dropped before or during service, by queue and reason: deadline, disconnected, cancelled (queued); deadline_running, aborted, cancelled_running (running); shutdown."),
     "dispatcher_requests_rejected_total": ("counter", "Requests refused at admission, by reason: queue_full, class_limit, client_limit, key_limit (HTTP 429), upstream_down (503)."),
     "dispatcher_upstream_errors_total": ("counter", "Upstream failures seen while serving a request (connect, timeout, bad_response, http_5xx, auth)."),
+    "dispatcher_context_exceeded_total": ("counter", "Requests the model refused because the prompt does not fit the context of a slot (HTTP 400, llama.cpp exceed_context_size_error), by queue."),
     "dispatcher_responses_total": ("counter", "HTTP responses sent, by status code."),
     "dispatcher_auth_failures_total": ("counter", "Requests refused with HTTP 401."),
     "dispatcher_burst_continued_total": ("counter", "Requests dispatched as the continuation of a client's burst."),

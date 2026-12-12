@@ -40,6 +40,15 @@ groups:
           severity: warning
         annotations:
           summary: "{{ $value | printf \"%.0f\" }} request(s) of queue {{ $labels.queue }} hit their deadline ({{ $labels.reason }}) in the last 10 minutes: the callers got HTTP 504"
+      - alert: AxiworkerContextTooSmall
+        # llama-server refuses a prompt that does not fit the context of a slot with HTTP 400 (exceed_context_size_error): the caller gets no answer for that chunk.
+        # The cure is a larger MODEL_CONTEXT or a smaller chunk (AXIWORKER_CTX_CHARS): docs/runbook.md, "Context size".
+        expr: |
+          sum by (queue) (increase(dispatcher_context_exceeded_total[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "The model of queue {{ $labels.queue }} refused {{ $value | printf \"%.0f\" }} request(s) in the last 15 minutes because the prompt did not fit its context: raise MODEL_CONTEXT or lower AXIWORKER_CTX_CHARS"
       - alert: AxiworkerModelSaturated
         # busy share of the model = service seconds per second / number of slots (queues.<name>.parallel, 1 when the dispatcher does not export it)
         expr: |

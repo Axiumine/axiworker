@@ -82,6 +82,7 @@ def samples(t):
         add("dispatcher_requests_rejected_total", integ(t, r, 0.9, 4300), **q, reason=reason)
     for kind, r in (("connect", 0.00001), ("timeout", 0.00003), ("bad_response", 0.00001), ("auth", 0.0), ("http_5xx", 0.00002)):
         add("dispatcher_upstream_errors_total", integ(t, r, 0.9, 3900), **q, kind=kind)
+    add("dispatcher_context_exceeded_total", integ(t, 0.00001, 0.9, 3700), **q)
     for code, r in (("200", arrivals * 0.99), ("429", 0.0003), ("503", 0.00004), ("504", 0.00003), ("401", 0.00002)):
         add("dispatcher_responses_total", integ(t, r), code=code)
     add("dispatcher_auth_failures_total", integ(t, 0.00002))

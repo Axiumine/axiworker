@@ -222,6 +222,7 @@ The token and speed metrics (`dispatcher_*_tokens_*`, `dispatcher_*_tokens_per_s
 | `dispatcher_audit_buffer_length`, `dispatcher_audit_db_up` | gauge | rows in the memory buffer; 1 when the last write or probe worked |
 | `dispatcher_requests_rejected_total` | counter | queue, reason (queue_full, class_limit, client_limit, key_limit, upstream_down) |
 | `dispatcher_upstream_errors_total` | counter | queue, kind (connect, timeout, bad_response, auth, http_5xx) |
+| `dispatcher_context_exceeded_total` | counter | queue: requests the model refused because the prompt does not fit the context of a slot (HTTP 400, llama.cpp `exceed_context_size_error`). The answer goes to the caller unchanged; only the count is kept. Alert `AxiworkerContextTooSmall` |
 | `dispatcher_client_requests_total` | counter | queue, client, outcome (served, dropped, rejected, error); more than 200 distinct clients share `client="other"` |
 | `dispatcher_burst_continued_total`, `dispatcher_burst_cut_total` | counter | queue (, reason) |
 | `dispatcher_responses_total`, `dispatcher_auth_failures_total` | counter | code / none |
