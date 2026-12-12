@@ -4,6 +4,8 @@
 
 **Other engines, published 2026-12-10:** [Axiworker (other engines), ID 26192](https://grafana.com/grafana/dashboards/26192). The first two listings got revision 2 on 2026-12-10 (new uids after the rename).
 
+**New revisions, 2026-12-12 (release 0.8.0):** [Axiworker, ID 26189](https://grafana.com/grafana/dashboards/26189) got revision 3 (the panel "Prompts that did not fit the context", the series `bad_request` in "Upstream errors by kind" and "Rejected by reason") and [Axiworker (other engines), ID 26192](https://grafana.com/grafana/dashboards/26192) got revision 2 (the same two series). Both were uploaded with the **Upload revision** button on the public page of the listing, which only the owner of the listing sees; the files are the `grafana/dashboards/library/` files of the tag `v0.8.0`. "Axiworker: every request" did not change.
+
 The three dashboards are published in the Grafana community library (https://grafana.com/grafana/dashboards/) from the files below. This page is the checklist for the person who uploads them, how the files were tested, and what is known about uploading by API.
 
 | Dashboard | File to upload | Listing text | Screenshots |
