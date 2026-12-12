@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo/axiworker.svg" alt="Axiworker logo" width="96" height="96">
+</p>
+
 # Axiworker
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Axiumine/axiworker/badge)](https://scorecard.dev/viewer/?uri=github.com/Axiumine/axiworker)

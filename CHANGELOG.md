@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+### Added
+- Logo: a square mark in the project blue `#2563eb`, `docs/logo/axiworker.svg` and a 512-pixel `docs/logo/axiworker.png`; the README shows it at the top.
+
 ### Changed
 - `docs/benchmarks/zaya1-5-8b-diffusion/`: quality scores of ZAYA1.5-8B-Diffusion on vLLM (BF16 and FP8 with the diffusion drafter, BF16 without it; datasets v1 and v2). It is not a worker candidate: it answers `unsure` on 13 to 50% of the checklist items and 32 to 52% of the classify items, with or without the drafter. The index tables of `docs/benchmarks/README.md` list the new rows.
 - `docs/grafana-com.md`: how the edit page and the revision upload really work (two Submit buttons, the Upload revision button on the public page of the listing, the one-hour logo cache).
