@@ -13,7 +13,7 @@ A third test measures how good the answers are, not how fast: `dispatcher/tools/
 
 - **Prompts:** chunks of this repository's text files. Every request has a chunk no other request of the whole benchmark has, drawn from a seeded generator, so every run sends the very same prompts and the numbers of two machines can be compared.
 - **Cache:** the engine's prompt cache is off (`cache_prompt` false) unless you pass `--shared-prefix`, so no run is faster because an earlier one warmed the cache.
-- **Numbers:** requests per second over the whole run, p50 and p95 latency, answer tokens per second, and the GPU memory of the engine (VRAM, from `nvidia-smi`).
+- **Numbers:** requests per second over the whole run, p50 and p95 latency, answer tokens per second, and the memory of the engine: the GPU memory (VRAM, from `nvidia-smi`) and the system memory (RAM, from `/proc`).
 - **One run per setting.** Differences of a few percent are noise.
 
 ## How to read the tables
@@ -22,6 +22,7 @@ A third test measures how good the answers are, not how fast: `dispatcher/tools/
 - **Requests/s rising with slots:** part of each request is decoding (writing the answer), which uses little of the GPU, so slots can decode together. This is the long-answer case, and the gain is limited because every request still has to read its prompt first.
 - **p95 rising with slots:** requests wait for each other inside the engine instead of in the dispatcher's fair queue.
 - **VRAM:** each slot costs its context (the KV cache); the weights and buffers are paid once.
+- **RAM:** the system memory the engine itself uses, not the memory of the machine. A GPU run holds the weights in VRAM, so its RAM is small (the runtime, the buffers, the weights while they load); a CPU run holds the weights and the KV cache in RAM. It is the resident memory (`VmRSS`) of the engine process and its children after the warm-up request; "not file cache" is the part that is not backed by a file (`RssAnon`), the part that needs real RAM. The workers of vLLM and SGLang share pages, which this sum can count twice. A CPU chapter also names the machine's total RAM ("60 GiB RAM"), which is the machine and not the engine. Results measured before the RAM was added (the page has a VRAM table and no RAM column) have no engine RAM.
 
 ## Inference engines
 
@@ -34,7 +35,7 @@ What attach mode measures: the same load as the default mode (unique determinist
 - **No slot count.** The engine decides its own concurrency; the page shows one column, "engine default", and the `--settings` text you gave (for example `max-num-seqs 32`).
 - **Engine-side caching differs.** The `cache_prompt` field is llama.cpp specific and is not sent. The report says `"prompt_cache": "engine default"`. Start the engine with prefix caching OFF, or its numbers are not comparable with the llama.cpp ones (the prompts never repeat, but the engine's own cache policy still decides what it keeps).
 - **No per-engine tuning.** One request at a time per client, temperature 0, no engine-specific options. A tuned engine may be faster.
-- **VRAM** only with `--vram-pid` (the engine process and its children, from `nvidia-smi`); otherwise the page says "not measured". Inside a container the PIDs differ and nothing is found.
+- **VRAM and RAM** only with `--engine-pid` (the engine process and its children: the VRAM from `nvidia-smi`, the RAM from `/proc`; `--vram-pid` is the old name); otherwise the page says "not measured". Inside a container the PIDs differ: give the PID the host sees (for Docker, `docker inspect -f '{{.State.Pid}}' NAME`).
 - It is the engine's own batching versus llama.cpp slots: compare throughput at the same client count, not "slots".
 
 Flags to start the engine for comparable numbers, checked in the official documentation (the names change between versions: check `--help` of your version first):
@@ -49,7 +50,7 @@ The attach command line (the address is never copied into the report; `--api-key
 python3 -I dispatcher/tools/slot_bench.py --attach http://127.0.0.1:8000 --request-model NAME_THE_SERVER_EXPECTS \
   --engine-name vLLM --engine-version 0.x.y --settings "max-num-seqs 32, prefix caching off" \
   --model-name MODEL --quantization Q4_K_M --root . --mode yesno --clients 1,2,3,4,5,6,7,8 --per 6 \
-  [--api-key-file key.txt] [--vram-pid PID] --out result-yesno.json
+  [--api-key-file key.txt] [--engine-pid PID] --out result-yesno.json
 ```
 
 `--engine`, `--model`, `--slots` and `--run-as` do not work with `--attach`. Put the engine's own settings in `--settings`: they are printed on the page.

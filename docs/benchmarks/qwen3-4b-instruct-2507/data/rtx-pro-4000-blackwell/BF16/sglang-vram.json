@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+    "gpu_memory": "24467 MiB",
+    "driver": "620.70.10",
+    "engine_version": "1.0.0"
+  },
+  "model": "Qwen3-4B-Instruct-2507",
+  "quantization": "BF16",
+  "engine": "SGLang",
+  "mode": "summary",
+  "shared_prefix": false,
+  "attached": true,
+  "settings": "max-running-requests 32, radix cache off, context-length 8192, bf16",
+  "prompt_cache": "engine default",
+  "date": "2026-12-12",
+  "note": "Memory pass: one summary request; VRAM from nvidia-smi and RAM from /proc (resident memory of the engine process and its children), taken after the warm-up and after the request. The engine was started with the same settings as the speed runs.",
+  "runs": [
+    {
+      "slots": null,
+      "settings": "max-running-requests 32, radix cache off, context-length 8192, bf16",
+      "attached": true,
+      "mode": "summary",
+      "shared_prefix": false,
+      "prompt_cache": "engine default",
+      "vram_mib_after_warmup": 14256,
+      "ram_mib_after_warmup": 5428,
+      "ram_anon_mib_after_warmup": 3965,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 3.7,
+        "req_per_s": 0.27,
+        "p50_s": 3.74,
+        "p95_s": 3.74,
+        "avg_prompt_tokens": 2402,
+        "avg_answer_tokens": 236,
+        "answer_tok_per_s_total": 63
+      },
+      "vram_mib_peak": 14256,
+      "ram_mib_peak": 5428,
+      "ram_anon_mib_peak": 3965
+    }
+  ]
+}
