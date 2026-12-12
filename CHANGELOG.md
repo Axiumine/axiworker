@@ -9,6 +9,7 @@ Everything a user, an operator or Grafana can see: tools, metrics, config keys, 
 
 ## Unreleased
 ### Changed
+- Screenshots of the dashboards Axiworker and Axiworker (other engines) retaken with the clean-room test after 0.8.0 (`grafana/library/screenshots/` and `screenshots/other-engines/`): they show the new panel "Prompts that did not fit the context". `screenshots/axiworker/` (real data) and `screenshots/every-request/` are as before.
 - `docs/grafana-com.md`: records the new revisions of 2026-12-12 (Axiworker 26189 revision 3, Axiworker other engines 26192 revision 2, both from the files of 0.8.0) and where the upload button is.
 
 ## 0.8.0 - 2026-12-12
