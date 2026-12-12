@@ -21,9 +21,9 @@ check() {
   fi
 }
 
-check 0 "human format" "feat(dispatcher): add the request log"
+check 0 "type, scope and subject" "feat(dispatcher): add the request log"
 check 0 "scope is optional" "docs: describe the audit log"
-check 0 "AI format" "🤖 chore(ci): pin the actions"
+check 0 "robot prefix is not refused" "🤖 chore(ci): pin the actions"
 check 0 "merge commit" "Merge pull request #12 from Axiumine/docs/x"
 check 0 "revert commit" 'Revert "feat: x"'
 check 1 "unknown type" "update: something"

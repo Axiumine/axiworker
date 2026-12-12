@@ -20,7 +20,7 @@ flowchart LR
 - Releases are tagged on `main` only.
 
 ## Working rules
-- Commit messages follow `.githooks/commit-msg` (enable with `git config core.hooksPath .githooks`): `<type>(<scope>): <subject>`, types feat|fix|chore|docs|refactor|ci, `🤖 ` prefix for assistant-written commits, 150 characters for the whole message, no co-author trailers and no `Claude` or `anthropic` in the text.
+- Commit messages follow `.githooks/commit-msg` (enable with `git config core.hooksPath .githooks`): `<type>(<scope>): <subject>`, types feat|fix|chore|docs|refactor|ci, 150 characters for the whole message, no co-author trailers and no `Claude` or `anthropic` in the text.
 - Work in a git worktree beside the clone (for example `../axiworker-worktrees/<branch-slug>`); the main working tree is read-only.
 - Merge through GitHub (merge commit) so the merge is signed; commits are signed with the configured SSH key.
 - Manage GitHub with `gh`, over HTTPS; never SSH.

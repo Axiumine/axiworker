@@ -18,7 +18,7 @@ flowchart LR
 - No secrets, no host names or IP addresses of real machines, no local paths and no personal data in files, commit messages or pull request text. Use `example.com`, `192.0.2.x` and `/opt/axiworker` in examples. The CI job "Private references scan" (`scripts/check_private_refs.py`) enforces this.
 
 ## Commit messages
-Enable the hook once per clone: `git config core.hooksPath .githooks`. It enforces `<type>(<scope>): <subject>` with the types `feat`, `fix`, `chore`, `docs`, `refactor`, `ci` (scope optional; commits written by an AI assistant start with `🤖 `), at most 150 characters for the whole message (subject and body together), and no AI attribution in the text (no co-author trailers, no co-author trailers and no `Claude` or `anthropic` in the text). Merge and revert commits skip the format check. Keep it terse: details belong in the pull request.
+Enable the hook once per clone: `git config core.hooksPath .githooks`. It enforces `<type>(<scope>): <subject>` with the types `feat`, `fix`, `chore`, `docs`, `refactor`, `ci` (scope optional), at most 150 characters for the whole message (subject and body together), and no AI attribution in the text (no co-author trailers, no co-author trailers and no `Claude` or `anthropic` in the text). Merge and revert commits skip the format check. Keep it terse: details belong in the pull request.
 
 ## Before you open a pull request
 Run the tests for the area you changed (the list is in `AGENTS.md`, section "Tests"):
