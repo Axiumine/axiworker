@@ -10,7 +10,7 @@ The three dashboards are published in the Grafana community library (https://gra
 
 | Dashboard | File to upload | Listing text | Screenshots |
 |---|---|---|---|
-| Axiworker (Prometheus) | `grafana/dashboards/library/axiworker.json` | `grafana/library/listing-axiworker.md` | `screenshots/axiworker/1.png` to `5.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/axiworker-top.png`, `axiworker-full.png`) |
+| Axiworker (Prometheus) | `grafana/dashboards/library/axiworker.json` | `grafana/library/listing-axiworker.md` | `screenshots/axiworker/1.png` to `6.png` (demo data: row-aligned crops of the clean-room image `grafana/library/screenshots/axiworker-full.png`) |
 | Axiworker: every request (PostgreSQL) | `grafana/dashboards/library/axiworker-requests.json` | `grafana/library/listing-axiworker-requests.md` | `screenshots/every-request/1.png` to `3.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/axiworker-requests-top.png`, `axiworker-requests-full.png`) |
 | Axiworker (other engines) (Prometheus) | `grafana/dashboards/library/axiworker-engine.json` | `grafana/library/listing-axiworker-engine.md` | `screenshots/other-engines/1.png` to `3.png` (demo data from the clean-room test, said so in the listing) |
 

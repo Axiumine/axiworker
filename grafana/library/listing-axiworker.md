@@ -1,7 +1,7 @@
 # Listing text: Axiworker (Prometheus)
 
 Files: `grafana/dashboards/library/axiworker.json` (Classic dashboard JSON with `__inputs` and `__requires`).
-Screenshots to upload, in this order (real data, 1920x1080, five minutes of gentle load from `dispatcher/tools/repo_audit_load.py`): `screenshots/axiworker/1.png` to `5.png` in the repository root.
+Screenshots to upload, in this order (demo data from the clean-room test, 1,600 pixels wide, retaken for 0.8.0): `screenshots/axiworker/1.png` to `6.png` in the repository root.
 
 ## Title
 
