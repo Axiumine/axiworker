@@ -384,17 +384,20 @@ def has_ram(runs):
 
 MEMORY_NOTE = ("\nRAM is the system memory the engine itself uses: the resident memory (`VmRSS`) of the engine process and its child processes, read from `/proc` after the warm-up request "
                "(\"not file cache\" is the part that is not backed by a file, `RssAnon`). Child processes that share pages (the workers of vLLM and SGLang) can count a shared page twice. "
-               "It is not the RAM of the machine, which is in the table at the top of a CPU chapter.\n")
+               "It is not the RAM of the machine, which is in the table at the top of a CPU chapter. File pages come and go, so a GPU run's RAM can move by a few hundred MiB between "
+               "two runs: read it as a size, not as the cost of one slot.\n")
 
 
-def memory_section(src, att, cpu):
+def memory_section(src, att, cpu, load=None):
     """The memory chapter of a result: the GPU memory (VRAM) and the system memory (RAM) of the engine, by slot count for llama.cpp and in one
     row for an attached engine. ``src`` is the memory report when there is one, else the yes/no report (the speed runs measure it too).
+    ``load`` is the yes/no report: an attached engine's VRAM is the highest value seen under its load, so it comes from there when it has one.
     Empty when nothing was measured and the engine runs on a GPU, "Not measured" for an attached engine without any number."""
     runs = src["runs"]
     if att:
         r = runs[0]
-        vram_v = r.get("vram_mib_peak") or r.get("vram_mib_after_warmup")
+        rl = (load or src)["runs"][0]
+        vram_v = rl.get("vram_mib_peak") or rl.get("vram_mib_after_warmup") or r.get("vram_mib_peak") or r.get("vram_mib_after_warmup")
         ram_v, anon_v = r.get("ram_mib_peak") or r.get("ram_mib_after_warmup"), r.get("ram_anon_mib_peak") or r.get("ram_anon_mib_after_warmup")
         if not (vram_v or ram_v) and cpu:
             return ""
@@ -407,7 +410,7 @@ def memory_section(src, att, cpu):
             if v:
                 head.append(name)
                 row.append("%s MiB" % format(v, ","))
-        how = "Measured with `nvidia-smi` for the engine's process (and its child processes), highest value seen during the test" + ("; RAM from `/proc`" if ram_v else "")
+        how = "Measured with `nvidia-smi` for the engine's process (and its child processes), highest value seen during the test" + ("; RAM from `/proc`" + (" in a separate run with one request" if load is not None and src is not load else "") if ram_v else "")
         out += "%s:\n\n| %s |\n|%s\n| %s |\n" % (how, " | ".join(head), "---|" * len(head), " | ".join(row))
         return out + (MEMORY_NOTE if ram_v else "")
     vrams, rams = vram_runs(src), (sorted(runs, key=lambda r: r["slots"]) if has_ram(runs) and all(r.get("slots") for r in runs) else [])
@@ -475,7 +478,7 @@ def chapter(slug, key, yes, summ, vram, quals=()):
         s += "\n### Long answers (summaries)\n\nRequests per second (higher is better):\n\n" + table(summ, "req_per_s", "rps")
         s += "\nAnswer tokens per second, all clients together:\n\n" + table(summ, "answer_tok_per_s_total", "tps")
         s += "\np95 latency, the slowest 5% of requests (lower is better):\n\n" + table(summ, "p95_s", "p95") + note
-    s += memory_section(vram or yes, att, cpu)
+    s += memory_section(vram or yes, att, cpu, yes)
     s += "".join(quality_section(g) for g in quals)
     s += "\n### Raw data\n\n"
     for kind, rep in (("yesno", yes), ("summary", summ), ("vram", vram)):

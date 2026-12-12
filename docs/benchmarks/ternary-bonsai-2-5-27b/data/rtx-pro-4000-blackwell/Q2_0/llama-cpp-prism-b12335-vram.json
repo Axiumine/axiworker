@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+    "gpu_memory": "24467 MiB",
+    "driver": "620.70.10",
+    "engine_version": "version: 0.7.0-dev (build 12335, commit 2a9effa08)"
+  },
+  "model": "Ternary-Bonsai-2.5-27B",
+  "quantization": "Q2_0",
+  "engine": "llama.cpp (PrismML build 12335)",
+  "mode": "summary",
+  "shared_prefix": false,
+  "runs": [
+    {
+      "slots": 1,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 8166,
+      "ram_mib_after_warmup": 1723,
+      "ram_anon_mib_after_warmup": 1055,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 8.0,
+        "req_per_s": 0.13,
+        "p50_s": 7.98,
+        "p95_s": 7.98,
+        "avg_prompt_tokens": 2551,
+        "avg_answer_tokens": 300,
+        "answer_tok_per_s_total": 38
+      },
+      "vram_mib_peak": 8176,
+      "ram_mib_peak": 2516,
+      "ram_anon_mib_peak": 1847
+    },
+    {
+      "slots": 2,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 8828,
+      "ram_mib_after_warmup": 1573,
+      "ram_anon_mib_after_warmup": 1062,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 7.5,
+        "req_per_s": 0.13,
+        "p50_s": 7.48,
+        "p95_s": 7.48,
+        "avg_prompt_tokens": 2551,
+        "avg_answer_tokens": 300,
+        "answer_tok_per_s_total": 40
+      },
+      "vram_mib_peak": 8828,
+      "ram_mib_peak": 2791,
+      "ram_anon_mib_peak": 2276
+    }
+  ],
+  "date": "2026-12-11",
+  "note": "Memory pass: one summary request for each slot count; VRAM from nvidia-smi and the RAM of the engine (resident memory of the engine process, from /proc) after the warm-up request and the highest value seen after the request; context 8,192 tokens per slot, all layers on the GPU"
+}

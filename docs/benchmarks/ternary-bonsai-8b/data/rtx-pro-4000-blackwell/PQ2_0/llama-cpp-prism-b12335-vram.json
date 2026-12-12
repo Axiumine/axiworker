@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+    "gpu_memory": "24467 MiB",
+    "driver": "620.70.10",
+    "engine_version": "version: 0.7.0-dev (build 12335, commit 2a9effa08)"
+  },
+  "model": "Ternary-Bonsai-8B",
+  "quantization": "PQ2_0",
+  "engine": "llama.cpp (PrismML build 12335)",
+  "mode": "summary",
+  "shared_prefix": false,
+  "runs": [
+    {
+      "slots": 1,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 3474,
+      "ram_mib_after_warmup": 766,
+      "ram_anon_mib_after_warmup": 305,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 2.1,
+        "req_per_s": 0.47,
+        "p50_s": 2.13,
+        "p95_s": 2.13,
+        "avg_prompt_tokens": 2406,
+        "avg_answer_tokens": 249,
+        "answer_tok_per_s_total": 117
+      },
+      "vram_mib_peak": 3476,
+      "ram_mib_peak": 1118,
+      "ram_anon_mib_peak": 657
+    },
+    {
+      "slots": 2,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 4626,
+      "ram_mib_after_warmup": 765,
+      "ram_anon_mib_after_warmup": 306,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 2.2,
+        "req_per_s": 0.45,
+        "p50_s": 2.22,
+        "p95_s": 2.22,
+        "avg_prompt_tokens": 2406,
+        "avg_answer_tokens": 249,
+        "answer_tok_per_s_total": 112
+      },
+      "vram_mib_peak": 4628,
+      "ram_mib_peak": 1118,
+      "ram_anon_mib_peak": 658
+    },
+    {
+      "slots": 3,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 5778,
+      "ram_mib_after_warmup": 768,
+      "ram_anon_mib_after_warmup": 306,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 2.2,
+        "req_per_s": 0.46,
+        "p50_s": 2.16,
+        "p95_s": 2.16,
+        "avg_prompt_tokens": 2406,
+        "avg_answer_tokens": 249,
+        "answer_tok_per_s_total": 115
+      },
+      "vram_mib_peak": 5780,
+      "ram_mib_peak": 1120,
+      "ram_anon_mib_peak": 659
+    },
+    {
+      "slots": 4,
+      "mode": "summary",
+      "shared_prefix": false,
+      "context_per_slot": 8192,
+      "vram_mib_after_warmup": 6930,
+      "ram_mib_after_warmup": 769,
+      "ram_anon_mib_after_warmup": 307,
+      "clients_1": {
+        "requests": 1,
+        "wall_s": 2.0,
+        "req_per_s": 0.5,
+        "p50_s": 2.01,
+        "p95_s": 2.01,
+        "avg_prompt_tokens": 2406,
+        "avg_answer_tokens": 249,
+        "answer_tok_per_s_total": 124
+      },
+      "vram_mib_peak": 6932,
+      "ram_mib_peak": 1121,
+      "ram_anon_mib_peak": 660
+    }
+  ],
+  "date": "2026-12-11",
+  "note": "Memory pass: one summary request for each slot count; VRAM from nvidia-smi and the RAM of the engine (resident memory of the engine process, from /proc) after the warm-up request and the highest value seen after the request; context 8,192 tokens per slot, all layers on the GPU"
+}
