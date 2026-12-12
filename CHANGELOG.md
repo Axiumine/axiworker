@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+### Added
+- Every HTTP 400 is now counted once by its cause. New: `dispatcher_upstream_errors_total{kind="bad_request"}` (the model answered 400 for a reason other than the context size) and `dispatcher_bad_requests_total` (the dispatcher refused a malformed request: request line, headers, body, `X-Priority`, `X-Deadline-S`, `X-Request-Id`); both are exported at 0 from the start. With `dispatcher_context_exceeded_total` they add up to `dispatcher_responses_total{code="400"}`. The dashboard shows them in "Upstream errors by kind" and "Rejected by reason"; no alert watches them (a few 400s are normal: the MCP client falls back to a simpler answer format when the model refuses the stricter one). Documented in `docs/alerts.md` and `dispatcher/README.md`.
 
 ## 0.7.0 - 2026-12-12
 ### Added

@@ -1498,7 +1498,7 @@
     "type": "prometheus",
     "uid": "axiworker-prometheus"
    },
-   "description": "Requests refused at the door: queue_full and class_limit (too many waiting, HTTP 429), client_limit (one session has too many waiting), key_limit (too many connections of one key), upstream_down (the model is down, HTTP 503).",
+   "description": "Requests refused at the door: queue_full and class_limit (too many waiting, HTTP 429), client_limit (one session has too many waiting), key_limit (too many connections of one key), upstream_down (the model is down, HTTP 503), bad_request (the request was malformed, HTTP 400: the dispatcher itself refused it). No alert watches this panel.",
    "gridPos": {
     "h": 8,
     "w": 8,
@@ -1514,6 +1514,15 @@
      "expr": "sum by (reason) (increase(dispatcher_requests_rejected_total{instance=~\"$instance\"}[$__rate_interval]))",
      "refId": "A",
      "legendFormat": "{{reason}}"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "axiworker-prometheus"
+     },
+     "expr": "sum(increase(dispatcher_bad_requests_total{instance=~\"$instance\"}[$__rate_interval]))",
+     "refId": "B",
+     "legendFormat": "bad_request"
     }
    ],
    "options": {
@@ -1555,7 +1564,7 @@
     "type": "prometheus",
     "uid": "axiworker-prometheus"
    },
-   "description": "Failures talking to the inference engine: connect (cannot connect), timeout, bad_response, auth (key refused), http_5xx (the model itself answered 5xx).",
+   "description": "Failures talking to the inference engine: connect (cannot connect), timeout, bad_response, auth (key refused), http_5xx (the model itself answered 5xx), bad_request (the model answered HTTP 400 for a reason other than the context size; those are in 'Prompts that did not fit the context'). No alert watches bad_request.",
    "gridPos": {
     "h": 8,
     "w": 8,

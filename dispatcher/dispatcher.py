@@ -229,10 +229,12 @@ class Dispatcher:
             m.touch("dispatcher_n_clamped_total", queue=name)
             m.touch("dispatcher_burst_continued_total", queue=name)
             m.touch("dispatcher_context_exceeded_total", queue=name)
+            m.touch("dispatcher_upstream_errors_total", queue=name, kind="bad_request")
             for counter in ("dispatcher_prompt_tokens_total", "dispatcher_prompt_cached_tokens_total", "dispatcher_completion_tokens_total",
                             "dispatcher_timings_missing_total"):
                 m.touch(counter, queue=name)
         m.touch("dispatcher_auth_failures_total")
+        m.touch("dispatcher_bad_requests_total")
         for r in ("accepted", "not_found"):
             m.touch("dispatcher_cancel_requests_total", result=r)
         for r in ("idle_limit", "connection_limit"):
@@ -346,6 +348,8 @@ class Dispatcher:
                 req = await conn.read_request(lambda m, p, h: self._precheck(conn, m, p, h))
             except HttpError as e:
                 conn.close_after = True
+                if e.status == 400:
+                    self.metrics.inc("dispatcher_bad_requests_total")
                 await conn.send_error(e.status, e.message, e.headers, e.etype, keep_alive=False)
                 return
             if req is None:
@@ -357,6 +361,8 @@ class Dispatcher:
             except HttpError as e:
                 if e.close:
                     conn.close_after = True
+                if e.status == 400:
+                    self.metrics.inc("dispatcher_bad_requests_total")
                 await conn.send_error(e.status, e.message, e.headers, e.etype)
             except (ClientGone, ConnectionError, OSError, asyncio.CancelledError):
                 raise
@@ -818,8 +824,11 @@ class Dispatcher:
                 return "upstream_error"
             if status >= 500:
                 self.metrics.inc("dispatcher_upstream_errors_total", queue=q.name, kind="http_5xx")
-            elif status == 400 and CONTEXT_EXCEEDED.search(data):
-                self.metrics.inc("dispatcher_context_exceeded_total", queue=q.name)       # only a count: the body is relayed as it is and never kept
+            elif status == 400:                                 # every 400 of the model is counted once: the context size, or any other reason
+                if CONTEXT_EXCEEDED.search(data):
+                    self.metrics.inc("dispatcher_context_exceeded_total", queue=q.name)   # only a count: the body is relayed as it is and never kept
+                else:
+                    self.metrics.inc("dispatcher_upstream_errors_total", queue=q.name, kind="bad_request")
             if not (retry and re.fullmatch(r"[0-9]{1,6}", retry)):
                 retry = "5" if status in (429, 503) else None
             if retry:
