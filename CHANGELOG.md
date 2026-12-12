@@ -9,6 +9,7 @@ Everything a user, an operator or Grafana can see: tools, metrics, config keys, 
 
 ## Unreleased
 ### Changed
+- `docs/grafana-com.md`: how the edit page and the revision upload really work (two Submit buttons, the Upload revision button on the public page of the listing, the one-hour logo cache).
 - Screenshots of the dashboard Axiworker (`screenshots/axiworker/`, the pictures of the grafana.com listing and of the top of the README) are now demo data from the clean-room test, six row-aligned crops (queue, load, problems, model, GPU and health, speed per request) that show the panels added in 0.7.0 and 0.8.0; before there were five pictures of a real worker. `screenshots/every-request/` stays real. The READMEs and the listing text say which is which.
 - Screenshots of the dashboards Axiworker and Axiworker (other engines) retaken with the clean-room test after 0.8.0 (`grafana/library/screenshots/` and `screenshots/other-engines/`): they show the new panel "Prompts that did not fit the context". `screenshots/axiworker/` (real data) and `screenshots/every-request/` are as before.
 - `docs/grafana-com.md`: records the new revisions of 2026-12-12 (Axiworker 26189 revision 3, Axiworker other engines 26192 revision 2, both from the files of 0.8.0) and where the upload button is.
