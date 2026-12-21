@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Axiworker pre-push hook: the private-reference check on the tracked files and on the messages of the commits
+# being pushed. This repository is public, so a host name, an address or a path of a real machine must never leave
+# the clone. It takes about a second. The tests, the rules and the dashboards are not checked here: the full CI
+# runs when a release tag is pushed, so run the tests of your area before you open a pull request.
+# Enable it once per clone:  git config core.hooksPath .githooks
+#
+# git passes the remote name and URL as $1 and $2 and feeds one line per ref on stdin:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# Fail closed: no python3 means no push. No SKIP_* variable; --no-verify is for owner emergencies only.
+
+set -euo pipefail
+
+ZERO='0000000000000000000000000000000000000000'
+ZERO256='0000000000000000000000000000000000000000000000000000000000000000'
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+block() {
+  {
+    echo
+    echo "pre-push: BLOCKED - $1"
+    echo
+  } >&2
+  exit 1
+}
+
+command -v python3 > /dev/null 2>&1 || block "python3 not found in PATH, so the private-reference check cannot run."
+[ -f scripts/check_private_refs.py ] || block "scripts/check_private_refs.py is missing from this checkout."
+
+ranges=()
+while read -r _lref lsha _rref rsha; do
+  [ -n "${lsha:-}" ] || continue
+  # Branch or tag deletion: nothing is pushed.
+  if [ "$lsha" = "$ZERO" ] || [ "$lsha" = "$ZERO256" ]; then
+    continue
+  fi
+  if [ "${rsha:-$ZERO}" = "$ZERO" ] || [ "${rsha:-$ZERO}" = "$ZERO256" ]; then
+    # A new ref on the remote: the commits since it left origin/main, else the newest commit only.
+    base="$(git merge-base origin/main "$lsha" 2> /dev/null || true)"
+    if [ -n "$base" ]; then ranges+=("$base..$lsha"); else ranges+=("$lsha^!"); fi
+  elif git cat-file -e "${rsha}^{commit}" 2> /dev/null; then
+    ranges+=("$rsha..$lsha")
+  else
+    # The remote tip is not known here (a force push over a commit never fetched): the newest commit only.
+    ranges+=("$lsha^!")
+  fi
+done
+
+if [ "${#ranges[@]}" -eq 0 ]; then
+  echo "pre-push: nothing pushed, nothing to check."
+  exit 0
+fi
+
+echo "pre-push: private-reference check on the tracked files..."
+python3 -I scripts/check_private_refs.py || block "private references in the tracked files (see above). Remove them, then push again."
+
+for range in "${ranges[@]}"; do
+  echo "pre-push: private-reference check on the commit messages of $range..."
+  python3 -I scripts/check_private_refs.py --commits "$range" || block "private references in a commit message of $range (see above). Rewrite the message, then push again."
+done
+
+echo "pre-push: clean. Pushing."

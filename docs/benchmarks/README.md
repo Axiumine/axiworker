@@ -73,6 +73,8 @@ Dataset v2, GPU:
 | Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 20.4% ±0.0 | 97.9% ±2.1 | 0.0% ±0.0 | 0.0% ±0.0 | n/a | 0.0% ±0.0 | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
 | Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335), reasoning off | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 88.7% ±0.0 | 78.7% ±0.0 | 84.1% ±0.0 | 85.7% ±0.0 | 3.0% ±0.0 | 88.0% ±0.6 | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335-reasoning-off) |
 | Ternary-Bonsai-8B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v2 (mean of 2 runs) | 75.6% ±0.0 | 74.6% ±0.0 | 83.4% ±0.1 | 80.5% ±0.0 | 1.3% ±0.0 | 58.2% ±0.0 | [page](ternary-bonsai-8b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| ZAYA1.5-8B-Diffusion | BF16 | vLLM | NVIDIA RTX PRO 4000 Blackwell | v2 | 77.4% | 64.0% | 46.4% | 83.5% | 7.6% | 97.5% | [page](zaya1-5-8b-diffusion/rtx-pro-4000-blackwell.md#bf16-vllm) |
+| ZAYA1.5-8B-Diffusion | FP8 | vLLM | NVIDIA RTX PRO 4000 Blackwell | v2 | 85.1% | 60.2% | 41.2% | 81.4% | 8.8% | 93.7% | [page](zaya1-5-8b-diffusion/rtx-pro-4000-blackwell.md#fp8-vllm) |
 
 Dataset v2, CPU:
 
@@ -94,6 +96,9 @@ Dataset v1, GPU:
 | Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v1 | 34.0% | 100.0% | 0.0% | 0.0% | n/a | 0.0% | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
 | Ternary-Bonsai-2-9B | PQ2_0 | llama.cpp (PrismML build 12335), reasoning off | NVIDIA RTX PRO 4000 Blackwell | v1 | 85.1% | 87.0% | 80.0% | 87.8% | 3.5% | 100.0% | [page](ternary-bonsai-2-9b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335-reasoning-off) |
 | Ternary-Bonsai-8B | PQ2_0 | llama.cpp (PrismML build 12335) | NVIDIA RTX PRO 4000 Blackwell | v1 | 76.6% | 100.0% | 75.0% | 91.9% | 3.2% | 95.0% | [page](ternary-bonsai-8b/rtx-pro-4000-blackwell.md#pq2_0-llamacpp-prismml-build-12335) |
+| ZAYA1.5-8B-Diffusion | BF16 | vLLM | NVIDIA RTX PRO 4000 Blackwell | v1 | 66.0% | 73.7% | 42.5% | 89.2% | 5.2% | 100.0% | [page](zaya1-5-8b-diffusion/rtx-pro-4000-blackwell.md#bf16-vllm) |
+| ZAYA1.5-8B-Diffusion | BF16 | vLLM (no drafter) | NVIDIA RTX PRO 4000 Blackwell | v1 | 68.1% | 72.5% | 45.0% | 90.5% | 9.4% | 100.0% | [page](zaya1-5-8b-diffusion/rtx-pro-4000-blackwell.md#bf16-vllm-no-drafter) |
+| ZAYA1.5-8B-Diffusion | FP8 | vLLM | NVIDIA RTX PRO 4000 Blackwell | v1 | 76.6% | 67.4% | 47.5% | 91.9% | 10.1% | 100.0% | [page](zaya1-5-8b-diffusion/rtx-pro-4000-blackwell.md#fp8-vllm) |
 
 Dataset v1, CPU:
 
@@ -145,7 +150,7 @@ You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script star
 
 These are the rules; a pull request that follows them is merged quickly.
 
-1. Branch from `dev` (never from `main` or `staging`), one result set per pull request.
+1. Branch from `main`, one result set per pull request.
 2. Put the files, exactly as the script wrote them, here (folder names are lower case; use an existing model or GPU folder when there is one, else make a new one):
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-yesno.json`
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-summary.json`
@@ -155,7 +160,7 @@ These are the rules; a pull request that follows them is merged quickly.
    For example `docs/benchmarks/bonsai-8b/data/rtx-4090/Q1_0/llama-cpp-yesno.json`. `<engine>` is the engine as a file name (`llama-cpp`, `vllm`, `sglang`); add the build when two builds of an engine are compared (`llama-cpp-prism-b12335`).
 3. Run `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md` and commit what it rewrites (the GPU page, the model page, the two tables). Check it with `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md --check` and `python3 -I -m unittest discover -s dispatcher/tests -p test_bench_page.py`; CI runs them again.
 4. Add one line to "Benchmark credits" in the top README: your GitHub name (or "anonymous"), the GPU, the model, the quantization and the engine. Contributors of accepted results are named there and nowhere else; say "anonymous" to stay out of the list.
-5. Commit with a signed commit and a message like `docs(benchmarks): <model> on <GPU>` (150 characters at most, see CONTRIBUTING.md). Open the pull request into `dev`.
+5. Commit with a signed commit and a message like `docs(benchmarks): <model> on <GPU>` (150 characters at most, see CONTRIBUTING.md). Open the pull request into `main`.
 6. Check the files for anything private before you push: the JSON holds the GPU name and memory, the driver, the engine version line, the model name, the quantization and the numbers, and no host name, user name or path. The CI job "Private references scan" fails the pull request otherwise.
 
 **Thanks.** We read every result; the ones that pass the checks go into the tables and your name into the credits. A result that is clearly different from the others for the same setup is not rejected: we ask you to run it again, and if it repeats, it stays (that is how we learn about a driver or an engine version that matters).

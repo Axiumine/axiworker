@@ -27,7 +27,7 @@ git clone https://github.com/Axiumine/axiworker
 cd axiworker
 ```
 
-Use the `main` branch (or a `vX.Y.Z` tag) for a released version; `dev` is where the next version is built.
+Use a `vX.Y.Z` tag for a released version; the `main` branch is where the next version is built.
 
 ## 2. Build llama.cpp with CUDA
 

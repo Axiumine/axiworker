@@ -4,11 +4,13 @@
 
 **Other engines, published 2026-12-10:** [Axiworker (other engines), ID 26192](https://grafana.com/grafana/dashboards/26192). The first two listings got revision 2 on 2026-12-10 (new uids after the rename).
 
+**New revisions, 2026-12-12 (release 0.8.0):** [Axiworker, ID 26189](https://grafana.com/grafana/dashboards/26189) got revision 3 (the panel "Prompts that did not fit the context", the series `bad_request` in "Upstream errors by kind" and "Rejected by reason") and [Axiworker (other engines), ID 26192](https://grafana.com/grafana/dashboards/26192) got revision 2 (the same two series). Both were uploaded with the **Upload revision** button on the public page of the listing, which only the owner of the listing sees; the files are the `grafana/dashboards/library/` files of the tag `v0.8.0`. "Axiworker: every request" did not change.
+
 The three dashboards are published in the Grafana community library (https://grafana.com/grafana/dashboards/) from the files below. This page is the checklist for the person who uploads them, how the files were tested, and what is known about uploading by API.
 
 | Dashboard | File to upload | Listing text | Screenshots |
 |---|---|---|---|
-| Axiworker (Prometheus) | `grafana/dashboards/library/axiworker.json` | `grafana/library/listing-axiworker.md` | `screenshots/axiworker/1.png` to `5.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/axiworker-top.png`, `axiworker-full.png`) |
+| Axiworker (Prometheus) | `grafana/dashboards/library/axiworker.json` | `grafana/library/listing-axiworker.md` | `screenshots/axiworker/1.png` to `6.png` (demo data: row-aligned crops of the clean-room image `grafana/library/screenshots/axiworker-full.png`) |
 | Axiworker: every request (PostgreSQL) | `grafana/dashboards/library/axiworker-requests.json` | `grafana/library/listing-axiworker-requests.md` | `screenshots/every-request/1.png` to `3.png` (real data; the synthetic clean-room images are `grafana/library/screenshots/axiworker-requests-top.png`, `axiworker-requests-full.png`) |
 | Axiworker (other engines) (Prometheus) | `grafana/dashboards/library/axiworker-engine.json` | `grafana/library/listing-axiworker-engine.md` | `screenshots/other-engines/1.png` to `3.png` (demo data from the clean-room test, said so in the listing) |
 
@@ -32,11 +34,13 @@ Grafana Labs documents publishing as a web-form task only (Grafana documentation
 
 Grafana's documentation only says that after publishing the button becomes **Submit** and saves metadata changes (screenshots, logo, README). Use it for later text changes.
 
+**Edit page, as found on 2026-12-12** (`https://grafana.com/orgs/axiumine/dashboards/<ID>/edit`): the page has two **Submit** buttons. Choosing a logo or screenshots is not enough, nothing is stored until you submit; the first **Submit** (top) saved the logo, and the one with the small icon saved the screenshots. Click both, then check with `https://grafana.com/api/dashboards/<ID>` (`hasLogo`, and the `screenshots` list with their dates). The logo is cached for an hour (`cache-control: public, max-age=3600`), so the cards can show the old picture until then. To replace screenshots, remove the old thumbnails first, then select the new files in order.
+
 ## New revision per release
 
 1. Regenerate both library files from the tagged commit and commit them (the CI job "Dashboards regenerate clean" requires that the committed files are what the generators write).
 2. Run the checks below (`validate_dashboards.py --sql`, then the clean-room test) and refresh the screenshots if panels changed.
-3. Upload the new JSON as a new revision of the existing listing: open the listing in **My dashboards** and use the upload action the page offers for a new revision. Grafana's documentation does not describe this step, so check what the page shows and correct this paragraph if it differs. Put the version of the Axiworker release in the revision note.
+3. Upload the new JSON as a new revision of the existing listing: open the **public page of the listing** (`https://grafana.com/grafana/dashboards/<ID>`), which shows an **Upload revision** button to the owner of the listing only; choose the file and click **Upload new revision** (done on 2026-12-12 for 0.8.0). Put the version of the Axiworker release in the revision note.
 
 ## Is there an upload API?
 

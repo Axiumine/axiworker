@@ -1,5 +1,8 @@
 name: Publish npm package
 
+# Order of a release: merge into main, push the tag vX.Y.Z (this starts ci.yml and codeql.yml), wait until both are green,
+# then publish the GitHub release. The job `gate` refuses to go on without a green run of each for the tagged commit.
+#
 # Publishes mcp/ as the npm package "@axiumine/axiworker" when a GitHub release is published (releases are tagged on main only).
 # The workflow only STAGES the version (npm stage publish): the owner approves it with 2FA (npm stage approve) and only then it goes public.
 # Needs the secret NPM_TOKEN (a stage-only npm token is enough; it cannot publish by itself). The tag must be v<version of mcp/package.json>.
@@ -11,8 +14,41 @@ permissions:
   contents: read
 
 jobs:
+  gate:
+    name: The CI of the tag is green
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      # Runs of any other event do not count: a run on a branch or by hand is not the CI of the tag.
+      - name: Require a green run of the tag for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if ! [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '${TAG}' is not of the form vX.Y.Z"
+            exit 1
+          fi
+          missing=""
+          for workflow in ci.yml codeql.yml; do
+            green="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?event=push&head_sha=${GITHUB_SHA}&per_page=50" \
+              --jq "[.workflow_runs[] | select(.conclusion == \"success\" and .head_branch == \"${TAG}\")] | length")"
+            if [ "${green}" -lt 1 ]; then
+              missing="${missing} ${workflow}"
+            fi
+          done
+          if [ -n "${missing}" ]; then
+            echo "::error::No green run of the tag ${TAG} on ${GITHUB_SHA} for:${missing}. Push the tag, wait for the runs to pass (re-run a red one), then run this workflow again."
+            exit 1
+          fi
+
   publish:
     name: Publish to npm
+    needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

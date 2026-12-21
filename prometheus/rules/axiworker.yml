@@ -67,17 +67,20 @@ groups:
           severity: warning
         annotations:
           summary: "axiworker.prom was last written {{ $value | humanizeDuration }} ago: the exporter stopped (journalctl -u axiworker-metrics on {{ $labels.instance }}), the dashboard and the other Axiworker alerts are blind"
-      # Rule of the project: the model always runs on the GPU (decode on the CPU is about 41 tok/s, the GPU 150+).
+      # Rule of the project: the model always runs on the GPU. The threshold depends on the model: set it to about 40% of the speed it
+      # normally decodes at. Measured on the reference GPU: Bonsai-8B 150+ tok/s on the GPU and 41 on the CPU; Ternary-Bonsai-2.5-27B (the live
+      # model) 55 to 67 tok/s over 15 minutes (median 66, lowest 26, 2026-12-09 to 2026-12-12), so 25 here. A 27B on the CPU is far below that.
+      # With the 8B model set 80 again.
       # Speed over the last 15 minutes = generated tokens / seconds spent generating. The llama.cpp gauge
       # predicted_tokens_seconds is NOT used: llama.cpp resets it at every /metrics read, so it is 0 whenever nothing was
       # decoded since the previous scrape, and sparse traffic would keep it below the threshold.
       - alert: AxiworkerSlowDecode
         expr: |
           sum(rate(axiworker_llamacpp_tokens_predicted_total[15m]))
-            / sum(rate(axiworker_llamacpp_tokens_predicted_seconds_total[15m])) < 80
+            / sum(rate(axiworker_llamacpp_tokens_predicted_seconds_total[15m])) < 25
           and sum(rate(axiworker_llamacpp_tokens_predicted_total[15m])) > 0
         for: 15m
         labels:
           severity: warning
         annotations:
-          summary: "The Axiworker decodes only {{ $value | humanize }} tokens/s (the GPU does 150+, the CPU about 41): the model may have fallen back to the CPU, check nvidia-smi and journalctl -u axiworker-llm"
+          summary: "The Axiworker decodes only {{ $value | humanize }} tokens/s (this model does about 60 on the GPU): the model may have fallen back to the CPU, check nvidia-smi and journalctl -u axiworker-llm"

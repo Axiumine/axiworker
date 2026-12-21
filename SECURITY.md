@@ -11,7 +11,7 @@ You will get a first answer within 14 days, and bug reports and enhancement requ
 
 ## Supported versions
 
-Until the first release, only the `dev` branch is supported. After that, the latest release.
+Until the first release, only the `main` branch is supported. After that, the latest release.
 
 ## Scope and design notes
 

@@ -6,19 +6,18 @@ Thank you for helping. This page is the short version; `AGENTS.md` has the full 
 
 ```mermaid
 flowchart LR
-    F["feature branch<br/>from dev"] -->|"pull request,<br/>12 required checks, signed commits"| DEV["dev"]
-    DEV -->|"promotion PR<br/>(owner says when)"| ST["staging<br/>tested on its own instance"]
-    ST -->|"promotion PR"| MAIN["main<br/>the live setup runs it"]
-    MAIN -->|"tag vX.Y.Z"| REL["release"]
+    F["feature branch<br/>from main"] -->|"pull request,<br/>signed commits, no CI"| MAIN["main<br/>the live setup runs it"]
+    MAIN -->|"tag vX.Y.Z"| CI["full CI on the tag"]
+    CI -->|"green"| REL["release, npm"]
 ```
 
-- Every change is a pull request into `dev`. `staging` and `main` change only by promotion pull requests opened by the maintainer.
-- Branch from `dev`. One topic per pull request. Commits are signed; merge commits are used.
+- Every change is a pull request into `main`, the only long-lived branch. Nobody pushes to it directly.
+- Branch from `main`. One topic per pull request. Commits are signed; merge commits are used.
 - Report security problems privately (see [SECURITY.md](SECURITY.md)), never in a public issue.
-- No secrets, no host names or IP addresses of real machines, no local paths and no personal data in files, commit messages or pull request text. Use `example.com`, `192.0.2.x` and `/opt/axiworker` in examples. The CI job "Private references scan" (`scripts/check_private_refs.py`) enforces this.
+- No secrets, no host names or IP addresses of real machines, no local paths and no personal data in files, commit messages or pull request text. Use `example.com`, `192.0.2.x` and `/opt/axiworker` in examples. The `pre-push` hook and the CI job "Private references scan" (`scripts/check_private_refs.py`) enforce this.
 
 ## Commit messages
-Enable the hook once per clone: `git config core.hooksPath .githooks`. It enforces `<type>(<scope>): <subject>` with the types `feat`, `fix`, `chore`, `docs`, `refactor`, `ci` (scope optional; commits written by an AI assistant start with `🤖 `), at most 150 characters for the whole message (subject and body together), and no AI attribution in the text (no co-author trailers, no co-author trailers and no `Claude` or `anthropic` in the text). Merge and revert commits skip the format check. Keep it terse: details belong in the pull request.
+Enable the hooks once per clone: `git config core.hooksPath .githooks`. The `pre-push` hook runs the private-reference check on the tracked files and on the messages of the commits you push (about a second). The `commit-msg` hook enforces `<type>(<scope>): <subject>` with the types `feat`, `fix`, `chore`, `docs`, `refactor`, `ci` (scope optional), at most 150 characters for the whole message (subject and body together), and no AI attribution in the text (no co-author trailers, no co-author trailers and no `Claude` or `anthropic` in the text). Merge and revert commits skip the format check. Keep it terse: details belong in the pull request.
 
 ## Before you open a pull request
 Run the tests for the area you changed (the list is in `AGENTS.md`, section "Tests"):
@@ -34,7 +33,7 @@ Run the tests for the area you changed (the list is in `AGENTS.md`, section "Tes
 | Scripts | `python3 -I -m unittest discover -s scripts/tests` |
 | Shell | `shellcheck` on every `*.sh` |
 
-A pull request that changes only Markdown files (outside `mcp/`, which is the npm package) skips the heavy CI jobs; the job "Changed files" decides, with `scripts/changed_files.py`. "Private references scan" and the check of the generated benchmark pages always run. Any other file in the change, even one, runs the full pipeline.
+A pull request runs no CI. The full pipeline (tests of every area, rules, dashboards, shellcheck, the private-reference scan, CodeQL) runs when the maintainer pushes a release tag, and the npm release waits for it; so run the tests for your area before you open the pull request.
 
 A change that adds or changes behaviour needs a test, and a line in `CHANGELOG.md` when a user, an operator or Grafana can see it.
 

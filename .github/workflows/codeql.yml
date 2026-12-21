@@ -1,19 +1,21 @@
 name: CodeQL
 
+# A pull request runs no analysis: it runs when the maintainer pushes a release tag vX.Y.Z (publish-npm.yml refuses to
+# publish without a green run of it for the tagged commit), every Monday, and on a manual dispatch.
 on:
   push:
-    branches: [dev, staging, main]
-  pull_request:
-    branches: [dev, staging, main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   schedule:
     - cron: "23 4 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  # Documentation-only pull requests skip the analysis (see the header of ci.yml). The matrix job still runs, so
-  # that "Analyze (python)" and the others report a result; only its steps are skipped.
+  # Only a pull request can skip the analysis for a documentation-only change (see the header of ci.yml), and no
+  # workflow has that trigger now. The matrix job still runs, so that "Analyze (python)" and the others report a
+  # result; only its steps would be skipped.
   changes:
     name: Changed files (CodeQL)
     runs-on: ubuntu-latest
