@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="axiworker-logo-title">
+  <title id="axiworker-logo-title">Axiworker</title>
+  <rect width="512" height="512" rx="80" fill="#2563eb"/>
+  <path fill="#ffffff" d="M112 404 256 108 400 404H344L256 223 168 404Z"/>
+  <rect x="232" y="316" width="48" height="48" fill="#ffffff"/>
+</svg>

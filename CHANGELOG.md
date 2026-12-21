@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Everything a user, an operator or Grafana can see: tools, metrics, config keys, tables, units, dashboards.
 
 ## Unreleased
+### Added
+- Logo: a square mark in the project blue `#2563eb`, `docs/logo/axiworker.svg` and a 512-pixel `docs/logo/axiworker.png`; the README shows it at the top.
+
+### Changed
+- `docs/benchmarks/zaya1-5-8b-diffusion/`: quality scores of ZAYA1.5-8B-Diffusion on vLLM (BF16 and FP8 with the diffusion drafter, BF16 without it; datasets v1 and v2). It is not a worker candidate: it answers `unsure` on 13 to 50% of the checklist items and 32 to 52% of the classify items, with or without the drafter. The index tables of `docs/benchmarks/README.md` list the new rows.
+- `docs/grafana-com.md`: how the edit page and the revision upload really work (two Submit buttons, the Upload revision button on the public page of the listing, the one-hour logo cache).
+- Screenshots of the dashboard Axiworker (`screenshots/axiworker/`, the pictures of the grafana.com listing and of the top of the README) are now demo data from the clean-room test, six row-aligned crops (queue, load, problems, model, GPU and health, speed per request) that show the panels added in 0.7.0 and 0.8.0; before there were five pictures of a real worker. `screenshots/every-request/` stays real. The READMEs and the listing text say which is which.
+- `.githooks/commit-msg`: one commit message format, `<type>(<scope>): <subject>`. The `🤖 ` prefix for commits written by an assistant is no longer a rule; the hook does not refuse a message that has it. `AGENTS.md` and `CONTRIBUTING.md` no longer mention it.
+- Screenshots of the dashboards Axiworker and Axiworker (other engines) retaken with the clean-room test after 0.8.0 (`grafana/library/screenshots/` and `screenshots/other-engines/`): they show the new panel "Prompts that did not fit the context". `screenshots/axiworker/` (real data) and `screenshots/every-request/` are as before.
+- `docs/grafana-com.md`: records the new revisions of 2026-12-12 (Axiworker 26189 revision 3, Axiworker other engines 26192 revision 2, both from the files of 0.8.0) and where the upload button is.
+
+### Fixed
+- Alert `AxiworkerSlowDecode`: the threshold was 80 tokens/s, set for Bonsai-8B (150+ on the GPU), and it fired on the live Ternary-Bonsai-2.5-27B, which decodes 55 to 67 tok/s on the GPU (median 66 over three days). It is now 25, with the reasoning in the rule file and in `docs/alerts.md` (use 80 again with the 8B model). Tests: 15 tok/s fires, 60 tok/s and 150 tok/s do not.
 
 ## 0.8.0 - 2026-12-12
 ### Added
