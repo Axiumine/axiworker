@@ -226,7 +226,7 @@ The audit log behind the second dashboard is described end to end in [docs/audit
 
 ## Development
 
-All work lands on `main` by pull request; nobody pushes to it directly. Tests, branch flow and the invariants that must not break (the dispatcher keeps as many requests in the model as it has slots, the model stays on the GPU, metadata only in logs and rows, secrets never printed) are in [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+All work lands on `main` by pull request, which runs no CI; nobody pushes to it directly, and the full CI runs on the release tag. Tests, branch flow and the invariants that must not break (the dispatcher keeps as many requests in the model as it has slots, the model stays on the GPU, metadata only in logs and rows, secrets never printed) are in [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Security
 
