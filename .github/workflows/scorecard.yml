@@ -1,11 +1,10 @@
 name: Scorecard
 
+# No push trigger: Scorecard runs weekly and when a branch protection rule changes, so a merge into main waits for nothing.
 on:
   branch_protection_rule:
   schedule:
     - cron: "41 5 * * 2"
-  push:
-    branches: [main]
 
 permissions: read-all
 
