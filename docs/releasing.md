@@ -22,8 +22,8 @@ npx @axiumine/axiworker status          # or run it without installing
 
 ### Every release
 
-1. On `dev`: raise `version` in `mcp/package.json` and the `VERSION` constant in `mcp/axiworker-cli.cjs` (a test checks that they agree), and move the `CHANGELOG.md` entries under the new version.
-2. Promote `dev` to `staging`, test it, promote `staging` to `main` (pull requests, see `CONTRIBUTING.md`).
+1. In a pull request into `main`: raise `version` in `mcp/package.json` and the `VERSION` constant in `mcp/axiworker-cli.cjs` (a test checks that they agree), and move the `CHANGELOG.md` entries under the new version.
+2. Test that branch on a separate instance, then merge the pull request (see `CONTRIBUTING.md`) and wait for the checks of `main` to pass.
 3. Create the GitHub release with the tag `v<version>` on `main`. The workflow `.github/workflows/publish-npm.yml` checks that the tag equals the package version, runs the tests, and stages the version with provenance (the npm page then shows the commit and workflow that built it). Nothing is public yet.
 4. Approve it as the maintainer: `npm stage list @axiumine/axiworker`, `npm stage download <stage-id>` to inspect, then `npm stage approve <stage-id>` (2FA). Needs npm 12 or newer.
 5. Check `npm view @axiumine/axiworker version` and try `npx @axiumine/axiworker --version`.

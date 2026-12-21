@@ -17,9 +17,9 @@ Status words: **Met** = evidence exists in the repository today; **Todo** = need
 | Criterion | Answer | Evidence |
 |---|---|---|
 | Public version-controlled repository (git, GitHub) | Met | https://github.com/Axiumine/axiworker |
-| Unique version number per release (SemVer) | Todo | first tag `v0.1.0` on `main` after the first promotion |
+| Unique version number per release (SemVer) | Todo | first tag `v0.1.0` on `main` |
 | Release notes that list fixes and CVEs | Todo | `CHANGELOG.md` has an "Unreleased" section; a release entry is written at tagging |
-| Interim versions (not only releases) are public | Met | `dev` and `staging` branches are public |
+| Interim versions (not only releases) are public | Met | the `main` branch and the pull request branches are public |
 
 ## Reporting
 | Criterion | Answer | Evidence |
@@ -45,10 +45,10 @@ Status words: **Met** = evidence exists in the repository today; **Todo** = need
 ## Analysis
 | Criterion | Answer | Evidence |
 |---|---|---|
-| Static code analysis on every change | Met | CodeQL (python, javascript-typescript, actions) required on `dev`, `staging`, `main` |
+| Static code analysis on every change | Met | CodeQL (python, javascript-typescript, actions) required on `main` |
 | Fix medium+ analysis findings | Met | rulesets block high-severity code scanning alerts |
 | Dynamic analysis | Not required at passing level (suggested) | the dispatcher tests run the real process; the CI job starts a throwaway PostgreSQL |
 
 ## Notes for the submitter
-- Answer "Met" only after the evidence file is on `main` (promotion pending); "Todo" rows turn into "Met" with the first release.
+- Answer "Met" only after the evidence file is on `main`; "Todo" rows turn into "Met" with the first release.
 - The badge is in `README.md`.

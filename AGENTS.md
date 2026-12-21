@@ -7,16 +7,13 @@ A local small-LLM worker for coding agents: MCP client (`mcp/`), queue (`dispatc
 
 ```mermaid
 flowchart LR
-    F["feature branch<br/>from dev"] -->|"pull request,<br/>12 required checks, signed commits"| DEV["dev"]
-    DEV -->|"promotion PR<br/>(owner says when)"| ST["staging<br/>tested on its own instance"]
-    ST -->|"promotion PR"| MAIN["main<br/>the live setup runs it"]
+    F["feature branch<br/>from main"] -->|"pull request,<br/>12 required checks, signed commits"| MAIN["main<br/>the live setup runs it"]
     MAIN -->|"tag vX.Y.Z"| REL["release"]
 ```
 
-- Start every branch from `dev`, and open every PR into `dev`.
-- `staging` and `main` change only through the promotion PRs `dev -> staging` and `staging -> main`, opened when the owner says so. No agent promotes on its own.
-- Never open a feature PR into `staging` or `main`.
-- The live setup runs `main`; `staging` is tested on its own instance before it is promoted.
+- `main` is the only long-lived branch. Start every branch from `main`, and open every PR into `main`.
+- `main` changes only through a pull request. Never push to it directly. There is no `dev` or `staging` branch: do not create one.
+- The live setup runs `main`: test a change that can affect the running service on a separate instance, from its branch, before it is merged.
 - Releases are tagged on `main` only.
 
 ## Working rules

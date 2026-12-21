@@ -411,7 +411,7 @@ def collect_targets(paths: list[str], cwd: str) -> list[tuple[str, str]]:
 def run(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="check_private_refs.py", description="Fail on private references in files and commit messages.")
     ap.add_argument("paths", nargs="*", help="files or directories to scan (default: every tracked file)")
-    ap.add_argument("--commits", metavar="RANGE", help="scan the messages of this git revision range, for example origin/dev..HEAD")
+    ap.add_argument("--commits", metavar="RANGE", help="scan the messages of this git revision range, for example origin/main..HEAD")
     ap.add_argument("--denylist", metavar="FILE", help="denylist file (default: the untracked .git/info/denylist of the repository)")
     args = ap.parse_args(argv)
     cwd = os.getcwd()

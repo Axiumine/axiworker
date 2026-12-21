@@ -6,14 +6,12 @@ Thank you for helping. This page is the short version; `AGENTS.md` has the full 
 
 ```mermaid
 flowchart LR
-    F["feature branch<br/>from dev"] -->|"pull request,<br/>12 required checks, signed commits"| DEV["dev"]
-    DEV -->|"promotion PR<br/>(owner says when)"| ST["staging<br/>tested on its own instance"]
-    ST -->|"promotion PR"| MAIN["main<br/>the live setup runs it"]
+    F["feature branch<br/>from main"] -->|"pull request,<br/>12 required checks, signed commits"| MAIN["main<br/>the live setup runs it"]
     MAIN -->|"tag vX.Y.Z"| REL["release"]
 ```
 
-- Every change is a pull request into `dev`. `staging` and `main` change only by promotion pull requests opened by the maintainer.
-- Branch from `dev`. One topic per pull request. Commits are signed; merge commits are used.
+- Every change is a pull request into `main`, the only long-lived branch. Nobody pushes to it directly.
+- Branch from `main`. One topic per pull request. Commits are signed; merge commits are used.
 - Report security problems privately (see [SECURITY.md](SECURITY.md)), never in a public issue.
 - No secrets, no host names or IP addresses of real machines, no local paths and no personal data in files, commit messages or pull request text. Use `example.com`, `192.0.2.x` and `/opt/axiworker` in examples. The CI job "Private references scan" (`scripts/check_private_refs.py`) enforces this.
 
