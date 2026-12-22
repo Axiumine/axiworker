@@ -10,6 +10,8 @@ Everything a user, an operator or Grafana can see: tools, metrics, config keys, 
 ## Unreleased
 ### Added
 - Logo: a square mark in the project blue `#2563eb`, `docs/logo/axiworker.svg` and a 512-pixel `docs/logo/axiworker.png`; the README shows it at the top.
+- Reminder hook for subagents: `axiworker-reminder SubagentStart` (and `mcp/reminder SubagentStart`) prints a text for a `SubagentStart` hook that works without `CLAUDE.md`, because the prompt hook does not run for subagents and the built-in `Explore` and `Plan` agents skip `CLAUDE.md`. Without an argument nothing changes. `mcp/README.md` has the reason and the settings.
+- Prompt block (`docs/install.md`, `docs/claude-md.md`): two more jobs, finding one value in a long file and extracting a list, and a trigger of 12,000 characters. Commit type from the subject line alone and semver bump are now named as not reliable. `docs/claude-md.md` lists the score of every job.
 
 ### Changed
 - Branches: `main` is now the only long-lived branch and changes only through pull requests; `dev` and `staging` are gone. A clone that tracked `dev` or `staging` switches to `main`.

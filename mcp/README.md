@@ -230,7 +230,17 @@ The lines to add to your agent's instructions (`CLAUDE.md`), with and without a 
 
 ### Reminder hook (optional)
 
-`reminder` is a UserPromptSubmit hook: a small bash wrapper that runs `reminder.cjs`. If the worker answers
+The hook tells the agent that the worker is up right now. `CLAUDE.md` alone cannot say that, and it does not reach every agent:
+
+| Hook event | Who gets the line | Why |
+|---|---|---|
+| `UserPromptSubmit` | the main session, on each prompt | says that the worker is up, and points to the rules in `CLAUDE.md` |
+| `SubagentStart` | each subagent, once, when it starts | the prompt hook does not run for subagents, and the built-in `Explore` and `Plan` agents do not load `CLAUDE.md`, although they read many files |
+
+The text for subagents therefore stands alone: when to use the worker, the three commands, and that the answers need a check. It costs about 200
+tokens per subagent. The hook is a reminder, not a guarantee: the rules in `CLAUDE.md`, with their size trigger, stay the main part.
+
+`reminder` is a small bash wrapper that runs `reminder.cjs`; the event is its argument (none means `UserPromptSubmit`). If the worker answers
 `GET /models` within 0.5 s with an HTTP 2xx answer it prints one line of `additionalContext` ("Axiworker up (model X):
 delegate ..."). It prints nothing, and leaves the stamp, when the worker is down, answers 503 (model still loading), 404 or
 any other non-2xx status, or the URL is not private. The Node part uses the same config and the same endpoint guard
@@ -242,8 +252,28 @@ not used) and the wrapper stays silent
 without any probe for the next 30 s, so a stopped worker costs a few milliseconds per prompt instead of a node start. The
 stamp is written with `O_NOFOLLOW`, and a symlinked or foreign-owned stamp is ignored.
 
-Register it in `settings.json` under `hooks.UserPromptSubmit` with the command
-`~/.claude/hooks/axiworker/reminder` (written as an absolute path under your home directory) and `"timeout": 2`.
+Register it in the user-level `~/.claude/settings.json`, which holds for every project. Add the two entries next to the hooks you already have:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "/path/to/axiworker-reminder", "timeout": 2 }] }
+    ],
+    "SubagentStart": [
+      { "matcher": "*", "hooks": [{ "type": "command", "command": "/path/to/axiworker-reminder SubagentStart", "timeout": 2 }] }
+    ]
+  }
+}
+```
+
+- The command is the absolute path that `command -v axiworker-reminder` prints after the npm install, or the path of `mcp/reminder` in a clone. If
+  `node` comes from a version manager and is not on the hook's `PATH`, put its absolute path in front: `/path/to/node /path/to/axiworker-reminder SubagentStart`.
+- `SubagentStart` needs a version newer than 0.8.0. Version 0.8.0 ignores the argument and answers with the wrong event name.
+- `"matcher": "*"` covers every agent. For the two that skip `CLAUDE.md` only, write `"Explore|Plan"`.
+
+Check it: `axiworker-reminder SubagentStart` prints one JSON line with `"hookEventName":"SubagentStart"` when the worker is up, and nothing when it is down.
+New sessions use the hook. To turn it off, remove the entry.
 
 ## Tests
 
@@ -269,7 +299,7 @@ reports accuracy as information only. Set `TMPDIR` to control where the test's t
 - `axiworker-cli.cjs`: the `axiworker` command line (link it into your `PATH`)
 - `axiworker-mcp.cjs`: stdio JSON-RPC server, tool schemas and descriptions
 - `lib/lwlib.cjs`: config, endpoint and path guards, glob, chunking, parsing, HTTP client, the four tools
-- `reminder`: UserPromptSubmit hook, bash wrapper with the 30 s negative cache
+- `reminder`: UserPromptSubmit and SubagentStart hook, bash wrapper with the 30 s negative cache
 - `reminder.cjs`: the hook's Node part (shared config and endpoint guard from `lib/lwlib.cjs`)
 - `test.cjs`: tests of the library and the MCP server
 - `test-cli.cjs`: tests of the command line (real child process, mock server)

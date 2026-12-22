@@ -1035,6 +1035,17 @@ const mkctx = (url, env, tweak) => { const cfg = L.makeConfig({ AXIWORKER_URL: u
     const dead = S.url; await S.close(); const t0 = Date.now(); assert.strictEqual(await run({ AXIWORKER_URL: dead }), ''); assert.ok(Date.now() - t0 < 1000, 'down: silent and fast'); clear();
   });
 
+  await test('reminder hook: SubagentStart gets its own event name and a text that stands without CLAUDE.md; an unknown event prints nothing', async () => {
+    const S = await startMock(); const xdg = path.join(TMP, 'xdg-subagent'); fs.mkdirSync(xdg, { recursive: true });
+    const run = (args, url) => execFileP(path.join(__dirname, 'reminder'), args, { env: { PATH: process.env.PATH, HOME, XDG_RUNTIME_DIR: xdg, AXIWORKER_KEY_FILE: '', AXIWORKER_URL: url || S.url }, encoding: 'utf8' });
+    const o = JSON.parse((await run(['SubagentStart'])).stdout).hookSpecificOutput; assert.strictEqual(o.hookEventName, 'SubagentStart');
+    for (const w of ['mock-model', 'axiworker summarize', 'axiworker checklist', 'axiworker classify', '12,000', 'unverified']) assert.ok(o.additionalContext.includes(w), w);
+    assert.ok(!o.additionalContext.includes('CLAUDE.md'), 'a subagent may not have read CLAUDE.md');
+    assert.strictEqual(JSON.parse((await run(['UserPromptSubmit'])).stdout).hookSpecificOutput.hookEventName, 'UserPromptSubmit');
+    for (const bad of ['Stop', 'constructor']) await assert.rejects(run([bad]), (e) => e.code === 1 && e.stdout === '');
+    const dead = S.url; await S.close(); assert.strictEqual((await run(['SubagentStart'], dead)).stdout, '', 'down: silent');
+  });
+
   // ---------------------------------------------------------------- summary of part A
   console.log(`\nPart A: ${passed} passed, ${failed} failed`);
   const failedA = failed;

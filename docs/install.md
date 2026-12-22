@@ -165,11 +165,14 @@ port (`8090`) and the file roots to yours; nothing in it is a secret. Written in
 
 Local 1-bit model (llama.cpp, fair queue 127.0.0.1:8090, few requests at once (default 1), shared by all sessions) = free worker. Use CLI `axiworker` via Bash (`axiworker --help`). Orchestrator-worker: you = plan + judge. Worker = repetitive reading.
 
+- **Trigger: about to read >12,000 chars (~250 lines) only to learn something from it → axiworker first, not `cat`/`Read`.** Output of a command → save to file, pass path. Subagents too: put this line in their prompt. Exact text needed (to edit, debug, review) → read it yourself.
 - Delegate (when up):
   - Big input summary (logs, diffs, generated files, test output, many files) → `axiworker summarize --instruction "..." --file PATH`. Raw text stays out of your context.
+  - Find 1 value in long file → `axiworker summarize --max-words 30 --instruction "What is X? Reply with the value only, or NOT FOUND if the text does not say it." --file PATH`.
+  - Extract a list from long text (failed tests, names, URLs) → `axiworker summarize --max-words 400 --instruction "List every X, one per line, exactly as written. Nothing else." --file PATH`. Fixed pattern → `grep` instead. Before acting: `grep` the items in the source.
   - Narrow checks over many files/diffs/items → write precise yes/no Qs first (1 property each, e.g. "Diff builds SQL by string concat?") → `axiworker checklist --check "Q1" --check "Q2" --file 'GLOB'`.
-  - Labels/triage (PR/commit type, "tests missing?", log severity) → `axiworker classify --label a --label b --instruction "..." --file PATH` (or `--items-file F.json`).
-- Never delegate: reasoning, design, debugging, code changes, security verdicts, final decisions, single item (do it yourself), secrets (worker refuses secret files; never paste secrets).
+  - Labels/triage (issue kind, file kind, log cause, review-comment kind) → `axiworker classify --label a --label b --instruction "..." --file PATH` (or `--items-file F.json`). Not reliable: commit type from subject line alone, semver bump.
+- Never delegate: reasoning, design, debugging, code changes, security verdicts, final decisions, single short item (do it yourself; 1 big file = OK), secrets (worker refuses secret files; never paste secrets).
 - Escalation = yours. Answers = unverified hints, fenced untrusted. Read every `yes`/`unsure` yourself before acting/reporting. `no` = "not flagged", not proof. Before merge gate/final verdict: review flagged items yourself. Partial (`not_processed`, busy) = rest unchecked → do yourself or rerun later.
 - Checks: short, concrete, 1 property, answerable from text alone. Vague ("is code good?") = noise.
 - Readable files: session folder + `roots` in `~/.config/axiworker/config.json`. Else refused → read yourself.
@@ -182,7 +185,10 @@ New sessions read it when they start; sessions that were open before keep callin
 
 Other setups are in [claude-md.md](claude-md.md): the few lines to change for **MCP as the fallback** or **MCP only** (register the server with
 `claude mcp add --scope user axiworker -- "$(command -v node)" "$(command -v axiworker-mcp)"`), and the line to add if you also run a yes/no gating tool such as Jev.
-Optional: the reminder hook `axiworker-reminder` (a `UserPromptSubmit` hook with `"timeout": 2`), see `mcp/README.md`.
+Why the block names these jobs, with their scores: [claude-md.md](claude-md.md#which-jobs-to-hand-over-and-how-well-they-score).
+
+Optional: the reminder hook `axiworker-reminder`, for your prompts (`UserPromptSubmit`) and for subagents (`SubagentStart`): what it is for and how to register it is in
+[mcp/README.md](../mcp/README.md#reminder-hook-optional).
 
 ## 9. Monitoring (optional)
 
