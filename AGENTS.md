@@ -7,17 +7,16 @@ A local small-LLM worker for coding agents: MCP client (`mcp/`), queue (`dispatc
 
 ```mermaid
 flowchart LR
-    F["feature branch<br/>from dev"] -->|"pull request,<br/>12 required checks, signed commits"| DEV["dev"]
-    DEV -->|"promotion PR<br/>(owner says when)"| ST["staging<br/>tested on its own instance"]
-    ST -->|"promotion PR"| MAIN["main<br/>the live setup runs it"]
-    MAIN -->|"tag vX.Y.Z"| REL["release"]
+    F["feature branch<br/>from main"] -->|"pull request,<br/>signed commits, no CI"| MAIN["main<br/>the live setup runs it"]
+    MAIN -->|"tag vX.Y.Z"| CI["full CI on the tag"]
+    CI -->|"green"| REL["release, npm"]
 ```
 
-- Start every branch from `dev`, and open every PR into `dev`.
-- `staging` and `main` change only through the promotion PRs `dev -> staging` and `staging -> main`, opened when the owner says so. No agent promotes on its own.
-- Never open a feature PR into `staging` or `main`.
-- The live setup runs `main`; `staging` is tested on its own instance before it is promoted.
-- Releases are tagged on `main` only.
+- `main` is the only long-lived branch. Start every branch from `main`, and open every PR into `main`.
+- `main` changes only through a pull request. Never push to it directly. There is no `dev` or `staging` branch: do not create one.
+- The live setup runs `main`: test a change that can affect the running service on a separate instance, from its branch, before it is merged.
+- Releases are tagged on `main` only. A pull request runs no CI. The full CI (`ci.yml`, `codeql.yml`) runs when a tag `vX.Y.Z` is pushed, and `publish-npm.yml` publishes only after a green run of both for the tagged commit. Never push a release tag unasked.
+- Before you push, the `pre-push` hook (enable it with `git config core.hooksPath .githooks`) runs the private-reference check on the tracked files and on the messages of the commits pushed, in about a second. Run the tests of the area you changed yourself: nothing else checks them before the merge.
 
 ## Working rules
 - Commit messages follow `.githooks/commit-msg` (enable with `git config core.hooksPath .githooks`): `<type>(<scope>): <subject>`, types feat|fix|chore|docs|refactor|ci, 150 characters for the whole message, no co-author trailers and no `Claude` or `anthropic` in the text.
@@ -43,9 +42,9 @@ flowchart LR
 - Prometheus: `promtool check rules prometheus/rules/axiworker.yml` and `promtool test rules prometheus/test/axiworker.test.yml`.
 - Dashboards: regenerate with the scripts in `grafana/` and check the JSON is unchanged; every PromQL expression must pass promtool.
 - Installer: `bash deploy/test-installer.sh` and `python3 -I deploy/test_axiworker_config.py` (no root, no GPU).
-- Shell: `shellcheck deploy/*.sh prometheus/*.sh`; commit-msg hook: `bash .githooks/test-commit-msg.sh`.
+- Shell: `shellcheck deploy/*.sh prometheus/*.sh .githooks/commit-msg .githooks/pre-push`; hooks: `bash .githooks/test-commit-msg.sh` and `bash .githooks/test-pre-push.sh`.
 - Dashboards: `python3 -I grafana/tools/validate_dashboards.py [--sql]` (`--sql` needs `initdb` and `psql`).
 - Grafana deploy script: `bash grafana/deploy/test-deploy.sh` (no root). Clean-room import test of the library dashboards: `python3 -I grafana/library/cleanroom/cleanroom.py` (needs Docker; not in CI).
 - Secrets and quality gate: `python3 -I -m unittest discover -s scripts/tests`.
-- CI skips the heavy jobs for a pull request that changes only Markdown files outside `mcp/` (`scripts/changed_files.py`, job "Changed files"); pushes and schedules run everything. Skip through a job `if`, never through `paths-ignore`: a workflow that never starts leaves its required checks pending.
-- Public repository: before every push run the private-reference check (`scripts/check_private_refs.py`, once CI adds it) on the tree and on the commit messages; nothing site-specific is ever committed.
+- CI runs on a release tag and on a manual dispatch, not on pull requests. Its job "Changed files" (`scripts/changed_files.py`) can skip the heavy jobs for a pull request that changes only Markdown files outside `mcp/`, but no workflow has that trigger now. Skip through a job `if`, never through `paths-ignore`.
+- Public repository: the private-reference check (`scripts/check_private_refs.py`) runs on the tree and on the commit messages in the `pre-push` hook and in the CI of a release tag; nothing site-specific is ever committed.

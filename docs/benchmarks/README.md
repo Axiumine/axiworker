@@ -150,7 +150,7 @@ You need an NVIDIA GPU, a built `llama-server` and a GGUF model. The script star
 
 These are the rules; a pull request that follows them is merged quickly.
 
-1. Branch from `dev` (never from `main` or `staging`), one result set per pull request.
+1. Branch from `main`, one result set per pull request.
 2. Put the files, exactly as the script wrote them, here (folder names are lower case; use an existing model or GPU folder when there is one, else make a new one):
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-yesno.json`
    - `docs/benchmarks/<model>/data/<gpu>/<quantization>/<engine>-summary.json`
@@ -160,7 +160,7 @@ These are the rules; a pull request that follows them is merged quickly.
    For example `docs/benchmarks/bonsai-8b/data/rtx-4090/Q1_0/llama-cpp-yesno.json`. `<engine>` is the engine as a file name (`llama-cpp`, `vllm`, `sglang`); add the build when two builds of an engine are compared (`llama-cpp-prism-b12335`).
 3. Run `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md` and commit what it rewrites (the GPU page, the model page, the two tables). Check it with `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md --check` and `python3 -I -m unittest discover -s dispatcher/tests -p test_bench_page.py`; CI runs them again.
 4. Add one line to "Benchmark credits" in the top README: your GitHub name (or "anonymous"), the GPU, the model, the quantization and the engine. Contributors of accepted results are named there and nowhere else; say "anonymous" to stay out of the list.
-5. Commit with a signed commit and a message like `docs(benchmarks): <model> on <GPU>` (150 characters at most, see CONTRIBUTING.md). Open the pull request into `dev`.
+5. Commit with a signed commit and a message like `docs(benchmarks): <model> on <GPU>` (150 characters at most, see CONTRIBUTING.md). Open the pull request into `main`.
 6. Check the files for anything private before you push: the JSON holds the GPU name and memory, the driver, the engine version line, the model name, the quantization and the numbers, and no host name, user name or path. The CI job "Private references scan" fails the pull request otherwise.
 
 **Thanks.** We read every result; the ones that pass the checks go into the tables and your name into the credits. A result that is clearly different from the others for the same setup is not rejected: we ask you to run it again, and if it repeats, it stays (that is how we learn about a driver or an engine version that matters).

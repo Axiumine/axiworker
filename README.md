@@ -150,7 +150,7 @@ Every number above comes from one machine. **Your GPU, your model or your engine
 Send it as a pull request, with these rules (the full steps are in [docs/benchmarks](docs/benchmarks/README.md#send-your-result)):
 
 1. Run `dispatcher/tools/slot_bench.py` as described there and keep the JSON files exactly as the script wrote them. We never edit numbers; we may ask you to run again if a value looks off.
-2. Branch from `dev`. Add only the data files under `docs/benchmarks/<model>/data/<gpu>/<quantization>/`, run `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md` and commit the pages it rewrites.
+2. Branch from `main`. Add only the data files under `docs/benchmarks/<model>/data/<gpu>/<quantization>/`, run `python3 -I dispatcher/tools/bench_page.py docs/benchmarks --readme README.md` and commit the pages it rewrites.
 3. Add one line to the credits below: your GitHub name (or "anonymous"), GPU, model, quantization and engine.
 4. Follow [CONTRIBUTING.md](CONTRIBUTING.md): signed commits, a message like `docs(benchmarks): <model> on <GPU>`, no host names, user names, paths or IPs (the JSON holds none; check anyway). CI checks the pages against the data.
 
@@ -226,7 +226,7 @@ The audit log behind the second dashboard is described end to end in [docs/audit
 
 ## Development
 
-All work lands on `dev` by pull request; `staging` and `main` change only by promotion. Tests, branch flow and the invariants that must not break (the dispatcher keeps as many requests in the model as it has slots, the model stays on the GPU, metadata only in logs and rows, secrets never printed) are in [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+All work lands on `main` by pull request, which runs no CI; nobody pushes to it directly, and the full CI runs on the release tag. Tests, branch flow and the invariants that must not break (the dispatcher keeps as many requests in the model as it has slots, the model stays on the GPU, metadata only in logs and rows, secrets never printed) are in [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Security
 

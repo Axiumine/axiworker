@@ -17,9 +17,9 @@ Status words: **Met** = evidence exists in the repository today; **Todo** = need
 | Criterion | Answer | Evidence |
 |---|---|---|
 | Public version-controlled repository (git, GitHub) | Met | https://github.com/Axiumine/axiworker |
-| Unique version number per release (SemVer) | Todo | first tag `v0.1.0` on `main` after the first promotion |
+| Unique version number per release (SemVer) | Todo | first tag `v0.1.0` on `main` |
 | Release notes that list fixes and CVEs | Todo | `CHANGELOG.md` has an "Unreleased" section; a release entry is written at tagging |
-| Interim versions (not only releases) are public | Met | `dev` and `staging` branches are public |
+| Interim versions (not only releases) are public | Met | the `main` branch and the pull request branches are public |
 
 ## Reporting
 | Criterion | Answer | Evidence |
@@ -39,16 +39,16 @@ Status words: **Met** = evidence exists in the repository today; **Todo** = need
 | Secure development knowledge | Met | `AGENTS.md` invariants; maintainers apply them in review |
 | Crypto: no own crypto, TLS verified | Met | no cryptography is implemented; TLS to PostgreSQL requires `verify-ca` or `verify-full` (`dispatcher/README.md`) |
 | Delivery over HTTPS / signed commits | Met | GitHub over HTTPS; commits signed; rulesets require signatures |
-| No known unpatched medium+ vulnerabilities | Met | Dependabot alerts and security updates, CodeQL on every PR |
-| No leaked credentials in the repository | Met | secret scanning with push protection; CI job "Private references scan" |
+| No known unpatched medium+ vulnerabilities | Met | Dependabot alerts and security updates, CodeQL on every release tag and weekly |
+| No leaked credentials in the repository | Met | secret scanning with push protection; `pre-push` hook and CI job "Private references scan" |
 
 ## Analysis
 | Criterion | Answer | Evidence |
 |---|---|---|
-| Static code analysis on every change | Met | CodeQL (python, javascript-typescript, actions) required on `dev`, `staging`, `main` |
+| Static code analysis before a release | Met | CodeQL (python, javascript-typescript, actions) runs on every release tag and weekly; `publish-npm.yml` waits for a green run |
 | Fix medium+ analysis findings | Met | rulesets block high-severity code scanning alerts |
 | Dynamic analysis | Not required at passing level (suggested) | the dispatcher tests run the real process; the CI job starts a throwaway PostgreSQL |
 
 ## Notes for the submitter
-- Answer "Met" only after the evidence file is on `main` (promotion pending); "Todo" rows turn into "Met" with the first release.
+- Answer "Met" only after the evidence file is on `main`; "Todo" rows turn into "Met" with the first release.
 - The badge is in `README.md`.
