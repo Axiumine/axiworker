@@ -502,6 +502,18 @@ class CommitTests(TmpCase):
         self.assertEqual(self.repo.run("--commits", f"{sha}^!").returncode, 1)
         self.assertEqual(self.repo.run("--commits", f"{self.base}^!").returncode, 0)
 
+    def test_sign_off_of_the_commit_author(self):
+        me, other = "dev" + "@corp-mail.io", "else" + "@corp-mail.io"
+        env = {**GIT_ENV, "GIT_AUTHOR_EMAIL": me}
+        self.repo.commit(f"fix: a\n\nSigned-off-by: Dev <{me}>", env=env)
+        self.assertEqual(self.repo.run("--commits", "HEAD^!").returncode, 0, "the author's own address is already public")
+        for body in (f"Signed-off-by: Else <{other}>", f"mail {me}", f"Signed-off-by: Dev {other} <{me}>"):
+            self.repo.commit(f"fix: b\n\n{body}", env=env)
+            self.assertEqual(self.repo.run("--commits", "HEAD^!").returncode, 1, body)
+        self.repo.denylist("Dev")
+        self.repo.commit(f"fix: c\n\nSigned-off-by: Dev <{me}>", env=env)
+        self.assertEqual(self.repo.run("--commits", "HEAD^!").returncode, 1, "the denylist still sees the line")
+
     def test_author_and_committer_identity_is_not_checked(self):
         env = {**GIT_ENV, "GIT_AUTHOR_EMAIL": "dev" + "@" + "box" + LAN, "GIT_COMMITTER_EMAIL": "dev" + "@corp-mail.io",
                "GIT_AUTHOR_NAME": "Alice " + "Realname", "GIT_COMMITTER_NAME": "Alice " + "Realname"}

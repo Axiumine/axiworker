@@ -32,7 +32,9 @@ names that must never appear (people, machines, domains) live; this tracked scri
 generic patterns. Without the file that check is skipped with a notice.
 
 Output is "path:line:column: rule: description". The matched value itself is never printed.
-Author and committer names and e-mail addresses of commits are not checked, only the messages.
+Author and committer names and e-mail addresses of commits are not checked, only the messages. A
+Signed-off-by line that repeats the address of the commit's own author or committer shows nothing
+new, so that address is not a finding; any other address is.
 
 Suppress a documented false positive with the marker  private-refs: ignore  on the same line
 (in any comment syntax), or  private-refs: ignore-next  on the line above. Whole files can be
@@ -99,6 +101,7 @@ ASSIGNED_RE = re.compile(
     r"(?<![A-Za-z0-9])[A-Za-z0-9_.-]{0,64}(?:key|token|secret|passw(?:or)?d|passwd|pwd|credential)[A-Za-z0-9_.-]{0,64}[\"']?\s{0,4}(?::=|=>|[:=])\s{0,4}[\"']?([A-Za-z0-9+/_=-]{40,})",
     re.IGNORECASE,
 )
+SIGNED_OFF_RE = re.compile(r"^(Signed-off-by: [^<>\n]*)<([^<>\s]+)>$", re.MULTILINE)
 URL_CRED_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@'\"<>]+:([^\s/@'\"<>]+)@")
 
 
@@ -359,13 +362,16 @@ def tracked_files(cwd: str, under: Optional[list[str]] = None) -> list[str]:
 def scan_commits(rev_range: str, cwd: str, denylist: list[re.Pattern[str]]) -> list[Finding]:
     if rev_range.startswith("-"):
         raise GitError("the revision range must not start with a dash")
-    out = git(["log", "--format=%H%x1f%B%x1e", "--end-of-options", rev_range], cwd).decode("utf-8", "replace")
+    out = git(["log", "--format=%H%x1f%ae%x1f%ce%x1f%B%x1e", "--end-of-options", rev_range], cwd).decode("utf-8", "replace")
     findings: list[Finding] = []
     for record in out.split("\x1e"):
         record = record.strip("\n")
         if not record.strip():
             continue
-        sha, _, message = record.partition("\x1f")
+        sha, author, committer, message = record.split("\x1f", 3)
+        own = {author.lower(), committer.lower()}
+        # Only the address is replaced: every other rule and the denylist still see the line.
+        message = SIGNED_OFF_RE.sub(lambda m: f"{m[1]}<user@example.com>" if m[2].lower() in own else m[0], message)
         findings += scan_text(f"commit {sha.strip()[:12]}", message, denylist)
     return findings
 
