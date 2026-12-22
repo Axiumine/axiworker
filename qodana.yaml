@@ -25,3 +25,7 @@ failureConditions:
   severityThresholds:
     critical: 0
     high: 0
+
+# No cap on the memory of the TypeScript service that the inspections ask for types: Qodana starts it with 1024 MB. In MB.
+properties:
+  "-Dtypescript.service.node.defaultMemoryLimit": "1048576"
