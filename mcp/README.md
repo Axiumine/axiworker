@@ -269,7 +269,7 @@ Register it in the user-level `~/.claude/settings.json`, which holds for every p
 
 - The command is the absolute path that `command -v axiworker-reminder` prints after the npm install, or the path of `mcp/reminder` in a clone. If
   `node` comes from a version manager and is not on the hook's `PATH`, put its absolute path in front: `/path/to/node /path/to/axiworker-reminder SubagentStart`.
-- `SubagentStart` needs a version newer than 0.8.0. Version 0.8.0 ignores the argument and answers with the wrong event name.
+- `SubagentStart` needs version 0.9.0 or newer. Version 0.8.0 ignores the argument and answers with the wrong event name.
 - `"matcher": "*"` covers every agent. For the two that skip `CLAUDE.md` only, write `"Explore|Plan"`.
 
 Check it: `axiworker-reminder SubagentStart` prints one JSON line with `"hookEventName":"SubagentStart"` when the worker is up, and nothing when it is down.
