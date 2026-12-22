@@ -9,7 +9,11 @@ Everything a user, an operator or Grafana can see: tools, metrics, config keys, 
 
 ## Unreleased
 
-## 0.9.0 - 2026-12-22
+## 0.9.1 - 2026-12-22
+### Fixed
+- Private-reference check (`scripts/check_private_refs.py --commits`): a `Signed-off-by` line with the address of the commit's own author or committer is no longer a finding, because the commit already shows that address. Any other address still is. It stopped the CI of the tag `v0.9.0`, so 0.9.0 was never published; 0.9.1 is the first release with its changes.
+
+## 0.9.0 - 2026-12-22 (tag only, not published)
 ### Added
 - Logo: a square mark in the project blue `#2563eb`, `docs/logo/axiworker.svg` and a 512-pixel `docs/logo/axiworker.png`; the README shows it at the top.
 - Reminder hook for subagents: `axiworker-reminder SubagentStart` (and `mcp/reminder SubagentStart`) prints a text for a `SubagentStart` hook that works without `CLAUDE.md`, because the prompt hook does not run for subagents and the built-in `Explore` and `Plan` agents skip `CLAUDE.md`. Without an argument nothing changes. `mcp/README.md` has the reason and the settings.
