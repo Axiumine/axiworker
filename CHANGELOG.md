@@ -9,6 +9,8 @@ Everything a user, an operator or Grafana can see: tools, metrics, config keys, 
 
 ## Unreleased
 
+- Benchmarks: quality scores on dataset v2 (2 runs each) for Ornith-1.5-9B Q5_K_M and Qwen3.5-9B Q5_K_M on llama.cpp build 4169, and a run of Nemotron-3.5-Bolt-E4B Q4_K_M marked invalid (thinking cannot be turned off). None beats Ternary-Bonsai-2.5-27B.
+
 ## 0.9.1 - 2026-12-22
 ### Fixed
 - Private-reference check (`scripts/check_private_refs.py --commits`): a `Signed-off-by` line with the address of the commit's own author or committer is no longer a finding, because the commit already shows that address. Any other address still is. It stopped the CI of the tag `v0.9.0`, so 0.9.0 was never published; 0.9.1 is the first release with its changes.
